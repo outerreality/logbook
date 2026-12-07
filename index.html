@@ -231,6 +231,10 @@
   @keyframes fromLeft { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
   .slideNext { animation: fromRight .22s ease-out; }
   .slidePrev { animation: fromLeft .22s ease-out; }
+  /* moving between the dashboard and a flight card: the screen coming in slides in the same way as the flight bar */
+  .viewInR { animation: fromRight .22s ease-out; }
+  .viewInL { animation: fromLeft .22s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .viewInR, .viewInL { animation: none; } }
   @keyframes nudge { 0% { transform: scale(1); } 40% { transform: scale(.95); } 100% { transform: scale(1); } }
   .nudge { animation: nudge .25s ease-out; }   /* long-press onto the flight you're already on */
   #schedBar, body.swipeScreen { touch-action: pan-y pinch-zoom; }
@@ -2345,10 +2349,26 @@
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+  // Dashboard <-> flight card: the screen coming in slides in (a flight card from the right, the dashboard from the
+  // left), however you got there: swipe, tap, the flight bar or Back. Not when the app first opens.
+  var viewSlideOn = false;
+  function slideViewIn(v) {
+    var els = v === 'full' ? [schedBar, form] : [listView], cls = v === 'full' ? 'viewInR' : 'viewInL';
+    if (v === 'full') byId('legInfo').classList.remove('slideNext', 'slidePrev');   // the whole screen slides instead
+    els.forEach(function (el) {
+      el.classList.remove('viewInR', 'viewInL'); void el.offsetWidth; el.classList.add(cls);
+    });
+  }
+  document.addEventListener('animationend', function (e) {
+    var el = e.target;
+    if ((el === schedBar || el === form || el === listView) && /^(fromRight|fromLeft)$/.test(e.animationName)) el.classList.remove('viewInR', 'viewInL');
+  }, true);
   function showView(v, push) {
     if (v !== 'full' && !sched.legs.length) v = 'full';
     if (typeof closeAtis === 'function') closeAtis(true);
+    var was = view;
     view = v;
+    if (viewSlideOn && (was === 'list' && v === 'full' || was === 'full' && v === 'list')) slideViewIn(v);
     document.body.classList.toggle('vList', v === 'list');
     document.body.classList.toggle('vSum', v === 'summary');
     document.body.classList.toggle('vCal', v === 'calendar');
@@ -2860,6 +2880,7 @@
   function openOnList() {
     if (startChecked) return;
     startChecked = true;
+    setTimeout(function () { viewSlideOn = true; }, 0);   // opening the app doesn't slide; everything after does
     if (window.appOpenKey) {                             // opened from a notification: straight to that flight
       var want = window.appOpenKey; window.appOpenKey = '';
       if (openLegByKey(want)) { touchedSinceOpen = true; return; }   // (and the fresh schedule doesn't move you off it)
