@@ -112,6 +112,12 @@
   button.act { display: flex; align-items: center; gap: 12px; text-align: left; padding: 11px 14px; font-size: 16px; font-weight: 600;
                line-height: 1.3; background: var(--c-bg, var(--surface)); color: var(--c); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; }
   button.act::before { content: ''; flex: none; width: 20px; height: 20px; background: var(--c); -webkit-mask: var(--ic) center / 20px 20px no-repeat; mask: var(--ic) center / 20px 20px no-repeat; }
+  #go.tUpd { --c: var(--primary); --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z'/%3E%3C/svg%3E"); }
+  /* update mode: the boxes whose numbers changed from what you logged are blue (block times are shown, not typed) */
+  #f input.chg { color: var(--early); }
+  #f input.chg:disabled { opacity: 1; }
+  #keepBtn { display: none; }
+  #keepBtn.show { display: flex; }
   .tLog { --c: var(--ok); --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E"); }
   .tEdit { --c: var(--primary); --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'/%3E%3C/svg%3E"); }
   .tUndo { --c: var(--danger); --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A7.95 7.95 0 0 1 12.5 10c3.54 0 6.55 2.31 7.6 5.5l2.37-.78A10.02 10.02 0 0 0 12.5 8z'/%3E%3C/svg%3E"); }
@@ -219,6 +225,7 @@
   .pill .pclock { width: 1.1em; height: 1.1em; fill: currentColor; }   /* times not posted yet */
   .pill.notLogged { color: var(--warn); background: var(--warn-bg); }
   .pill.isLogged { color: var(--ok); background: var(--ok-bg); }
+  .pill.isUpdate { color: var(--early); background: color-mix(in srgb, var(--early) 15%, transparent); }   /* logged, but the times changed */
   .pill.isSkipped { color: var(--skip); background: var(--skip-bg); }
   .pill.isUpcoming { color: var(--future); background: color-mix(in srgb, var(--future) 15%, transparent); }
   #legTitle { font-size: 22px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; overflow: hidden; margin-top: 3px; }
@@ -268,6 +275,24 @@
   #legTitle .ap small.act { color: var(--text); }
   #legTitle .ap small.late { color: var(--warn); }
   #legTitle .ap small.early { color: var(--early); }
+  #legTitle .ap small .gt { height: 15px; line-height: 13px; font-size: 10.5px; margin-right: 6px; vertical-align: top; }   /* gate + time centred together under the code */
+  .clk .ampm { font-size: .68em; font-weight: 600; letter-spacing: .03em; margin-left: .14em; opacity: .62; }
+  /* split-flap flip when switching 24/12 hour (see flapClock). Each half carries its own perspective, centred on itself,
+     and a distant one (320px), so digits never lean (a close one makes the outer digits look italic mid-flip). */
+  .clk.flapping { position: relative; display: inline-block; }
+  .clk.flapping > .cv { visibility: hidden; }
+  .clk .fl { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
+  .clk .fl.t { clip-path: inset(-2px -4px 50% -4px); }
+  .clk .fl.b { clip-path: inset(50% -4px -2px -4px); }
+  .clk .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
+  .clk .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
+  .clk .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
+  .clk .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
+  @keyframes flapOut { from { transform: perspective(320px) rotateX(0); filter: brightness(1); } to { transform: perspective(320px) rotateX(-90deg); filter: brightness(.45); } }
+  @keyframes flapIn { from { transform: perspective(320px) rotateX(90deg); filter: brightness(.45); } to { transform: perspective(320px) rotateX(0); filter: brightness(1); } }
+  @keyframes flapHide { from { visibility: visible; } to { visibility: hidden; } }
+  @keyframes flapShow { from { visibility: hidden; } to { visibility: visible; } }
+  .mc .tm, #infoPanel .clk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #legTitle .ap small em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
   #legTitle .ap + svg { vertical-align: .3em; translate: 0 .161em; }   /* centred on the airport codes (translate: no pixel snapping) */
 
@@ -369,7 +394,48 @@
   /* the next flight (the only marked card): deeper magenta tint, solid magenta edge, soft glow, and a countdown line */
   .mc.nextUp { border-left-color: var(--future); background: color-mix(in srgb, var(--future) 12%, var(--surface));
                box-shadow: 0 0 18px -4px color-mix(in srgb, var(--future) 60%, transparent); }
-  .mc .nx { color: var(--future); font-weight: 600; }   /* on the times line, so the card stays the same height */
+  .mc .nx { color: var(--future); font-weight: 600; }
+  /* Gate squares on flights that haven't arrived yet (cards and the flight bar): the gate in a small outlined box; amber when it changed */
+  .gt { display: inline-block; min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box; border-radius: 4px;
+        border: 1px solid var(--line-strong); color: var(--text); font-size: 11px; font-weight: 600; line-height: 15px; text-align: center;
+        letter-spacing: 0; font-variant-numeric: tabular-nums; vertical-align: 1px; margin-right: 5px; }
+  .gt.chg { border-color: var(--warn); color: var(--warn); }   /* on the times line, so the card stays the same height */
+
+  /* ---------- Inbound aircraft (FlightAware + adsb.fi): a line on the next flight's card, a panel on its flight card ---------- */
+  .mc.ibw { flex-wrap: wrap; row-gap: 0; }
+  .ib { flex-basis: 100%; width: 100%; min-width: 0; margin-top: 9px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--future) 22%, var(--line)); }
+  .ibl { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); min-height: 22px; }
+  .ibl b { color: var(--text); font-weight: 600; }
+  .ibl .sp { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ibl .lt { color: var(--warn); font-weight: 600; } .ibl .rd { color: var(--danger); font-weight: 600; }
+  .tp { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text); white-space: nowrap; }
+  .tp.am { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+  .tp.rd { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
+  .ibar { position: relative; height: 3px; border-radius: 2px; background: var(--line); margin: 9px 7px 3px; }
+  .ibar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--future); }
+  .ibar svg { position: absolute; top: 50%; width: 14px; height: 14px; fill: var(--future); transform: translate(-50%, -50%) rotate(90deg); }
+  #ibPanel { display: none; margin: 0 0 14px; padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  #ibPanel.show { display: block; }
+  #ibPanel .ibh { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; background: transparent; color: var(--muted); text-align: left; border: 0; font: inherit; }
+  #ibPanel .ibh .chev { flex: none; width: 18px; height: 18px; fill: var(--muted); transition: transform .2s; }
+  #ibPanel.open .ibh .chev { transform: rotate(180deg); }
+  #ibPanel .ibh .ttl { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
+  #ibPanel .ibh .st { margin-left: auto; white-space: nowrap; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--future); background: color-mix(in srgb, var(--future) 16%, transparent); }
+  #ibPanel .ibh .st.ok { color: var(--ok); background: var(--ok-bg); } #ibPanel .ibh .st.am { color: var(--warn); background: var(--warn-bg); }
+  #ibPanel .ibh .st.rd { color: var(--danger); background: var(--danger-bg); } #ibPanel .ibh .st.mu { color: var(--muted); background: var(--skip-bg); }
+  #ibPanel .ibb { display: none; }
+  #ibPanel.open .ibb { display: block; }
+  #ibPanel.open .ibl.col { display: none; }
+  #ibPanel:not(.open) .ibh.exp { display: none; }
+  #ibPanel .irt { font-size: 16px; font-weight: 700; margin-top: 5px; }
+  #ibPanel .irt svg { width: .8em; height: .8em; margin: 0 .3em; fill: var(--muted); transform: rotate(90deg); vertical-align: -.02em; }
+  #ibPanel .irt small { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-left: 6px; }
+  #ibPanel .ibar { margin: 11px 7px 9px; }
+  #ibPanel .ig { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  #ibPanel .ig div { font-size: 11.5px; color: var(--muted); }
+  #ibPanel .ig b { display: block; font-size: 14px; color: var(--text); font-weight: 600; margin-top: 1px; }
+  #ibPanel .ig b.lt, #ibPanel .ig b.am { color: var(--warn); } #ibPanel .ig b.rd { color: var(--danger); }
+  #ibPanel .ift { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
   .pill.up { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
   .ph { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; }
   .ph button { width: 40px; height: 40px; padding: 0; flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
@@ -417,15 +483,17 @@
   button.pressed:not(:disabled) { transform: scale(.955); filter: brightness(1.45); }
   button.released { animation: tapOut .22s ease-out; }
   @keyframes tapOut { from { transform: scale(.955); filter: brightness(1.45); } to { transform: none; filter: none; } }
-  /* the flight bar fills with blue briefly when Update opens a flight, so it's clear something changed */
-  #schedBar.flash { animation: barFlash 1.3s ease-out; }
-  @keyframes barFlash { 0%, 30% { background-color: color-mix(in srgb, var(--surface), var(--early) 20%); } 100% { background-color: var(--surface); } }
   .tu .tub button.busy { opacity: 1 !important; }
-  /* Log Flight: the flight bar breathes green while the flight is being logged, then fades once it's in */
-  #schedBar.saving { animation: barSave .9s ease-in-out infinite alternate; }
-  @keyframes barSave { from { background-color: color-mix(in srgb, var(--surface), var(--ok) 8%); } to { background-color: color-mix(in srgb, var(--surface), var(--ok) 26%); } }
-  #schedBar.savedOk { animation: barSaved 1.1s ease-out; }
-  @keyframes barSaved { 0%, 30% { background-color: color-mix(in srgb, var(--surface), var(--ok) 26%); } 100% { background-color: var(--surface); } }
+  /* Log Flight / Update Times: the flight bar's coloured edge pulses (green / blue) while it saves, with a soft glow
+     spilling a little way into the bar, then fades back once it's in. (The whole bar used to fill; the edge is calmer.) */
+  #schedBar.saving { --pc: var(--ok); animation: edgeSave .9s ease-in-out infinite alternate; }
+  #schedBar.savingU { --pc: var(--early); animation: edgeSave .9s ease-in-out infinite alternate; }
+  #schedBar.savedOk { --pc: var(--ok); animation: edgeSaved 1.1s ease-out; }
+  #schedBar.savedU { --pc: var(--early); animation: edgeSaved 1.1s ease-out; }
+  @keyframes edgeSave { from { border-left-color: color-mix(in srgb, var(--pc) 55%, var(--surface)); box-shadow: inset 8px 0 14px -10px transparent; }
+                        to { border-left-color: var(--pc); box-shadow: inset 22px 0 26px -16px color-mix(in srgb, var(--pc) 35%, transparent); } }
+  @keyframes edgeSaved { 0%, 30% { border-left-color: var(--pc); box-shadow: inset 22px 0 26px -16px color-mix(in srgb, var(--pc) 35%, transparent); }
+                         100% { box-shadow: inset 8px 0 14px -10px transparent; } }
 
   /* ===== D-ATIS (tap an airport code on the flight bar) ===== */
   #legTitle .ap { transition: transform .42s cubic-bezier(.2, .8, .2, 1), opacity .25s; }
@@ -486,6 +554,64 @@
   #atisPanel .acl.ceil .abar i.on { background: var(--warn); }
   #atisPanel .acl.ceil .acov { color: var(--warn); }
   #atisPanel .acov { color: var(--muted); }
+  /* NOTAMs: a button at the right of the D-ATIS header; the NOTAMs view swaps in for the ATIS (and back) */
+  #atisPanel .ahead > div:nth-child(2) { flex: 1; min-width: 0; }
+  #atisPanel .nbtn { flex: none; width: auto; margin: 0; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; font-size: 14px;
+                     font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); }
+  #atisPanel .nbtn .ncount { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11.5px; line-height: 18px;
+                             text-align: center; background: var(--warn); color: #101318; font-variant-numeric: tabular-nums; }
+  #atisPanel .nbtn .ncount.zero { background: var(--line-strong); color: var(--text); }
+  #atisPanel .nbar { display: flex; justify-content: flex-end; margin: 6px 2px 0; }
+  #atisPanel .acard.inR { animation: fromRight .22s cubic-bezier(.2, .8, .2, 1); }
+  #atisPanel .acard.inL { animation: fromLeft .22s cubic-bezier(.2, .8, .2, 1); }
+  #atisPanel .aletter.ntm { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+  #atisPanel .aletter.ntm svg { width: 24px; height: 24px; fill: currentColor; }
+  #atisPanel .nlist { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  #atisPanel .nl { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+                   padding: 9px 12px; color: var(--text); font-weight: 400; }
+  #atisPanel .nl:first-child { border-top: 0; }
+  #atisPanel .nl .nrow { display: flex; align-items: flex-start; gap: 10px; }
+  #atisPanel .nl .nrw { flex: none; min-width: 34px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong);
+                        font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  #atisPanel .nl.hot .nrw { border-color: var(--warn); color: var(--warn); }
+  #atisPanel .nl .nrw.none { display: none; }
+  #atisPanel .nl .ntx { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.35; }
+  #atisPanel .nl.hot .ntx { font-weight: 600; }
+  #atisPanel .nl .nwhen { display: block; font: 600 12px Inter, system-ui, sans-serif; color: var(--text); margin-bottom: 6px; }   /* in force when (shown when the line is open) */
+  #atisPanel .nl .nraw { display: none; margin: 8px 0 2px; padding: 8px 10px; border-radius: 8px; background: var(--field); border: 1px solid var(--line);
+                         font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  #atisPanel .nl.open .nraw { display: block; }
+  #atisPanel .nfold { display: flex; align-items: center; width: 100%; gap: 8px; background: transparent; border: 0; padding: 0; margin: 14px 2px 6px;
+                      font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  #atisPanel .nfold svg { width: 16px; height: 16px; fill: currentColor; margin-left: auto; transition: transform .2s; }
+  #atisPanel .nfold.open svg { transform: rotate(180deg); }
+  #atisPanel .nfold:not(.npickh) + .nlist { display: none; }
+  #atisPanel .nfold.open + .nlist { display: block; }
+  #atisPanel .ngrp { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px 5px; border-top: 1px solid var(--line); }
+  #atisPanel .nlist > .ngrp:first-child { border-top: 0; }
+  #atisPanel .ngrp > .nrw { flex: none; min-width: 40px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong);
+                            font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  #atisPanel .ngc { flex: 1; min-width: 0; }
+  #atisPanel .ncat { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 20px; }
+  #atisPanel .ncat ~ .ncat { margin-top: 4px; }
+  #atisPanel .nl.ni { border-top: 0; padding: 3px 0 4px 10px; }
+  #atisPanel .nl.ni .ntx { font-size: 14px; }
+  #atisPanel .nl.ni.hot .ntx { color: var(--warn); }
+  #atisPanel .nfold .ntag { margin-left: 8px; padding: 0 7px; border-radius: 9px; line-height: 18px; font-size: 11.5px; font-weight: 600;
+                           color: var(--warn); background: var(--warn-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+  #atisPanel .npickh { margin-top: 10px; }
+  #atisPanel .npickh.open + .npick { display: grid; }
+  #atisPanel .npick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 8px; }
+  #atisPanel .npick button { width: auto; height: 38px; padding: 0; margin: 0; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted);
+                             background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  #atisPanel .npick button.on { color: var(--text); border-color: var(--primary); background: var(--info-bg); box-shadow: inset 0 0 0 1px var(--primary); }
+  #atisPanel .npick .natis { grid-column: 1 / -1; }
+  #atisPanel .npick .natis span { font-weight: 500; }
+  #atisPanel .npick button:disabled { opacity: .5; }
+  #atisPanel .nhid { padding: 9px 12px; border-top: 1px solid var(--line); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); word-break: break-word; }
+  #atisPanel .nhid:first-child { border-top: 0; }
+  #atisPanel .nhid b { display: block; font: 600 11.5px Inter, system-ui, sans-serif; color: var(--text); margin-bottom: 2px; }
+  #atisPanel .nnone { padding: 14px 12px; font-size: 14px; color: var(--muted); }
   #atisPanel .atext { font-family: ui-monospace, 'Roboto Mono', 'Droid Sans Mono', monospace; font-size: 12px; line-height: 1.5; color: var(--muted);
                       background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere; }
   /* while the app gets going the first time, or before setup */
@@ -514,6 +640,7 @@
 </div>
 <div id="atisPanel"></div>
 <form id="f" autocomplete="off">
+  <div id="ibPanel"></div>
   <input type="hidden" name="aircraft" id="aircraft">
   <input type="hidden" name="role" id="role" value="">
   <div class="row">
@@ -570,12 +697,13 @@
 
     <hr>
     <button type="button" class="edit act tEdit" id="editLast">Edit This Flight</button>
+    <button type="button" class="edit act tKeep" id="keepBtn">Keep Old Times</button>
     <button type="button" class="undo act tUndo" id="undo">Undo This Flight</button>
     <button type="button" class="edit act tSkip" id="skipBtn">Skip This Flight</button>
     <div class="credit"><span id="tailCredit">Tail Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> &middot; </span>Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
   </details>
 
-  <button type="button" class="act tPull" id="pull">Get Flight Data</button>
+  <!-- Get Flight Data button removed Dec 12: FlightAware works in the background (inbound, tail, gates); pull to refresh re-reads the schedule -->
   <button type="submit" class="act tLog" id="go">Log Flight</button>
 
 </form>
@@ -628,7 +756,7 @@
   var editBtn = byId('editLast'), dateLabel = byId('dateLabel'), moreEl = byId('more');
   var editing = null;                      // set while the newest flight is being edited
   var tailEl = byId('tail'), aircraftEl = byId('aircraft'), roleEl = byId('role'), pullBtn = byId('pull') || NO_BUTTON;
-  var skipBtn = byId('skipBtn');
+  var skipBtn = byId('skipBtn'), keepBtn = byId('keepBtn');
   var TAILS = (window.BOOT && BOOT.tails) || [];   // tails already logged, most used first
   var AIRPORTS = (window.BOOT && BOOT.knownAirports) || {};   // airports you use: {ICAO: {lat, lon, tz}}, for Night
   var schedBar = byId('schedBar'), prevLeg = byId('prevLeg'), nextLeg = byId('nextLeg'), legTitle = byId('legTitle'), legSub = byId('legSub'), legTop = byId('legTop');
@@ -834,7 +962,7 @@
 
   // ----- Feedback on the buttons themselves (there is no message box)
   function labelFor(btn) {
-    if (btn === go) return editing ? 'Save Changes' : 'Log Flight';
+    if (btn === go) return editing ? (editing.update ? 'Update Times' : 'Save Changes') : 'Log Flight';
     if (btn === undoBtn) return 'Undo This Flight';
     if (btn === editBtn) return editing ? editing.label : 'Edit This Flight';
     if (btn === pullBtn) return 'Get Flight Data';
@@ -908,20 +1036,24 @@
   function isFlyingLeg(l) { return !l.pos || l.pos === 'FO' || l.pos === 'CA'; }
   function renderLeg() {
     if (!sched.legs.length) return;
+    if (typeof applyFaToLegs === 'function') applyFaToLegs();
     var l = sched.legs[sched.i];
     if (l.manual) { renderNewFlight(l); return; }
     var status = renderLegTop(l);
     legTitle.className = '';
     var bt = barTimes(l);
-    legTitle.innerHTML = apHtml(l.from, bt.dep) + PLANE_SVG + apHtml(l.to, bt.arr);
+    var gi = l.info || {};
+    legTitle.innerHTML = apHtml(l.from, bt.dep, gateBox(l, gi.gateOut)) + PLANE_SVG + apHtml(l.to, bt.arr, gateBox(l, gi.gateIn));
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status;
     renderInfo(l);
     renderToLog();
+    if (typeof renderIbPanel === 'function') renderIbPanel();
     fitTitle();
+    if (atisOpen) restoreAtisBar(l);                   // redrawn (say by a refresh) with the D-ATIS open: keep its look
     pullBtn.classList.toggle('show', !editing);
-    prevLeg.disabled = !!editing || sched.i <= 0;
-    nextLeg.disabled = !!editing || sched.i >= sched.legs.length - 1;
+    prevLeg.disabled = navLocked() || sched.i <= 0;
+    nextLeg.disabled = navLocked() || sched.i >= sched.legs.length - 1;
     updateActionButtons();
     if (view === 'list') renderList(); else if (view === 'calendar') renderCal();
   }
@@ -932,7 +1064,8 @@
     legTop.innerHTML = '<span id="legFlt"></span><span id="legDate"></span><span class="pill ' + status + '"></span>';
     legTop.children[0].textContent = l.flt;
     legTop.children[1].textContent = prettyDate(l.ldate);
-    legTop.children[2].textContent = l.logged ? 'Logged' : (l.skipped ? 'Skipped' : (upcoming ? 'Upcoming' : 'Not Logged'));
+    legTop.children[2].textContent = l.logged ? (l.timesUpdated ? 'Update' : 'Logged') : (l.skipped ? 'Skipped' : (upcoming ? 'Upcoming' : 'Not Logged'));
+    if (l.logged && l.timesUpdated) legTop.children[2].className = 'pill isUpdate';   // the edge stays green: it's still logged
     var waiting = !l.logged && !l.skipped && !upcoming && !l.posted;   // landed, block times not posted yet
     if (upcoming) {   // a small calendar inside the tag
       legTop.children[2].insertAdjacentHTML('afterbegin', CAL_SVG);
@@ -970,6 +1103,12 @@
     skipBtn.disabled = !!editing;
     // Edit and Undo only appear for a logged flight (Skip only for one that isn't), and not while editing.
     var hide = !!(cur && !cur.logged) && !editing;
+    keepBtn.classList.toggle('show', !!(editing && editing.update));   // Keep Old Times: only in update mode
+    if (editing && editing.update) {                   // update mode: Keep Old Times stands in for Edit; Undo still works
+      editBtn.classList.add('gone'); undoBtn.classList.remove('gone');
+      undoBtn.disabled = false; keepBtn.disabled = false;
+      return;
+    }
     editBtn.classList.toggle('gone', hide); undoBtn.classList.toggle('gone', hide || !!editing);
     if (editing) {
       undoBtn.disabled = true; editBtn.disabled = false;
@@ -1039,7 +1178,8 @@
         loadFlightIntoForm(res, l);
         viewed = res;
         updateActionButtons();
-        if (pendingUpdate && pendingUpdate === l.key) { pendingUpdate = ''; if (l.timesUpdated) enterEdit(res, l); }
+        if (pendingUpdate === l.key) pendingUpdate = '';
+        if (l.timesUpdated && l.posted) { setFormLocked(false); enterEdit(res, l); }   // new times: straight into update mode
       })
       .withFailureHandler(function (err) {
         if (token !== viewToken) return;
@@ -1049,9 +1189,10 @@
   }
   function applyLeg(i) {
     unsaved = false; disarmAll(); landPickForced = false; clearFlags();
-    if (editing || i < 0 || i >= sched.legs.length) return;
+    if (navLocked() || i < 0 || i >= sched.legs.length) return;
+    dropUpdate();                                        // leaving (or reloading) a flight in update mode: nothing saved
     if (pendingUpdate && sched.legs[i].key !== pendingUpdate) pendingUpdate = '';   // went to another flight instead
-    if (typeof closeAtis === 'function') closeAtis(true);
+    if (typeof closeAtis === 'function' && !(atisOpen && sched.legs[i] && atisOpen.l.key === sched.legs[i].key)) closeAtis(true);   // same flight (a refresh): stays open
     saveDraft();                                         // keep what you'd entered on the flight you're leaving
     sched.i = i;
     var l = sched.legs[i];
@@ -1140,6 +1281,7 @@
     renderLeg();
   }
   function renderNewFlight(l) {
+    var ibp = byId('ibPanel'); if (ibp) { ibp.className = ''; ibp.innerHTML = ''; }
     legTop.innerHTML = '<span id="legFlt"></span><span id="legDate"></span><span class="pill isManual"></span>';
     legTop.children[0].textContent = 'New Flight';
     legTop.children[1].textContent = dateEl.value ? prettyDate(dateEl.value) : '';   // the date as you enter it
@@ -1174,7 +1316,7 @@
   // Move to the previous (-1) or next (+1) flight, with a short slide. Used by the arrows and by swiping.
   function goLeg(step) { return goTo(sched.i + step, step); }
   function goTo(j, step) {
-    if (editing || j < 0 || j >= sched.legs.length || j === sched.i) return false;
+    if (navLocked() || j < 0 || j >= sched.legs.length || j === sched.i) return false;
     // moving to another flight: let go of the box you were typing in (closes the keyboard) and fold up the sections
     var a = document.activeElement;
     if (a && a !== document.body && form.contains(a)) a.blur();
@@ -1204,7 +1346,7 @@
   form.addEventListener('change', function (e) { if (e.isTrusted) unsaved = true; });
   document.addEventListener('touchstart', function (e) {
     swipe = null;
-    if (e.touches.length !== 1 || editing || sched.legs.length < 2 || view !== 'full') return;
+    if (e.touches.length !== 1 || navLocked() || sched.legs.length < 2 || view !== 'full') return;
     var t = e.touches[0];
     if (!swipeTarget().contains(e.target)) return;
     if (SWIPE_AREA === 'screen') {
@@ -1327,7 +1469,7 @@
     var timer = null, x0 = 0, y0 = 0;
     el.addEventListener('touchstart', function (e) {
       clearTimeout(timer); timer = null;
-      if (e.touches.length !== 1 || editing || sched.legs.length < 2 || view !== 'full' || (test && !test(e))) return;
+      if (e.touches.length !== 1 || navLocked() || sched.legs.length < 2 || view !== 'full' || (test && !test(e))) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
       timer = setTimeout(function () {
         timer = null; swipe = null; swallowClickUntil = Date.now() + 600;   // a long-press: not a swipe, not a tap
@@ -1345,7 +1487,7 @@
   }
   longPress(prevLeg, function () { return 0; });
   longPress(nextLeg, nextUpcoming);
-  longPress(schedBar, earliestUnlogged, function (e) { return !(e.target.closest && e.target.closest('button')); });
+  longPress(schedBar, earliestUnlogged, function (e) { return !(e.target.closest && (e.target.closest('button') || isClockTarget(e.target))); });
   schedBar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ----- Get Flight Data: refresh the schedule and (if set up) FlightAware for the flight shown above
@@ -1513,26 +1655,54 @@
     editing = { key: res.key, row: res.row, to: res.to };
     go.textContent = 'Save Changes';
     editing.label = 'Editing ' + res.from + ' - ' + res.to + ' \u00B7 Tap To Cancel';
-    if (upd) {                                           // the new block times (shown, not typed), and Total and Night from them
+    dateLabel.textContent = 'Date (Local)';              // an edit shows the logbook date, which is the local date
+    pullBtn.classList.toggle('show', false);
+    if (upd) {
+      // Update mode (opens by itself on a logged flight whose times changed): the new block times (shown, not typed), Total
+      // and Night worked out from them, and every number that changed in blue. Nothing is locked: moving to another
+      // flight just leaves it for later. Update Times saves it; Keep Old Times (under Other) keeps what you logged.
       outEl.value = upd.out; inEl.value = upd.inn;
       totalManual = false; updateTotal(); totalManual = true;
       nightManual = false; updateNight(upd);
       editing.update = { key: upd.key, out: upd.out, inn: upd.inn };
-      setTimeout(function () {                           // the flight bar (now saying Updating) glows briefly
-        if (window.scrollY > 40) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
-        schedBar.classList.remove('flash'); void schedBar.offsetWidth; schedBar.classList.add('flash');
-      }, 30);
-      editing.label = 'Updating ' + res.from + ' - ' + res.to + ' \u00B7 Tap To Cancel';
+      editing.was = { total: res.total || '', night: res.night || '' };
+      var w = upd.timesUpdated || {};
+      outEl.classList.toggle('chg', !!(w.o && w.o !== upd.out));
+      inEl.classList.toggle('chg', !!(w.i && w.i !== upd.inn));
+      markChanged();
+      go.textContent = 'Update Times'; go.classList.add('tUpd');
+      viewed = res;                                      // so Undo This Flight still works here
+      updateActionButtons();
+      return;
     }
-    dateLabel.textContent = 'Date (Local)';              // an edit shows the logbook date, which is the local date
     undoBtn.disabled = true; prevLeg.disabled = true; nextLeg.disabled = true;
     updateActionButtons();
-    pullBtn.classList.toggle('show', false);
     moreEl.open = true;                                  // so the Edit button (now the way to cancel) is in reach
     var pill = legTop.querySelector('.pill');
-    if (pill) { pill.textContent = upd ? 'Updating' : 'Editing'; pill.className = 'pill isEditing'; }
+    if (pill) { pill.textContent = 'Editing'; pill.className = 'pill isEditing'; }
     schedBar.classList.add('isEditing');
     try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  // Update mode: Total and Night in blue when they differ from what you logged (Night arrives a moment later).
+  function markChanged() {
+    if (!editing || !editing.update) return;
+    var norm = function (v) { var m = /^(\d+):(\d\d)$/.exec(String(v || '').trim()); return m ? +m[1] * 60 + +m[2] : 0; };
+    totalEl.classList.toggle('chg', norm(totalEl.value) !== norm(editing.was.total));
+    nightEl.classList.toggle('chg', norm(nightEl.value) !== norm(editing.was.night));
+  }
+  [totalEl, nightEl].forEach(function (el) { el.addEventListener('input', markChanged); });
+  function clearChanged() { [outEl, inEl, totalEl, nightEl].forEach(function (el) { el.classList.remove('chg'); }); }
+  function navLocked() { return !!(editing && !editing.update); }   // Edit This Flight locks the flight bar; update mode doesn't
+  // Leave update mode without saving (moving to another flight, Keep Old Times, or reloading this one).
+  function dropUpdate() {
+    if (!editing || !editing.update) return;
+    editing = null;
+    clearChanged();
+    outEl.disabled = false; inEl.disabled = false;
+    totalManual = false; nightManual = false;
+    go.textContent = 'Log Flight'; go.classList.remove('tUpd'); dateLabel.textContent = 'Date (Z)';
+    editBtn.classList.remove('editing'); editBtn.textContent = 'Edit This Flight';
+    keepBtn.classList.remove('show');
   }
   function exitEdit(nextFrom) {
     editing = null;
@@ -1541,8 +1711,9 @@
     totalManual = false; nightManual = false; clearTimeout(calcTimer); calcToken++;
     nightInfo.textContent = ''; clearHints();
     dateEl.value = todayZulu(); fromEl.value = nextFrom || '';
-    go.textContent = 'Log Flight'; dateLabel.textContent = 'Date (Z)';
+    go.textContent = 'Log Flight'; go.classList.remove('tUpd'); dateLabel.textContent = 'Date (Z)';
     editBtn.classList.remove('editing'); editBtn.textContent = 'Edit This Flight';
+    clearChanged(); keepBtn.classList.remove('show');
     viewed = null;
     if (sched.legs.length) applyLeg(sched.i); else { undoBtn.disabled = false; editBtn.disabled = false; updateActionButtons(); renderLeg(); }   // back to the flight bar's flight
   }
@@ -1554,6 +1725,7 @@
     var upd = editing.update || null;
     if (upd) { data.schedKey = upd.key; data.schedOut = upd.out; data.schedIn = upd.inn; }   // saved as the times you logged
     go.disabled = true; showMsg('', '');
+    if (upd) barGlow('savingU');                         // the bar breathes blue while the new times go in
     changeRun()
       .withSuccessHandler(function (res) {
         go.disabled = false;
@@ -1564,9 +1736,10 @@
         }
         addTail(data.tail); addOption('airports', data.from); addOption('airports', data.to);
         exitEdit(nextFrom);
-        buttonNote(go, 'Changes Saved', 'ok');
+        if (upd) barGlow('savedU');                      // the blue fades out and the tag turns back to Logged: it's in
+        else buttonNote(go, 'Changes Saved', 'ok');
       })
-      .withFailureHandler(fail)
+      .withFailureHandler(function (err) { if (upd) barGlow(''); fail(err); })
       .updateFlightAt(data, editing.row, editing.key);
   }
   editBtn.addEventListener('click', function () {
@@ -1587,6 +1760,14 @@
       })
       .withFailureHandler(function (err) { fail(err, editBtn); })
       .getLastFlightForEdit();
+  });
+  // Keep Old Times (under Other, in update mode): the same as Keep in To Log.
+  keepBtn.addEventListener('click', function () {
+    if (!editing || !editing.update || !sched.legs.length) return;
+    var k = sched.i;
+    dropUpdate();
+    keepTimes(k);
+    applyLeg(k);                                       // shown as an ordinary logged flight again
   });
   function cancelEdit() {
     var back = editing ? String(editing.to || '').toUpperCase() : '';
@@ -1723,8 +1904,8 @@
            '<b>' + vEsc(l.out + '–' + l.inn) + '</b> <span class="z">Z</span></span></div>');
     var tNew = blockDur(l.out, l.inn), tOld = hadBlock ? blockDur(was.o, was.i) : '';
     if (tNew) h.push('<div class="tuc"><span>Total</span><span>' + (tOld ? '<s>' + vEsc(tOld) + '</s>' + arrow : '') + '<b>' + vEsc(tNew) + '</b></span></div>');
-    h.push('<div class="tub"><button type="button" class="act tPull" data-tu="upd"' + (editing ? ' disabled' : '') + '>Update</button>' +
-           '<button type="button" class="act tKeep" data-tu="keep"' + (editing ? ' disabled' : '') + '>Keep</button></div></div>');
+    h.push('<div class="tub"><button type="button" class="act tPull" data-tu="upd"' + (navLocked() ? ' disabled' : '') + '>Update</button>' +
+           '<button type="button" class="act tKeep" data-tu="keep"' + (navLocked() ? ' disabled' : '') + '>Keep</button></div></div>');
     return h.join('');
   }
   function renderToLog() {
@@ -1773,12 +1954,17 @@
   var pendingUpdate = '';                            // the flight to open this way once its logged entry has loaded
   // The flight bar's glow: 'saving' (green, pulsing while a flight is logged), 'savedOk' (fades out), '' (none).
   function barGlow(kind) {
-    schedBar.classList.remove('saving', 'savedOk', 'flash');
+    schedBar.classList.remove('saving', 'savedOk', 'savingU', 'savedU');
     if (kind) { void schedBar.offsetWidth; schedBar.classList.add(kind); }
   }
   function startUpdate(k, btn) {
     var l = sched.legs[k];
-    if (editing || !l || !l.logged || !l.timesUpdated) return;
+    if (navLocked() || !l || !l.logged || !l.timesUpdated) return;
+    if (editing && editing.update && k === sched.i) {   // already open in update mode: just show it
+      logOpen = false; listLogOpen = false;
+      if (view !== 'full') showView('full', true); else renderToLog();
+      return;
+    }
     if (btn) {                                       // right away: the button says it's working, and can't be tapped again
       btn.closest('.tub').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
       btn.classList.add('busy'); btn.textContent = 'Opening\u2026';
@@ -1796,7 +1982,7 @@
   // Keep: the logged times stay as they are, and this change of times stops showing (a later change shows again).
   function keepTimes(k) {
     var l = sched.legs[k];
-    if (editing || !l || !l.timesUpdated) return;
+    if (navLocked() || !l || !l.timesUpdated) return;
     var was = l.timesUpdated;
     l.timesUpdated = null;
     renderToLog(); if (view === 'list') renderList();
@@ -1813,7 +1999,7 @@
     if (o === null || i === null) return;
     function show(r) {
       if (token !== calcToken || !editing || !r || !r.ok) return;
-      nightEl.value = r.minutes > 0 ? fmtDur(r.minutes) : ''; setHint(nightEl, '');
+      nightEl.value = r.minutes > 0 ? fmtDur(r.minutes) : ''; setHint(nightEl, ''); markChanged();
       if (landEl.checked && landChoice !== 'both' && r.landing) { landChoice = r.landing; updateLanding(); }
     }
     var here = phoneNight(l.date, o, i, l.from, l.to);
@@ -1837,9 +2023,13 @@
 
   // Flight Info for the flight on the bar: flight time, gates, aircraft type, and the layover after it.
   function hm(min) { return Math.floor(min / 60) + ':' + ('0' + (min % 60)).slice(-2); }
-  function localStamp(s) {        // "20261004 1740" -> "Oct 4, 17:40"
+  function localStamp(label, s) {  // "Release", "20261004 1740" -> "Release Oct 4, 17:40" (the time a clock span), or null
     var m = /^(\d{4})(\d\d)(\d\d) (\d\d)(\d\d)$/.exec(s || '');
-    return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[4] + ':' + m[5] : '';
+    if (!m) return null;
+    var d = document.createElement('span');
+    d.appendChild(document.createTextNode(label + ' ' + MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', '));
+    d.appendChild(clockNode(m[4] + m[5]));
+    return d;
   }
   function phoneLink(num) {
     var digits = String(num || '').replace(/\D/g, '');
@@ -1866,7 +2056,7 @@
     row.className = 'irow'; lab.className = 'ilab'; val.className = 'ival';
     lab.textContent = label;
     parts.forEach(function (p) { val.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
-    [].concat(sub || []).forEach(function (t) { var d = document.createElement('div'); d.className = 'isub'; d.textContent = t; val.appendChild(d); });
+    [].concat(sub || []).forEach(function (t) { var d = document.createElement('div'); d.className = 'isub'; if (typeof t === 'string') d.textContent = t; else d.appendChild(t); val.appendChild(d); });
     row.appendChild(lab); row.appendChild(val); infoPanel.appendChild(row);
   }
   // Weather at the arrival airport at arrival time, looked up only while Flight Info is open (then remembered).
@@ -2091,14 +2281,77 @@
     for (var px = 14; el.scrollWidth > el.parentNode.clientWidth && px > 9; ) { px -= 0.5; el.style.fontSize = px + 'px'; }
   }
   window.addEventListener('resize', function () { Array.prototype.forEach.call(document.querySelectorAll('.wxline'), fitLine); });
-  function clock(hhmm) { return hhmm.slice(0, 2) + ':' + hhmm.slice(2); }
+  // ----- Local clock times: 24-hour (15:45) or 12-hour (3:45 PM). Long-press any time to switch (saved on this phone).
+  //       Every local time is a <span class="clk" data-t="1545">, so switching just rewrites them in place. Zulu times
+  //       (D-ATIS, TAF, NOTAMs, block times) always stay 24-hour.
+  var CLOCK_KEY = 'logbookClock12', clock12 = false;
+  try { clock12 = localStorage.getItem(CLOCK_KEY) === '1'; } catch (e) {}
+  function clockInner(hhmm) {
+    if (!clock12) return hhmm.slice(0, 2) + ':' + hhmm.slice(2);
+    var h = parseInt(hhmm.slice(0, 2), 10);
+    return ((h % 12) || 12) + ':' + hhmm.slice(2) + '<span class="ampm">' + (h < 12 ? 'AM' : 'PM') + '</span>';
+  }
+  function clock(hhmm) { return '<span class="clk" data-t="' + hhmm + '">' + clockInner(hhmm) + '</span>'; }
+  function clockNode(hhmm) { var s = document.createElement('span'); s.innerHTML = clock(hhmm); return s.firstChild; }
+  function toggleClock() {
+    clock12 = !clock12;
+    try { localStorage.setItem(CLOCK_KEY, clock12 ? '1' : '0'); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+    var vh = window.innerHeight, n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.clk'), function (el) {
+      clock12 = !clock12; var old = clockInner(el.dataset.t); clock12 = !clock12;   // what it showed before
+      clearTimeout(el._flap); el.classList.remove('flapping');
+      el.innerHTML = clockInner(el.dataset.t);
+      var r = el.getBoundingClientRect();
+      if (r.width && r.bottom > 0 && r.top < vh) flapClock(el, old, Math.min(n++, 10) * 30);   // only the ones on screen
+    });
+    fitTitle();
+  }
+  // A split-flap flip, like an old departure board: the top half of the old time falls away, then the bottom half of the
+  // new time drops into place. Times on screen flip one after another, top to bottom.
+  var FLAP_MS = 340;
+  function flapClock(el, old, delay) {
+    var now = el.innerHTML, half = function (cls, html) { return '<span class="fl ' + cls + '" aria-hidden="true">' + html + '</span>'; };
+    el.innerHTML = '<span class="cv">' + now + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
+    el.style.setProperty('--fd', delay + 'ms');
+    el.classList.add('flapping');
+    el._flap = setTimeout(function () { el.classList.remove('flapping'); el.innerHTML = clockInner(el.dataset.t); }, delay + FLAP_MS + 40);
+  }
+  // What counts as "a time" for the long-press: the time itself, a flight card's times line, or the gate + time
+  // under an airport code on the flight bar.
+  var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
+  function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .mc .tm, #legTitle .ap small')); }
+  (function () {
+    var timer = null, x0 = 0, y0 = 0, fired = false;
+    function cancel() { clearTimeout(timer); timer = null; }
+    document.addEventListener('touchstart', function (e) {
+      cancel();
+      if (e.touches.length !== 1 || !isClockTarget(e.target) || dashEdit >= 0) return;
+      if (e.target.closest('#legTitle') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      timer = setTimeout(function () {
+        timer = null; fired = true; swipe = null; swallowClickUntil = Date.now() + 10000;   // until the finger lifts
+        cancelTapFeedback();
+        toggleClock();
+      }, 550);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (timer && (Math.abs(e.touches[0].clientX - x0) > 10 || Math.abs(e.touches[0].clientY - y0) > 10)) cancel();
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      cancel();
+      if (fired) { fired = false; swallowClickUntil = Date.now() + 350; }   // the lift isn't a tap
+    }, { passive: true });
+    document.addEventListener('touchcancel', cancel, { passive: true });
+    document.addEventListener('contextmenu', function (e) { if (isClockTarget(e.target)) e.preventDefault(); });
+  })();
   function schedActualLines(sched, actual) {
-    var lines = [labeledLine('Scheduled', clock(sched))];
+    var lines = [labeledLine('Scheduled', clockNode(sched))];
     if (!actual) return lines;
     var toMin = function (t) { return parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(2), 10); };
     var diff = ((toMin(actual) - toMin(sched)) % 1440 + 1440) % 1440;
     if (diff > 720) diff -= 1440;                       // e.g. 23:55 scheduled, 00:10 actual = 15 late
-    var line = labeledLine('Actual', clock(actual));
+    var line = labeledLine('Actual', clockNode(actual));
     var note = document.createElement('span'); note.className = 'glab';
     note.textContent = diff === 0 ? '(On Time)' : '(' + Math.abs(diff) + ' Min ' + (diff < 0 ? 'Early' : 'Late') + ')';
     line.appendChild(note);
@@ -2108,7 +2361,7 @@
   }
   function labeledLine(label, value) {
     var line = document.createElement('div'), lab = document.createElement('span'), val = document.createElement('span');
-    line.className = 'gline'; lab.className = 'glab'; lab.textContent = label; val.textContent = value;
+    line.className = 'gline'; lab.className = 'glab'; lab.textContent = label; if (typeof value === 'string') val.textContent = value; else val.appendChild(value);
     line.appendChild(lab); line.appendChild(val);
     return line;
   }
@@ -2135,15 +2388,15 @@
       if (l.posted && o !== null && i !== null) {
         var act = (i - o + 1440) % 1440, diff = act - info.schedMin;
         // once the actual time is in, it takes the main (white) style and the scheduled time turns grey
-        // like the flight bar: light blue when early (shorter), amber when late (longer), white on time, then e.g. "3 Late"
+        // like the flight bar: light blue when shorter, amber when longer, white on time, then e.g. "3 Longer"
         // until the flight's arrival time has passed, the updated time is still an estimate, so it's called Estimated
         var line = labeledLine(l.endMs > Date.now() ? 'Estimated' : 'Actual', hm(act));
         if (diff > 0) line.lastChild.className = 'late';
         else if (diff < 0) line.lastChild.className = 'early';
         if (diff) {
-          var dot = document.createElement('span'), note = document.createElement('span');   // Actual · 20 Early
+          var dot = document.createElement('span'), note = document.createElement('span');   // Actual · 20 Shorter
           dot.className = note.className = 'glab'; dot.textContent = '\u00B7';
-          note.textContent = Math.abs(diff) + (diff < 0 ? ' Early' : ' Late');
+          note.textContent = Math.abs(diff) + (diff < 0 ? ' Shorter' : ' Longer');   // a duration, so not Early/Late
           line.appendChild(dot); line.appendChild(note);         // the dot is its own piece, so it's evenly spaced
         }
         lines[0].lastChild.className = 'glab';
@@ -2163,7 +2416,7 @@
     if (v) {
       if (v.hotel || v.hotelPhone) infoRow('Hotel', [v.hotel ? mapsLink(v.hotel, v.city || v.station) : ''].concat(v.hotelPhone ? [phoneLink(v.hotelPhone)] : []));
       if (v.transport || v.transportPhone) infoRow('Transport', [v.transport || ''].concat(v.transportPhone ? [phoneLink(v.transportPhone)] : []));
-      var times = ['Release ' + localStamp(v.release), v.report ? 'Report ' + localStamp(v.report) : ''].filter(Boolean);   // local, like all unmarked times
+      var times = [localStamp('Release', v.release), v.report ? localStamp('Report', v.report) : null].filter(Boolean);   // local, like all unmarked times
       infoRow('Layover', [v.station + (v.minutes !== null ? ' \u00B7 ' + hm(v.minutes) : '')], times);
     }
     if (!infoPanel.children.length) {
@@ -2227,7 +2480,7 @@
     if (typeof done === 'function') refreshWaiters.push(done);
     if (refreshBusy) return;                           // an answer is already on its way: it finishes these too
     if (!sched.legs.length) { if (schedFailed) loadSchedule(); else refreshDone(); return; }
-    if (editing || document.hidden || (!force && Date.now() - lastRefresh < 60000)) { refreshDone(); return; }
+    if (navLocked() || document.hidden || (!force && Date.now() - lastRefresh < 60000)) { refreshDone(); return; }
     if (changesOut) {                                  // after the change lands
       clearTimeout(refreshRetry); refreshRetry = setTimeout(function () { refreshSchedule(null, force); }, 3000); return;
     }
@@ -2239,7 +2492,7 @@
       if (changesSince(seq)) {                          // read before your change was saved: ask again in a moment
         lastRefresh = 0; clearTimeout(refreshRetry); refreshRetry = setTimeout(function () { refreshSchedule(null, force); }, 3000); return;
       }
-      if (res && res.legs && res.legs.length && !editing) { mergeSchedule(res, false); saveSchedCopy(); }
+      if (res && res.legs && res.legs.length && !navLocked()) { mergeSchedule(res, false); saveSchedCopy(); }
       refreshDone();
     }).withFailureHandler(function () { refreshBusy = false; lastRefresh = 0; refreshDone(); }).getScheduleLegs();   // no signal yet: try again next time
   }
@@ -2315,17 +2568,23 @@
   }
   function oneTime(sched, actual) {
     if (!/^\d{4}$/.test(sched || '')) return null;
-    if (!/^\d{4}$/.test(actual || '')) return { t: clock(sched), cls: '' };
+    if (!/^\d{4}$/.test(actual || '')) return { t: clock(sched), cls: '' };   // t is HTML (a clock span)
     var d = minDiff(sched, actual);
     return { t: clock(actual), cls: d > 0 ? 'act late' : (d < 0 ? 'act early' : 'act'), note: d ? Math.abs(d) + (d < 0 ? ' Early' : ' Late') : '' };
+  }
+  // The gate, in a small square, for a flight that hasn't arrived yet (amber when it changed). '' when there's no gate.
+  function gateBox(l, g) {
+    if (!l || !(l.endMs > Date.now()) || !g || !(g.e || g.s)) return '';
+    var chg = g.s && g.e && g.s !== g.e;
+    return '<span class="gt' + (chg ? ' chg' : '') + '">' + vEsc(g.e || g.s) + '</span>';
   }
   function barTimes(l) {
     var i = (l && l.info) || {};
     return { dep: oneTime(i.depLocal, l.posted ? i.depActual : ''), arr: oneTime(i.arrLocal, l.posted ? i.arrActual : '') };
   }
   function vEsc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function apHtml(code, t) {                           // an airport with its time underneath (a blank line keeps the height)
-    var small = t ? '<small class="' + t.cls + '">' + vEsc(t.t) + (t.note ? '<em>' + vEsc(t.note) + '</em>' : '') + '</small>'
+  function apHtml(code, t, gate) {                     // an airport with its time underneath (a blank line keeps the height)
+    var small = t ? '<small class="' + t.cls + '">' + (gate || '') + t.t + (t.note ? '<em>' + vEsc(t.note) + '</em>' : '') + '</small>'
                   : '<small>\u00A0</small>';
     return '<span class="ap">' + vEsc(code) + small + '</span>';
   }
@@ -2412,7 +2671,7 @@
   var IN_APP = true;                                  // the GitHub app itself
   var loopArmed = false, lastNav = 0;
   function armLoop() {
-    if (!IN_APP || !hist || loopArmed || editing || dashEdit >= 0 || sched.legs.length < 2) return;
+    if (!IN_APP || !hist || loopArmed || navLocked() || dashEdit >= 0 || sched.legs.length < 2) return;
     if (view !== 'full' && view !== 'list') return;
     try {
       hist.replace({ v: view === 'full' ? 'list' : 'full' });
@@ -2447,7 +2706,7 @@
     }, 2000);
   }
   byId('legInfo').addEventListener('click', function () {
-    if (editing || view !== 'full' || sched.legs.length < 2) return;
+    if (navLocked() || view !== 'full' || sched.legs.length < 2) return;
     showView('list', true);
   });
   // Swiping left on the list: the unlogged flight furthest back, or, if everything's logged, the next flight coming up.
@@ -2475,7 +2734,7 @@
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
   function legStatus(l) {
-    if (l.logged) return { c: 'lg', p: 'isLogged', t: 'Logged' };
+    if (l.logged) return l.timesUpdated ? { c: 'lg', p: 'isUpdate', t: 'Update' } : { c: 'lg', p: 'isLogged', t: 'Logged' };   // Update: new times to take in
     if (l.skipped) return { c: 'sk', p: 'isSkipped', t: 'Skipped' };
     if (l.endMs > Date.now()) return { c: 'fut', p: 'up', t: 'Upcoming' };
     return { c: 'nl', p: 'notLogged', t: 'Not Logged' };
@@ -2510,16 +2769,210 @@
   }, 30000);
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
-    var times = bt.dep && bt.arr ? bt.dep.t + ' \u2013 ' + bt.arr.t : '';
+    var gi = l.info || {};
+    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + bt.dep.t + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
     var marks = '';
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
     var next = k === nextFlightIndex();
-    return '<button type="button" class="mc ' + st.c + (k === sched.i ? ' here' : '') + (next ? ' nextUp' : '') + '" data-k="' + k + '">' +
-      '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) + '</span><span class="tm">' + vEsc(times) +
+    var ibh = next ? ibCardHtml(k) : '';
+    return '<button type="button" class="mc ' + st.c + (k === sched.i ? ' here' : '') + (next ? ' nextUp' : '') + (ibh ? ' ibw' : '') + '" data-k="' + k + '">' +
+      '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) + '</span><span class="tm">' + times +
       (next ? ' <span class="nx">\u00B7 ' + vEsc(nextCountdown(l)) + '</span>' : '') + '</span></span>' +
-      '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span></button>';
+      '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span>' + ibh + '</button>';
   }
+
+  // ===================================================================================================================
+  // Inbound aircraft for the next flight (FlightAware via getInbound, free adsb.fi in between). The server only asks
+  // FlightAware at the moments that matter and never past the monthly limit; between answers the phone keeps the
+  // bar, times and turn moving on its own.
+  // ===================================================================================================================
+  var IB_KEY = 'logbookInbound', IB_OPEN_KEY = 'logbookIbOpen', IB_ASK_MS = 120000, IB_BEFORE = 240, IB_AFTER = 15;
+  var ibData = {}, ibAsked = {}, ibBusy = false;
+  try { ibData = JSON.parse(localStorage.getItem(IB_KEY) || '{}') || {}; } catch (e) { ibData = {}; }
+  var IB_CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
+  function legDepMs(l) {
+    var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    return (o !== null && i !== null) ? l.endMs - ((i - o + 1440) % 1440) * 60000 : l.endMs;
+  }
+  // your own previous leg into this airport (the same airplane on a turn, usually)
+  function prevLegInto(k) {
+    var l = sched.legs[k], dep = legDepMs(l), best = null;
+    sched.legs.forEach(function (p, j) {
+      if (j === 0 || j === k || p.manual || !isFlyingLeg(p) || p.to !== l.from || p.endMs > dep || dep - p.endMs > 4 * 3600000) return;
+      if (!best || p.endMs > best.endMs) best = p;
+    });
+    return best;
+  }
+  function ibWindow(l, now) { var d = legDepMs(l); return now >= d - IB_BEFORE * 60000 && now <= d + IB_AFTER * 60000; }
+  function askInbound(force) {
+    var k = nextFlightIndex();
+    if (k < 0 || ibBusy || document.hidden || !navigator.onLine) return;
+    var l = sched.legs[k], now = Date.now();
+    if (!ibWindow(l, now)) return;
+    if (!force && ibAsked[l.key] && now - ibAsked[l.key] < IB_ASK_MS) return;
+    var p = prevLegInto(k);
+    ibAsked[l.key] = now; ibBusy = true;
+    google.script.run.withSuccessHandler(function (res) {
+      ibBusy = false;
+      if (!res || !res.ok) return;
+      res.got = Date.now();
+      ibData[res.key] = res;
+      Object.keys(ibData).forEach(function (x) { if (!(ibData[x].got > Date.now() - 2 * 86400000)) delete ibData[x]; });
+      try { localStorage.setItem(IB_KEY, JSON.stringify(ibData)); } catch (e) {}
+      var ch = applyFaToLegs();
+      if (ch && view === 'full' && !atisOpen && !editing) {
+        renderLeg();
+        var cur = sched.legs[sched.i];
+        if (cur && !tailEl.value && cur.tail && !drafts[cur.key]) tailEl.value = cur.tail;
+      } else ibRefresh();
+    }).withFailureHandler(function () { ibBusy = false; ibAsked[l.key] = 0; })
+      .getInbound({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), prev: p ? { flt: p.flt, inMs: p.endMs } : null });
+  }
+  // FlightAware's tail and gates for your flight (gates sooner than the schedule, usually)
+  function applyFaToLegs() {                       // true when a gate or tail changed
+    var ch = false;
+    if (!ibData) return ch;
+    sched.legs.forEach(function (l) {
+      var d = ibData[l.key], my = d && d.my;
+      if (!my || l.manual || l.logged || !(l.endMs > Date.now())) return;
+      if (my.tail && !l.tail) { l.tail = my.tail; ch = true; }
+      var gi = l.info || (l.info = {});
+      [['gateOut', my.gO], ['gateIn', my.gI]].forEach(function (g) {
+        if (!g[1] || (gi[g[0]] && gi[g[0]].e === g[1])) return;
+        gi[g[0]] = { s: (gi[g[0]] && gi[g[0]].s) || g[1], e: g[1] }; ch = true;
+      });
+    });
+    return ch;
+  }
+  function tzFor(code, tz) { return tz || (/^PH/.test(code || '') ? 'Pacific/Honolulu' : 'America/Los_Angeles'); }
+  function hhmm(ms, tz) {                         // a local clock time as HTML (follows the 24/12-hour long-press switch)
+    var t;
+    try { t = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(new Date(ms)); }
+    catch (e) { t = new Date(ms).toISOString().slice(11, 16); }
+    return clock(t.replace(':', '').replace(/^24/, '00'));
+  }
+  function durTxt(min) {
+    var a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+    return (min < 0 ? '−' : '') + (h ? h + 'h ' + m + 'm' : m + 'm');
+  }
+  function agoTxt(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'Updated Just Now' : 'Updated ' + m + ' Min Ago'; }
+  function turnCls(min) { return min < 45 ? 'rd' : (min < 60 ? 'am' : ''); }
+  // Everything shown for the inbound, worked out for right now. null = show nothing.
+  function ibModel(k, now) {
+    var l = sched.legs[k];
+    if (!l || !ibData || !ibWindow(l, now)) return null;
+    var d = ibData[l.key], myDep = (d && d.my && (d.my.eOut || d.my.sOut)) || legDepMs(l);
+    var p = prevLegInto(k);
+    if ((d && d.self) || (!d && p && legDepMs(l) - p.endMs <= 3 * 3600000)) {
+      if (!p) return null;
+      var tm = Math.round((myDep - p.endMs) / 60000);
+      return { self: true, line: 'Inbound · Your Flight <b>' + vEsc(p.flt) + '</b>', turn: tm, tc: turnCls(tm), bar: null };
+    }
+    if (!d) return null;
+    var ib = d.ib;
+    if (!ib) {
+      if (d.lim) return { line: 'Inbound Status Paused · ' + (d.lim === 'month' ? 'Monthly' : 'Daily') + ' Limit Reached', bar: null, muted: true };
+      if (d.notConfigured) return null;
+      return d.my ? { line: 'Inbound · Not Assigned Yet', bar: null, muted: true } : null;
+    }
+    var lv = d.live && ib.aOff && !ib.aOn && d.live.at > now - 10 * 60000 ? d.live : null;
+    var on0 = ib.eOn || ib.sOn, onT = ib.aOn || (lv ? lv.eta : on0);
+    var inT = ib.aIn || ((ib.eIn || ib.sIn || (onT + 8 * 60000)) + (ib.aOn || !on0 ? 0 : onT - on0));
+    var outT = ib.aOut || ib.eOut || ib.sOut, offT = ib.aOff || ib.eOff || ib.sOff;
+    var fTz = tzFor(ib.from, ib.fromTz), tTz = tzFor(ib.to, ib.toTz);
+    var lateIn = ib.sIn ? Math.round((inT - ib.sIn) / 60000) : 0, lateOut = ib.sOut && outT ? Math.round((outT - ib.sOut) / 60000) : 0;
+    var turn = Math.round((myDep - inT) / 60000), id = vEsc(ib.ident || '');
+    var gate = (d.my && d.my.gO) || ib.gI || '';
+    var m = { ident: ib.ident, from: ib.from, to: ib.to, turn: turn, tc: turnCls(turn), tail: ib.tail, at: Math.max(ib.at || 0, lv ? lv.at : 0), lim: d.lim };
+    var lt = function (t, late) { return late > 5 ? '<span class="lt">' + t + '</span>' : t; };
+    if (ib.cancelled || ib.diverted) {
+      m.st = ib.cancelled ? 'Cancelled' : 'Diverted'; m.sc = 'rd'; m.bar = null; m.tc = 'rd'; m.noTurn = true;
+      m.line = 'Inbound <b>' + id + '</b> · <span class="rd">' + m.st + '</span>';
+    } else if (ib.aIn) {
+      m.st = 'At Gate'; m.sc = 'ok'; m.bar = 1;
+      m.line = 'Inbound <b>' + id + '</b> · At Gate' + (gate ? ' ' + vEsc(gate) : ' ' + hhmm(inT, tTz));
+    } else if (ib.aOn) {
+      m.st = 'Landed'; m.sc = 'ok'; m.bar = 1;
+      m.line = 'Inbound <b>' + id + '</b> · Landed · At Gate ' + lt(hhmm(inT, tTz), lateIn);
+    } else if (ib.aOff) {
+      m.st = 'In Air'; m.sc = ''; m.bar = Math.max(0, Math.min(1, (now - ib.aOff) / Math.max(onT - ib.aOff, 60000)));
+      m.line = 'Inbound <b>' + id + '</b> · Lands ' + lt(hhmm(onT, tTz), lateIn);
+    } else if (ib.aOut) {
+      m.st = 'Taxiing'; m.sc = ''; m.bar = 0;
+      m.line = 'Inbound <b>' + id + '</b> · Taxiing · Lands ' + lt(hhmm(onT, tTz), lateIn);
+    } else {
+      m.st = 'Not Departed'; m.sc = lateOut > 5 ? 'am' : 'mu'; m.bar = 0;
+      m.line = 'Inbound <b>' + id + '</b> · Out ' + lt(hhmm(outT, fTz), lateOut);
+    }
+    if (ib.aOff) m.c1 = ['Off', hhmm(ib.aOff, fTz)];
+    else if (outT) { m.c1 = ['Out', hhmm(outT, fTz)]; m.c1lt = !ib.aOut && lateOut > 5; }
+    else m.c1 = ['Off', offT ? hhmm(offT, fTz) : '\u2013'];
+    m.c2 = ['At Gate', hhmm(inT, tTz)]; m.c2lt = lateIn > 5;
+    var late = ib.aOff || ib.aOut ? lateIn : lateOut;
+    m.foot = [late > 0 ? late + ' Late' : (late < 0 ? (-late) + ' Early' : 'On Time')];
+    if (ib.tail) m.foot.push(vEsc(ib.tail));
+    m.foot.push(d.lim ? 'Paused · ' + (d.lim === 'month' ? 'Monthly' : 'Daily') + ' Limit' : agoTxt(m.at));
+    return m;
+  }
+  function ibBar(frac) {
+    if (frac === null || frac === undefined) return '';
+    var pc = (frac * 100).toFixed(1);
+    return '<div class="ibar"><i style="width:calc(' + pc + '% - 8px)"></i>' + PLANE_SVG.replace('<svg ', '<svg style="left:' + pc + '%" ') + '</div>';
+  }
+  function ibLineHtml(m, cls) {
+    return '<div class="ibl' + (cls ? ' ' + cls : '') + '"><span class="sp">' + m.line + '</span>' +
+      (m.turn !== undefined && !m.muted && !m.noTurn ? '<span class="tp ' + (m.tc || '') + '">Turn ' + durTxt(m.turn) + '</span>' : '') + '</div>';
+  }
+  // the dashboard's next-flight card
+  function ibCardHtml(k) {
+    var m = ibModel(k, Date.now());
+    return m ? '<span class="ib">' + ibLineHtml(m) + ibBar(m.self ? null : m.bar) + '</span>' : '';
+  }
+  // the flight card: collapsed = the same line as the dashboard; open = the full panel. It opens by itself when
+  // the turn gets tight (amber or red) unless you closed it at that same tightness.
+  function ibOpenState() { try { return JSON.parse(localStorage.getItem(IB_OPEN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function renderIbPanel() {
+    var el = byId('ibPanel'), l = sched.legs[sched.i], k = sched.i;
+    var m = l && !l.manual && k === nextFlightIndex() ? ibModel(k, Date.now()) : null;
+    if (!m) { el.className = ''; el.innerHTML = ''; return; }
+    var os = ibOpenState(), tight = m.tc === 'am' || m.tc === 'rd', canOpen = !m.self && !m.muted;
+    var open = canOpen && (tight ? os.ack !== l.key + '|' + m.tc || os.open : !!os.open);
+    el.className = 'show' + (open ? ' open' : '');
+    el.dataset.tight = tight ? l.key + '|' + m.tc : '';
+    var col = canOpen ? '<button type="button" class="ibh col" data-ib="tog">' + ibLineHtml(m, 'col').replace('</div>', IB_CHEV + '</div>').replace('class="ibl col"', 'class="ibl col" style="flex:1;min-width:0"') + '</button>'
+                      : ibLineHtml(m);
+    if (!canOpen) { el.innerHTML = col; return; }
+    el.innerHTML = col +
+      '<button type="button" class="ibh exp" data-ib="tog"><span class="ttl">Inbound</span><span class="st ' + (m.sc || '') + '">' + vEsc(m.st) + '</span>' + IB_CHEV + '</button>' +
+      '<div class="ibb"><div class="irt">' + vEsc(m.from) + PLANE_SVG + vEsc(m.to) + '<small>' + vEsc(m.ident) + '</small></div>' + ibBar(m.bar) +
+      '<div class="ig"><div>' + m.c1[0] + '<b' + (m.c1lt ? ' class="lt"' : '') + '>' + m.c1[1] + '</b></div><div>' + m.c2[0] + '<b' + (m.c2lt ? ' class="lt"' : '') + '>' + m.c2[1] + '</b></div>' +
+      '<div>Turn<b class="' + (m.tc || '') + '">' + (m.noTurn ? '\u2013' : durTxt(m.turn)) + '</b></div></div><div class="ift">' + m.foot.join(' · ') + '</div></div>';
+  }
+  byId('ibPanel').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-ib="tog"]')) return;
+    var el = byId('ibPanel'), open = !el.classList.contains('open'), os = ibOpenState();
+    os.open = open;
+    if (!open && el.dataset.tight) os.ack = el.dataset.tight; else if (open) os.ack = '';
+    try { localStorage.setItem(IB_OPEN_KEY, JSON.stringify(os)); } catch (x) {}
+    el.classList.toggle('open', open);
+  });
+  // repaint what's showing (no server call)
+  function ibRefresh() {
+    if (view === 'full') {
+      renderIbPanel();
+    } else if (view === 'list') {
+      var card = document.querySelector('.mc.nextUp');
+      if (card) {
+        var old = card.querySelector('.ib'), html = ibCardHtml(+card.dataset.k);
+        if (old) old.remove();
+        card.classList.toggle('ibw', !!html);
+        if (html) card.insertAdjacentHTML('beforeend', html);
+      }
+    }
+  }
+  setInterval(function () { if (!document.hidden) { askInbound(false); ibRefresh(); } }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { askInbound(false); ibRefresh(); } });
 
   // ----- List: the dashboard. Tap it to choose which three numbers it shows (saved on this phone).
   var DASH_KEY = 'logbookDash', LANDINGS = '__landings', NONE = '__none', dashEdit = -1;   // dashEdit = the box being changed, -1 = closed
@@ -2624,6 +3077,8 @@
     return s.replace(/^(\d{4,})/, function (m) { return Number(m).toLocaleString('en-US'); });
   }
   function renderList() {
+    if (typeof applyFaToLegs === 'function') applyFaToLegs();
+    if (typeof askInbound === 'function') setTimeout(function () { askInbound(false); }, 0);
     var toLog = toLogList(), tl = timesList(), h = [];
     h.push('<div class="dash' + (dashEdit >= 0 ? ' edit' : '') + '">' + dashHtml() + '</div>');
     h.push('<div class="vrow"><button type="button" data-act="tolog" class="' + (toLog.length || tl.length ? 'has' : '') + (listLogOpen ? ' open' : '') + '">' +
@@ -2885,7 +3340,7 @@
       var want = window.appOpenKey; window.appOpenKey = '';
       if (openLegByKey(want)) { touchedSinceOpen = true; return; }   // (and the fresh schedule doesn't move you off it)
     }
-    if (!START_ON_LIST || touchedSinceOpen || editing || view !== 'full' || sched.legs.length < 2) return;
+    if (!START_ON_LIST || touchedSinceOpen || navLocked() || view !== 'full' || sched.legs.length < 2) return;
     showView('list', false);
     window.scrollTo(0, 0);
     try { if (hist) hist.replace({ v: 'list' }); } catch (e) {}
@@ -2924,10 +3379,10 @@
         lastRefresh = Date.now();
         var gotIt = performance.now();
         if (!sched.legs.length) showSchedule(res.legs, res.message);
-        else if (!editing) mergeSchedule(res, fromSaved);
+        else if (!navLocked()) mergeSchedule(res, fromSaved);
         else lastRefresh = 0;                            // editing a flight: the next refresh after it brings this in
         fromSaved = false;
-        if (!editing) saveSchedCopy();
+        if (!navLocked()) saveSchedCopy();
         var shown = performance.now(), steps = [['Page Ready', speedPage]];
         if (savedShown) steps.push(['Saved Schedule Shown', savedShown - speedPage]);
         steps.push(['Waiting For Schedule', gotIt - speedAsk], ['Showing Flight', shown - gotIt]);
@@ -2972,7 +3427,7 @@
     function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
     document.addEventListener('touchstart', function (e) {
       y0 = null; pulling = false;
-      if (busy || e.touches.length !== 1 || editing || dashEdit >= 0 || keyboardUp() || !atTop()) return;
+      if (busy || e.touches.length !== 1 || navLocked() || dashEdit >= 0 || keyboardUp() || !atTop()) return;
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
@@ -3005,6 +3460,11 @@
       }
       function one() { if (--waits <= 0) end(); }
       waits++; refreshSchedule(one, true);
+      if (atisOpen) {                                    // D-ATIS open: a fresh one too (what's shown stays until it arrives)
+        waits++;
+        var aid = atisOpen.id;
+        loadAtis(aid, function () { if (atisOpen && atisOpen.id === aid && atisOpen.mode === 'atis') renderAtis(); one(); }, true);
+      }
       if (view === 'list' || view === 'summary') {
         waits++;
         loadSummary(function () { if (view === 'list') renderDash(); else if (view === 'summary') renderSummary(); one(); });
@@ -3092,6 +3552,15 @@
     var ang = (dir - hdg) * Math.PI / 180;
     return { head: Math.round(spd * Math.cos(ang)) + 0, cross: Math.round(spd * Math.sin(ang)) + 0 };
   }
+  // Wind direction arrow, upper right: points the way the wind blows, at its true angle to the runway heading (drawn flat,
+  // no perspective). Same style and weight as the headwind/crosswind arrows, at 30% opacity.
+  function windDirSvg(a, rwy, hdg) {
+    if (!a.wind || a.wind.dir === null || !(a.wind.spd > 0)) return '';
+    if (hdg === undefined || hdg === null) hdg = parseInt(rwy, 10) * 10;
+    var t = (a.wind.dir - hdg) * Math.PI / 180, dx = -Math.sin(t), dy = Math.cos(t), X = 318, Y = 50, L = 25;
+    return '<path d="M' + (X - dx * L).toFixed(1) + ' ' + (Y - dy * L).toFixed(1) + ' L' + (X + dx * L).toFixed(1) + ' ' + (Y + dy * L).toFixed(1) +
+           '" stroke="#C8CED8" stroke-width="3" opacity=".3" marker-end="url(#ah)" class="warrow wdirArrow"/>';
+  }
   // The runway end most into the wind, from the airport's runways ([{id:'03/21', align:45}]). {name:'3', hdg:45} or null.
   function favoredRunway(runways, wind) {
     var ends = [];
@@ -3101,7 +3570,7 @@
       ends.push({ name: p[0].replace(/^0/, ''), hdg: w.align }, { name: p[1].replace(/^0/, ''), hdg: (w.align + 180) % 360 });
     });
     if (!ends.length) return null;
-    if (!wind || wind.dir === null || !wind.spd) return { name: ends[0].name, hdg: ends[0].hdg, calm: true };
+    if (!wind || wind.dir === null || !wind.spd) return { name: ends[0].name, hdg: ends[0].hdg, calm: true, vrb: !!(wind && wind.dir === null && wind.spd) };
     var best = null;
     ends.forEach(function (e) { var h = Math.cos((wind.dir - e.hdg) * Math.PI / 180); if (!best || h > best.h) best = { name: e.name, hdg: e.hdg, h: h }; });   // exact, not rounded
     return best;
@@ -3144,8 +3613,9 @@
         // headwind: from beyond the far end toward you; tailwind: from behind you toward the far end
         s.push(head ? '<path d="M' + cx + ' 8 L' + cx + ' 58" stroke="' + col + '" stroke-width="3" marker-end="url(#ah)" class="warrow"/>'
                     : '<path d="M' + cx + ' 248 L' + cx + ' 200" stroke="' + col + '" stroke-width="3" marker-end="url(#ah)" class="warrow"/>');
-        s.push('<text x="' + (cx + 12) + '" y="' + (head ? 26 : 236) + '" class="wlab" fill="' + col + '">' + Math.abs(w.head) + (g ? '<tspan class="wg"> G' + Math.abs(g.head) + '</tspan>' : '') + ' KT</text>');
-        s.push('<text x="' + (cx + 12) + '" y="' + (head ? 41 : 222) + '" class="wsub">' + (head ? 'Headwind' : 'Tailwind') + '</text>');
+        var lx = head ? cx + 12 : xAt(222, 1) + 12;                 // tailwind label sits right of the runway, clear of the threshold bars
+        s.push('<text x="' + lx + '" y="' + (head ? 26 : 236) + '" class="wlab" fill="' + col + '">' + Math.abs(w.head) + (g ? '<tspan class="wg"> G' + Math.abs(g.head) + '</tspan>' : '') + ' KT</text>');
+        s.push('<text x="' + lx + '" y="' + (head ? 41 : 222) + '" class="wsub">' + (head ? 'Headwind' : 'Tailwind') + '</text>');
       }
       if (w.cross !== 0) {
         var fromRight = w.cross > 0, yA = 128, xEdge = fromRight ? xAt(yA, 1) + 14 : xAt(yA, -1) - 14, xFar = fromRight ? W - 8 : 8;
@@ -3155,6 +3625,7 @@
         s.push('<text x="' + tx + '" y="' + (yA + 22) + '" text-anchor="' + anchor + '" class="wsub">Crosswind</text>');
       }
     }
+    s.push(windDirSvg(a, rwy, hdg));
     s.push('</svg>');
     return s.join('');
   }
@@ -3196,7 +3667,7 @@
     h.push('<div class="ahead"><span class="aletter metar">WX</span><div><div class="atitle">METAR</div><div class="asub">' + vEsc(a.time) +
            (a.time ? ' \u00B7 ' : '') + 'No D-ATIS At ' + vEsc(id) + '</div></div></div>');
     if (fav) {
-      h.push('<div class="arwy"><div class="arwyh"><span>' + (fav.calm ? 'Wind Calm' : 'Favored By Wind') + '</span> <b>Runway ' + vEsc(fav.name) + '</b>' +
+      h.push('<div class="arwy"><div class="arwyh"><span>' + (fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind') + '</span> <b>Runway ' + vEsc(fav.name) + '</b>' +
              '<span class="aalso">Not From ATC</span></div>' + runwaySvg(a, fav.name, landing, fav.hdg) + '</div>');
     }
     h.push(tilesHtml(a));
@@ -3220,22 +3691,44 @@
   // --- opening and closing
   function openAtis(which) {                       // which: 0 = departure airport, 1 = arrival airport
     var l = sched.legs[sched.i];
-    if (!l || l.manual || editing || view !== 'full') return;
+    if (!l || l.manual || navLocked() || view !== 'full') return;
     var aps = legTitle.querySelectorAll('.ap'), ap = aps[which];
     if (!ap) return;
     var id = which === 0 ? l.from : l.to;
     atisOpen = { which: which, id: id, l: l };
+    markAtisAp(ap);
+    schedBar.classList.add('atisMode');
+    document.body.classList.add('atisOn');
+    atisOpen.mode = 'atis'; atisOpen.rwys = [];
+    atisPanel.innerHTML = '<div class="amsg">Loading D-ATIS…</div>';
+    atisPanel.classList.remove('closing'); void atisPanel.offsetWidth; atisPanel.classList.add('show');
+    window.scrollTo(0, 0);
+    loadAtis(id, function () { if (atisOpen && atisOpen.id === id && atisOpen.mode === 'atis') renderAtis(); });
+    loadNotams(id, function () { if (atisOpen && atisOpen.id === id) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); } });
+  }
+  // The airport code moves to the middle of the bar (scaled up), with Departure / Arrival and the category pill under it.
+  function markAtisAp(ap) {
     var bar = byId('legInfo').getBoundingClientRect(), r = ap.getBoundingClientRect();
     ap.style.setProperty('--dx', (bar.left + bar.width / 2 - (r.left + r.width / 2)) + 'px');
     ap.classList.add('atisSel');
     var old = ap.querySelector('.aRole'); if (old) old.remove();
-    ap.insertAdjacentHTML('beforeend', '<span class="aRole">' + (which === 0 ? 'Departure' : 'Arrival') + '</span>');
+    ap.insertAdjacentHTML('beforeend', '<span class="aRole">' + (atisOpen.which === 0 ? 'Departure' : 'Arrival') +
+      (atisOpen.cat ? '<span class="fcat ' + atisOpen.cat.toLowerCase() + '">' + atisOpen.cat + '</span>' : '') + '</span>');
+  }
+  // The flight bar was redrawn while the D-ATIS is open (a refresh): put it straight back the way it was, with no
+  // animation. A different flight on the bar closes the D-ATIS instead.
+  function restoreAtisBar(l) {
+    if (!atisOpen) return;
+    if (l.manual || atisOpen.l.key !== l.key) { closeAtis(true); return; }
+    atisOpen.l = l;                                   // the fresh copy of the flight
+    var ap = legTitle.querySelectorAll('.ap')[atisOpen.which];
+    if (!ap) { closeAtis(true); return; }
+    var still = [schedBar, legTop, legSub, prevLeg, nextLeg].concat(Array.prototype.slice.call(legTitle.querySelectorAll('.ap, .ap small, svg')));
+    still.forEach(function (el) { el.style.transition = 'none'; });
+    markAtisAp(ap);
     schedBar.classList.add('atisMode');
-    document.body.classList.add('atisOn');
-    atisPanel.innerHTML = '<div class="amsg">Loading D-ATIS…</div>';
-    atisPanel.classList.remove('closing'); void atisPanel.offsetWidth; atisPanel.classList.add('show');
-    window.scrollTo(0, 0);
-    loadAtis(id, function () { if (atisOpen && atisOpen.id === id) renderAtis(); });
+    void schedBar.offsetWidth;
+    still.forEach(function (el) { el.style.transition = ''; });
   }
   function closeAtis(now) {
     if (!atisOpen) return;
@@ -3249,9 +3742,9 @@
       atisPanel.classList.remove('show', 'closing'); document.body.classList.remove('atisOn');
     }, 280);
   }
-  function loadAtis(id, done) {
+  function loadAtis(id, done, force) {
     var c = atisCache[id];
-    if (c && Date.now() - c.at < ATIS_FRESH_MS) { done(); return; }
+    if (!force && c && Date.now() - c.at < ATIS_FRESH_MS) { done(); return; }
     google.script.run
       .withSuccessHandler(function (res) {
         atisCache[id] = { at: Date.now(), ok: !!(res && res.ok), list: (res && res.atis && res.atis[id]) || [], metar: (res && res.metar && res.metar[id]) || null };
@@ -3262,21 +3755,335 @@
   }
   function renderAtis() {
     var o = atisOpen, c = atisCache[o.id], landing = o.which === 1;
-    if (!c || !c.ok) { atisPanel.innerHTML = '<div class="amsg">D-ATIS Not Available Right Now</div>'; return; }
+    if (!c) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">Loading D-ATIS…</div>'; updateNotamBtn(); return; }   // (back from NOTAMs before it loaded)
+    if (!c.ok) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">D-ATIS Not Available Right Now</div>'; updateNotamBtn(); return; }
     // SFO and others publish separate arrival and departure ATIS; most publish one for both
     var pick = c.list.filter(function (x) { return x.type === (landing ? 'arr' : 'dep'); })[0] ||
                c.list.filter(function (x) { return x.type === 'combined'; })[0] || c.list[0];
     var parsed = pick ? parseAtis(pick.text) : (c.metar ? parseAtis(c.metar.raw) : null);
-    if (!parsed) { atisPanel.innerHTML = '<div class="amsg">No D-ATIS Or METAR For ' + vEsc(o.id) + '</div>'; return; }
-    atisPanel.innerHTML = '<div class="acard">' + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    if (!parsed) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">No D-ATIS Or METAR For ' + vEsc(o.id) + '</div>'; updateNotamBtn(); return; }
+    // the runways in use, for putting their NOTAMs first
+    var inUse = landing ? parsed.land : parsed.dep;
+    if (!inUse.length) inUse = landing ? parsed.dep : parsed.land;
+    if (!pick && c.metar) { var fv = favoredRunway(c.metar.runways, parsed.wind); inUse = fv ? [fv.name] : []; }
+    o.rwys = inUse.slice();
+    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    o.slide = '';
+    var head = atisPanel.querySelector('.ahead');
+    if (head) head.insertAdjacentHTML('beforeend', notamBtnHtml());
+    updateNotamBtn();
     var role = legTitle.querySelector('.ap.atisSel .aRole'), cat = atisCat(parsed);       // the category beside Departure/Arrival
-    if (role && !role.querySelector('.fcat')) role.insertAdjacentHTML('beforeend', '<span class="fcat ' + cat.toLowerCase() + '">' + cat + '</span>');
+    o.cat = cat;                                                                         // (kept, for redrawing the bar)
+    var had = role && role.querySelector('.fcat');
+    if (had && had.textContent !== cat) { had.remove(); had = null; }                    // changed with a fresh D-ATIS
+    if (role && !had) role.insertAdjacentHTML('beforeend', '<span class="fcat ' + cat.toLowerCase() + '">' + cat + '</span>');
   }
+  // ---------- NOTAMs (from the D-ATIS view) ----------
+  // The airport's NOTAMs, already sorted and rewritten by the script (Notams.gs). Only the ones in force during the
+  // flight's window are shown: departure airport 1 h before departure to 30 min after, arrival airport 1 h before
+  // arrival to 1 h after. Within 3 h of that window, the runways in use from the D-ATIS (or the runway favored by the
+  // wind) come first; further out, the runways are simply in order. SIDs show at the departure airport, STARs at the
+  // arrival. Taxiways, obstacles, airspace and so on are counted at the bottom (tap to see them).
+  var NOTAM_KEY = 'logbookNotams', NOTAM_FRESH_MS = 15 * 60000, notamCache = {};
+  try { notamCache = JSON.parse(localStorage.getItem(NOTAM_KEY) || '{}') || {}; } catch (e) { notamCache = {}; }
+  var NOTAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>';
+  var CHEV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
+  function loadNotams(id, done) {
+    var c = notamCache[id];
+    if (c && c.data && Date.now() - c.at < NOTAM_FRESH_MS) { done(); return; }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.ok) {
+          notamCache[id] = { at: Date.now(), data: res };
+          var ids = Object.keys(notamCache).sort(function (a, b) { return notamCache[b].at - notamCache[a].at; });
+          ids.slice(6).forEach(function (k) { delete notamCache[k]; });          // keep the last 6 airports on the phone
+          try { localStorage.setItem(NOTAM_KEY, JSON.stringify(notamCache)); } catch (e) {}
+        } else if (!notamCache[id]) notamCache[id] = { at: 0, fail: true };
+        done();
+      })
+      .withFailureHandler(function () { if (!notamCache[id]) notamCache[id] = { at: 0, fail: true }; done(); })
+      .getNotams(id);
+  }
+  function legDepMs(l) {
+    var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    return (o !== null && i !== null) ? l.endMs - ((i - o + 1440) % 1440) * 60000 : l.endMs;
+  }
+  function notamWindow(o) {
+    var H = 3600000;
+    if (o.which === 0) { var d = legDepMs(o.l); return [d - H, d + H / 2]; }
+    return [o.l.endMs - H, o.l.endMs + H];
+  }
+  // in force at some point in [w0, w1]? (a daily NOTAM only during its daily hours, UTC)
+  function notamActive(n, w) {
+    if (n.s && n.s > w[1]) return false;
+    if (n.e && n.e < w[0]) return false;
+    if (!n.dly) return true;
+    var a = +n.dly[0].slice(0, 2) * 60 + +n.dly[0].slice(2), b = +n.dly[1].slice(0, 2) * 60 + +n.dly[1].slice(2);
+    for (var t = w[0]; t <= w[1]; t += 15 * 60000) {
+      var m = new Date(t).getUTCHours() * 60 + new Date(t).getUTCMinutes();
+      if (a <= b ? (m >= a && m < b) : (m >= a || m < b)) return true;
+    }
+    return false;
+  }
+  function rwyNorm(r) { return String(r || '').replace(/^0/, ''); }
+  function rwyInUse(r, inUse) {                         // ATIS "4" means 4L and 4R; "28L" only 28L
+    var a = rwyNorm(r);
+    return inUse.some(function (u) { u = rwyNorm(u); return u === a || (/^\d+$/.test(u) && a.replace(/[LRC]$/, '') === u); });
+  }
+  function rwySortKey(rs) {
+    var r = rwyNorm((rs || [])[0] || '99');
+    return ('0' + parseInt(r, 10)).slice(-2) + ({ L: 1, C: 2, R: 3 }[r.slice(-1)] || 0);
+  }
+  function notamRank(n) {                                 // what reads first within a runway
+    var t = n.t;
+    if (/Closed|No Landing|Shortened|Displaced/.test(t)) return 0;
+    if (n.k === 'rwy' && /ILS|Glideslope|Localizer|Runway Condition|Braking/.test(t)) return 1;
+    if (n.k === 'appr' && /Not Authorized|Missed Approach/.test(t)) return 2;
+    if (n.k === 'rwy') return 3;
+    return 4;
+  }
+  // the amber ones, most important first: closures, then ILS out, then shortened, then braking. 9 = not amber.
+  function notamHotRank(m) {
+    var n = m.list[0], t = n.t;
+    if (n.k !== 'rwy') return 9;
+    if (/Closed|No Landing Distance/.test(t)) return 0;
+    if (/^(ILS|LOC|LDA|SDF)\b.*Out Of Service|Glideslope|Localizer/.test(t)) return 1;
+    if (/Shortened|Displaced/.test(t)) return 2;
+    if (/Runway Condition|Braking/.test(t)) return 3;
+    return 9;
+  }
+  function notamHot(m) { return notamHotRank(m) < 9; }
+  // everything else is grouped by runway, then by kind
+  var NOTAM_CATS = ['Approaches', 'Lights', 'Navaids', 'Runway'];
+  function notamCat(m) {
+    if (m.k === 'appr') return 'Approaches';
+    if (/Lights|PAPI|VASI|REIL|LAHSO/.test(m.t)) return 'Lights';
+    if (/ILS|LOC|Glideslope|Localizer|DME|Marker/.test(m.t)) return 'Navaids';
+    return 'Runway';
+  }
+  function notamGroupsHtml(list, w) {
+    var groups = [], by = {};
+    list.forEach(function (m) {
+      var key = m.r.join('/') || 'Other';                     // e.g. a circling approach
+      if (!by[key]) { by[key] = { r: key, items: [] }; groups.push(by[key]); }
+      by[key].items.push(m);
+    });
+    return groups.map(function (g) {
+      var cats = NOTAM_CATS.slice().sort(function (a, b) {            // a kind with an amber item goes first
+        var ha = g.items.some(function (m) { return notamCat(m) === a && notamHot(m); }), hb = g.items.some(function (m) { return notamCat(m) === b && notamHot(m); });
+        return (hb ? 1 : 0) - (ha ? 1 : 0) || NOTAM_CATS.indexOf(a) - NOTAM_CATS.indexOf(b);
+      });
+      var h = ['<div class="ngrp"><span class="nrw">' + vEsc(g.r) + '</span><div class="ngc">'];
+      cats.forEach(function (c) {
+        var its = g.items.filter(function (m) { return notamCat(m) === c; });
+        if (!its.length) return;
+        its.sort(function (a, b) { return notamHotRank(a) - notamHotRank(b); });
+        h.push('<div class="ncat">' + c + '</div>');
+        its.forEach(function (m) { h.push(notamLineHtml(m, w, notamHot(m), true)); });
+      });
+      h.push('</div></div>');
+      return h.join('');
+    }).join('');
+  }
+  function notamWhen(n, w) {
+    var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var z = function (ms) { var d = new Date(ms); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2) + 'Z'; };
+    var day = function (ms) { var d = new Date(ms), y = d.getUTCFullYear(); return M[d.getUTCMonth()] + ' ' + d.getUTCDate() + (y !== new Date().getUTCFullYear() ? ', ' + y : ''); };
+    var bits = [];
+    if (n.dly) bits.push('Daily ' + n.dly[0].slice(0, 2) + ':' + n.dly[0].slice(2) + '–' + n.dly[1].slice(0, 2) + ':' + n.dly[1].slice(2) + 'Z');
+    if (n.s && n.s > w[0] && !n.dly) bits.push('From ' + day(n.s) + ' ' + z(n.s));
+    if (!n.e) bits.push('Permanent');
+    if (n.e) bits.push('Until ' + day(n.e) + (n.e - w[1] < 14 * 86400000 && !n.dly ? ' ' + z(n.e) : '') + (n.est ? ' (Est)' : ''));
+    return bits.join(' · ');
+  }
+  // the same change on the same runway (e.g. several approaches with raised minimums) becomes one line
+  function notamMerge(list) {
+    var out = [], byKey = {};
+    list.forEach(function (n) {
+      var parts = n.t.split(' · '), what = parts.slice(1).join(' · ');
+      var byWhat = n.k === 'appr' || n.k === 'sid' || n.k === 'star';
+      var key = n.k + '|' + n.r.join('/') + '|' + (byWhat ? what : n.t);
+      var m = byKey[key];
+      if (!m) { m = byKey[key] = { k: n.k, r: n.r, t: n.t, names: [parts[0]], what: what, list: [n] }; out.push(m); return; }
+      if (m.list.some(function (x) { return x.raw === n.raw; }) && !byWhat) return;
+      m.list.push(n);
+      if (byWhat && m.names.indexOf(parts[0]) < 0) {
+        m.names.push(parts[0]);
+        m.t = (m.names.length > 3 ? m.names.slice(0, 3).join(', ') + ' +' + (m.names.length - 3) : m.names.join(', ')) + ' \u00B7 ' + what;
+      }
+    });
+    return out;
+  }
+  function notamLineHtml(m, w, hot, inGroup) {
+    var raws = [], seen = {};
+    m.list.forEach(function (n) { if (!seen[n.raw]) { seen[n.raw] = 1; raws.push((n.n ? n.n + '  ' : '') + n.raw); } });
+    var when = notamWhen(m.list[0], w), rw = m.r.join('/');
+    return '<button type="button" class="nl' + (hot ? ' hot' : '') + (inGroup ? ' ni' : '') + '"><span class="nrow">' + (inGroup ? '' : '<span class="nrw' + (rw ? '' : ' none') + '">' + vEsc(rw || '\u2013') + '</span>') +
+           '<span class="ntx">' + vEsc(m.t) + '</span></span>' +
+           '<span class="nraw">' + (when ? '<span class="nwhen">' + vEsc(when) + '</span>' : '') + vEsc(raws.join('\n\n')) + '</span></button>';
+  }
+  // what the view shows: {w, inUse, mine:[...], other:[...], procs:[...], ad:[...], hidden:[...], count}
+  function notamView(o) {
+    var c = notamCache[o.id], d = c && c.data;
+    if (!d) return null;
+    var w = notamWindow(o), now = Date.now();
+    var near = w[0] - now < 3 * 3600000 && w[1] > now - 3600000;
+    var pick = rwyPickGet(o), fromAtis = near ? (o.rwys || []) : [];
+    var inUse = pick !== null ? pick : fromAtis;
+    var items = d.items.filter(function (n) {
+      if (!notamActive(n, w)) return false;
+      if (n.k === 'sid') return o.which === 0;
+      if (n.k === 'star') return o.which === 1;
+      return true;
+    });
+    var byRwy = function (a, b) { return rwySortKey(a.r) < rwySortKey(b.r) ? -1 : rwySortKey(a.r) > rwySortKey(b.r) ? 1 : notamRank(a.list[0]) - notamRank(b.list[0]); };
+    var rwyItems = notamMerge(items.filter(function (n) { return n.k === 'rwy' || n.k === 'appr'; }));
+    var mine = [], other = [];
+    rwyItems.forEach(function (m) { (inUse.length && m.r.some(function (r) { return rwyInUse(r, inUse); }) ? mine : other).push(m); });
+    mine.sort(byRwy); other.sort(byRwy);
+
+    var procsAll = notamMerge(items.filter(function (n) { return n.k === 'sid' || n.k === 'star'; }));
+    procsAll.sort(function (a, b) { var x = a.r.some(function (r) { return rwyInUse(r, inUse); }), y = b.r.some(function (r) { return rwyInUse(r, inUse); }); return (y ? 1 : 0) - (x ? 1 : 0); });
+    var procs = procsAll.filter(function (m) { return !m.list[0].lo; });           // major: not authorized, route, fixes, altitudes...
+    var procsLo = procsAll.filter(function (m) { return m.list[0].lo; });          // takeoff minimums, obstacle departures: folded
+    var ad = notamMerge(items.filter(function (n) { return n.k === 'ad'; }));
+    var hidden = d.hidden.filter(function (n) { return notamActive(n, w); });
+    return { w: w, inUse: inUse, picked: pick !== null, fromAtis: fromAtis, runways: notamRunwayEnds(d, items, fromAtis),
+             mine: mine, other: other, procs: procs, procsLo: procsLo, ad: ad, hidden: hidden,
+             count: (inUse.length ? mine.length : mine.length + other.length) + ad.length + procs.length, at: c.at };
+  }
+  // ----- the runway picker (tap "Runways In Use"): pick runways yourself, e.g. when the airport flips and the phone has
+  // no signal. Saved on the phone per flight and airport (kept 3 days).
+  var RWY_PICK_KEY = 'logbookRwyPick';
+  function rwyPickAll() { try { return JSON.parse(localStorage.getItem(RWY_PICK_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function rwyPickGet(o) { var p = rwyPickAll()[o.l.key + '|' + o.id]; return p && p.r ? p.r : null; }   // [] = none picked (all runways in order)
+  function rwyPickSet(o, list) {
+    var all = rwyPickAll(), now = Date.now();
+    Object.keys(all).forEach(function (k) { if (!all[k] || now - all[k].at > 3 * 86400000) delete all[k]; });
+    if (list) all[o.l.key + '|' + o.id] = { r: list, at: now }; else delete all[o.l.key + '|' + o.id];
+    try { localStorage.setItem(RWY_PICK_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  // every runway end at the airport, as the ATIS writes them ("4L", "22R"), in order
+  function notamRunwayEnds(d, items, extra) {
+    var ends = [];
+    var add = function (r) { r = rwyNorm(r); if (/^\d{1,2}[LRC]?$/.test(r) && ends.indexOf(r) < 0) ends.push(r); };
+    (d.runways || []).forEach(function (p) { String(p).split('/').forEach(add); });
+    if (!ends.length) d.items.forEach(function (n) { if (n.k === 'rwy' || n.k === 'appr') n.r.forEach(add); });
+    (extra || []).forEach(function (r) { if (/[LRC]$/.test(r) || !ends.some(function (e) { return e.replace(/[LRC]$/, '') === rwyNorm(r); })) add(r); });
+    return ends.sort(function (a, b) { return rwySortKey([a]) < rwySortKey([b]) ? -1 : 1; });
+  }
+  function notamBtnHtml() { return '<button type="button" class="nbtn" data-nt="open">NOTAMs<span class="ncount" hidden></span></button>'; }
+  function notamBarHtml() { return '<div class="nbar">' + notamBtnHtml() + '</div>'; }
+  function updateNotamBtn() {
+    var b = atisPanel.querySelector('.nbtn[data-nt="open"] .ncount');
+    if (!b || !atisOpen) return;
+    var v = notamView(atisOpen);
+    if (!v) { b.hidden = true; return; }
+    var n = v.inUse.length ? v.mine.length + v.ad.length : v.count;       // the badge counts what's most relevant
+    b.hidden = false; b.textContent = n; b.classList.toggle('zero', !n);
+  }
+  function renderNotams() {
+    var o = atisOpen;
+    if (!o) return;
+    var c = notamCache[o.id], v = notamView(o), w = notamWindow(o), h = [];
+    var z = function (ms) { var d = new Date(ms); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); };
+    h.push('<div class="ahead"><span class="aletter ntm">' + NOTAM_SVG + '</span><div><div class="atitle">NOTAMs</div><div class="asub">' +
+           (o.which === 0 ? 'Departure' : 'Arrival') + ' · ' + z(w[0]) + '–' + z(w[1]) + 'Z</div></div>' +
+           '<button type="button" class="nbtn" data-nt="back">D-ATIS</button></div>');
+    if (!v) {
+      h.push('<div class="amsg">' + (c && c.fail ? 'NOTAMs Not Available Right Now' : 'Loading NOTAMs…') + '</div>');
+    } else {
+      var sec = function (title, list, hotFn) {
+        h.push('<div class="asec">' + title + '</div><div class="nlist">');
+        if (!list.length) h.push('<div class="nnone">None For This Window</div>');
+        list.forEach(function (m) { h.push(notamLineHtml(m, v.w, hotFn ? hotFn(m) : false)); });
+        h.push('</div>');
+      };
+      var bad = notamHot;
+      var rwySec = function (title, list) {
+        var hot = list.filter(notamHot).sort(function (a, b) { return notamHotRank(a) - notamHotRank(b); });
+        var rest = list.filter(function (m) { return !notamHot(m); });
+        h.push((title ? '<div class="asec">' + title + '</div>' : '') + '<div class="nlist">');
+        if (!list.length) h.push('<div class="nnone">None For This Window</div>');
+        hot.forEach(function (m) { h.push(notamLineHtml(m, v.w, true)); });
+        h.push(notamGroupsHtml(rest, v.w));
+        h.push('</div>');
+      };
+      var title = v.inUse.length ? (v.picked ? 'Runways Selected' : 'Runways In Use') + ' \u00B7 ' + v.inUse.map(vEsc).join(', ') : (v.picked ? 'Runways \u00B7 None Selected' : 'Runways');
+      h.push('<button type="button" class="nfold npickh' + (o.pickOpen ? ' open' : '') + '" data-nt="pick">' + title + CHEV_SVG + '</button>');
+      if (o.pickOpen) {
+        // D-ATIS first: on (blue) while the list follows the D-ATIS; tap it to go back to the runways it picked
+        var atisOn = !v.picked && v.fromAtis.length;
+        h.push('<div class="npick"><button type="button" class="natis' + (atisOn ? ' on' : '') + '" data-nt="atisrwy"' + (!v.picked && !atisOn ? ' disabled' : '') + '>D-ATIS' +
+               '<span>' + (v.fromAtis.length ? ' \u00B7 ' + v.fromAtis.map(vEsc).join(', ') : ' \u00B7 Not Available') + '</span></button>' +
+               v.runways.map(function (r) {
+          return '<button type="button" class="' + (rwyInUse(r, v.inUse) ? 'on' : '') + '" data-rw="' + vEsc(r) + '">' + vEsc(r) + '</button>';
+        }).join('') + '</div>');
+      }
+      rwySec('', v.inUse.length ? v.mine : v.other);
+      if (v.procs.length) sec(o.which === 0 ? 'Departure Procedures' : 'Arrival Procedures', v.procs);
+      if (v.ad.length) sec('Airport', v.ad, function (m) { return /Closed/.test(m.t); });
+      if (v.inUse.length && v.other.length) {
+        var closures = v.other.filter(function (m) { return notamHotRank(m) === 0; }).length;
+        h.push('<button type="button" class="nfold" data-nt="fold">Other Runways \u00B7 ' + v.other.length +
+               (closures ? '<span class="ntag">' + closures + (closures === 1 ? ' Closure' : ' Closures') + '</span>' : '') + CHEV_SVG + '</button><div class="nlist">');
+        h.push(notamGroupsHtml(v.other, v.w));
+        h.push('</div>');
+      }
+      if (v.procsLo.length) {
+        h.push('<button type="button" class="nfold" data-nt="fold">Other Procedures \u00B7 ' + v.procsLo.length + CHEV_SVG + '</button><div class="nlist">');
+        v.procsLo.forEach(function (m) { h.push(notamLineHtml(m, v.w, false)); });
+        h.push('</div>');
+      }
+      if (v.hidden.length) {
+        var whys = {};
+        v.hidden.forEach(function (n) { whys[n.why] = (whys[n.why] || 0) + 1; });
+        var order = Object.keys(whys).sort(function (a, b) { return whys[b] - whys[a]; });
+        h.push('<button type="button" class="nfold" data-nt="fold">' + v.hidden.length + ' Others Hidden · ' + order.slice(0, 3).map(function (k) { return vEsc(notamWhyPlural(k)); }).join(', ') +
+               CHEV_SVG + '</button><div class="nlist">');
+        order.forEach(function (k) {
+          v.hidden.filter(function (n) { return n.why === k; }).forEach(function (n) {
+            h.push('<div class="nhid"><b>' + vEsc(k) + (n.n ? ' · ' + vEsc(n.n) : '') + '</b>' + vEsc(n.raw) + '</div>');
+          });
+        });
+        h.push('</div>');
+      }
+    }
+    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + h.join('') + '</div>';
+    o.slide = '';
+  }
+  function notamWhyPlural(k) {
+    return { Taxiway: 'Taxiways', Obstacle: 'Obstacles', Military: 'Military', Airspace: 'Airspace', 'Minor Runway': 'Signs And Markings',
+             Communications: 'Frequencies', 'Charts And Other': 'Charts', Other: 'Other' }[k] || k;
+  }
+  atisPanel.addEventListener('click', function (e) {
+    if (!atisOpen) return;
+    var rw = e.target.closest && e.target.closest('.npick [data-rw]');
+    if (rw) {                                               // toggle a runway in the picker; the list re-sorts right away
+      var v = notamView(atisOpen), cur = [], r = rw.getAttribute('data-rw');
+      v.runways.forEach(function (x) { if (rwyInUse(x, v.inUse)) cur.push(x); });
+      var i = cur.indexOf(r);
+      if (i >= 0) cur.splice(i, 1); else cur.push(r);
+      cur.sort(function (a, b) { return rwySortKey([a]) < rwySortKey([b]) ? -1 : 1; });
+      rwyPickSet(atisOpen, cur);
+      renderNotams(); return;
+    }
+    var b = e.target.closest && e.target.closest('[data-nt], .nl');
+    if (!b || !atisPanel.contains(b)) return;
+    var act = b.getAttribute('data-nt');
+    if (act === 'open') { atisOpen.mode = 'notams'; atisOpen.slide = 'inR'; renderNotams(); window.scrollTo(0, 0); }
+    else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); }
+    else if (act === 'fold') b.classList.toggle('open');
+    else if (act === 'pick') { atisOpen.pickOpen = !atisOpen.pickOpen; renderNotams(); }
+    else if (act === 'atisrwy') { rwyPickSet(atisOpen, null); renderNotams(); }
+    else if (b.classList.contains('nl')) b.classList.toggle('open');
+  });
+
   // taps: an airport code opens its D-ATIS; while open, a tap anywhere on the bar closes it
   byId('legInfo').addEventListener('click', function (e) {
     if (atisOpen) { e.stopImmediatePropagation(); closeAtis(); return; }
     var ap = e.target.closest && e.target.closest('#legTitle .ap');
-    if (!ap || editing || view !== 'full' || !sched.legs.length) return;
+    if (!ap || navLocked() || view !== 'full' || !sched.legs.length) return;
     var aps = Array.prototype.slice.call(legTitle.querySelectorAll('.ap'));
     if (aps.indexOf(ap) < 0) return;
     e.stopImmediatePropagation();
@@ -3320,6 +4127,7 @@
       letGo(b);
     }, true);
     document.addEventListener('pointercancel', cancel, true);
+    cancelTapFeedback = cancel;                                    // a long-press on a time is not a tap
     document.addEventListener('animationend', function (e) { if (e.animationName === 'tapOut') e.target.classList.remove('released'); }, true);
   })();
 </script>
@@ -3384,7 +4192,7 @@
     window.appCall = callApi;
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
-                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'logClientTiming', 'savePushToken'];
+                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'logClientTiming', 'savePushToken'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
