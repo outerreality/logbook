@@ -444,6 +444,16 @@
   .vrow .has { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
   .vrow .has .ic { fill: var(--warn); }
   .vrow .open { border-color: var(--primary); }
+  /* Summary · Calendar (Dec 12): one slim strip, the same as More · Info on the flight card */
+  .vrow { gap: 0; margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .vrow button { gap: 4px; border: 0; border-radius: 0; background: transparent; font-weight: 600; font-size: 14.5px; padding: 11px 6px; }
+  .vrow button + button { border-left: 1px solid var(--line); }
+  .vrow .ic { width: 16px; height: 16px; }
+  .vrow button > * { display: inline-block; }
+  .vrow button.pressed:not(:disabled) { transform: none; }
+  .vrow button.pressed:not(:disabled) > * { transform: scale(.955); }
+  .vrow button.released { animation: tapOutFill .22s ease-out; }
+  .vrow button.released > * { animation: tapOutDip .22s ease-out; }
   /* To Log on the list: the same bordered box as To Log on the flight */
   .vlog { margin: 8px 0 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   .vlog .mc { background: var(--bg); }
@@ -804,6 +814,13 @@
   .svk.bad svg { fill: var(--danger); }
   #autoMsg { display: none; margin: 8px 6px 0; font-size: 13.5px; line-height: 1.35; color: var(--danger); }
   #autoMsg.show { display: block; }
+  /* To Log removed (Dec 12, auto-logging): the strip is More · Info; the dashboard shows an amber line only when a flight needs logging */
+  #logToggle, #logPanel { display: none !important; }
+  .dlog { display: flex; align-items: center; gap: 8px; width: 100%; margin: 10px 0 0; padding: 10px 14px; border-radius: 12px;
+          border: 1px solid var(--warn); background: var(--warn-bg); color: var(--warn); font-size: 14px; font-weight: 600; text-align: left; }
+  .dlog .ic { flex: none; width: 18px; height: 18px; fill: var(--warn); }
+  .dlog span { flex: 1; }
+  .dlog .go { flex: none; width: 18px; height: 18px; fill: var(--warn); transform: rotate(-90deg); }
   /* while the app gets going the first time, or before setup */
   #bootNote { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
               padding: 32px; box-sizing: border-box; text-align: center; background: var(--bg); }
@@ -3544,20 +3561,15 @@
     if (typeof askInbound === 'function') setTimeout(function () { askInbound(false); }, 0);
     var toLog = toLogList(), tl = timesList(), h = [];
     h.push('<div class="dash' + (dashEdit >= 0 ? ' edit' : '') + '">' + dashHtml() + '</div>');
-    h.push('<div class="vrow"><button type="button" data-act="tolog" class="' + (toLog.length || tl.length ? 'has' : '') + (listLogOpen ? ' open' : '') + '">' +
-           V_ICONS.log + 'To Log</button><button type="button" data-act="summary">' + V_ICONS.sum + 'Summary</button>' +
-           '<button type="button" data-act="calendar">' + V_ICONS.cal + 'Calendar</button></div>');
-    if (listLogOpen) {
-      var empty = !toLog.length && !tl.length;
-      h.push('<div class="vlog' + (empty ? ' empty' : '') + '">');
-      if (empty) h.push('<div class="none">Nothing To Log</div>');
-      toLog.forEach(function (k) { h.push(cardHtml(sched.legs[k], k)); });
-      if (tl.length) {
-        h.push('<div class="tuh">Times Updated</div>');
-        tl.forEach(function (k) { h.push(tuHtml(sched.legs[k], k)); });
-      }
-      h.push('</div>');
+    var need = toLog.concat(tl);                       // flights that didn't log themselves (rare since auto-logging)
+    if (need.length) {
+      var first = -1;
+      need.forEach(function (k) { if (first < 0 || sched.legs[k].endMs < sched.legs[first].endMs) first = k; });
+      h.push('<button type="button" class="dlog" data-k="' + first + '">' + V_ICONS.log + '<span>' + need.length + (need.length === 1 ? ' Flight' : ' Flights') +
+             ' To Log</span>' + CARET_SVG.replace('class="caret"', 'class="go"') + '</button>');
     }
+    h.push('<div class="vrow"><button type="button" data-act="summary">' + V_ICONS.sum + 'Summary</button>' +
+           '<button type="button" data-act="calendar">' + V_ICONS.cal + 'Calendar</button></div>');
     // newest first: upcoming flights at the top, scrolling down goes back in time
     var now = Date.now(), lastDay = '', nowDone = false;
     for (var k = sched.legs.length - 1; k >= 1; k--) {
@@ -3657,17 +3669,8 @@
         return;
       }
       if (view === 'summary' || view === 'logbook') { buzz(); goBack('list'); return; }   // either way: the dashboard
-      if (dx > 0 && !listLogOpen) listLogOpen = true;
-      else if (dx < 0 && listLogOpen) listLogOpen = false;
-      else if (dx < 0) {
-        var k = listSwipeLeg();
-        if (k >= 1) { buzz(); openLeg(k); }
-        return;
-      }
-      else return;
-      renderList();
-      if (listLogOpen) window.scrollTo(0, 0);                  // To Log opens just under the dashboard buttons
-      buzz();
+      var k = listSwipeLeg();                                   // either way: the oldest unlogged flight, else the next flight
+      if (k >= 1) { buzz(); openLeg(k); }
     }, { passive: true });
   })();
 
