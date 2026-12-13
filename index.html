@@ -213,7 +213,7 @@
   #editCard, #otherTime { display: none; }
   #f.showEdit #editCard, #f.showEdit #otherTime { display: block; }
   .fr { position: relative; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; border-top: 1px solid var(--line);
-        font-size: 15.5px; transition: background-color .15s; }
+        font-size: 15.5px; transition: background-color .28s, box-shadow .28s; }
   .fc > .fr:first-child, .frs > .fr:first-child, #otherTime > summary + .fr { border-top: 0; }
   #otherTime > summary + .fr { border-top: 1px solid var(--line); }
   .fr > label, .fr > .k { flex: 1; min-width: 0; margin: 0; font-size: 15.5px; font-weight: 400; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -223,7 +223,7 @@
   .fc .fr input[type=date]::-webkit-calendar-picker-indicator { margin-left: 6px; }
   .fc input::placeholder { color: var(--muted); opacity: .6; font-weight: 500; }
   .fc input:focus { box-shadow: none; }
-  .fr:focus-within { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+  .fr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }   /* the box you're typing in: the same look as an open flight in the Logbook view */
   .fc input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
   .fr .hint { position: absolute; right: 16px; bottom: 3px; margin: 0; font-size: 10.5px; }
   .fr:has(.hint:not(:empty)) input { transform: translateY(-5px); }
@@ -266,7 +266,7 @@
                        border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
   .fsw .chips button.on { color: var(--text); background: var(--info-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent); }
   /* the switch: a soft rectangle; on = tinted blue with a blue outline and knob (like a selected button) */
-  .fsw .sw { flex: none; display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+  .fsw .sw { flex: none; display: block; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: visible; background: transparent; }
   .fsw .slider { display: block; width: 44px; height: 26px; border-radius: 8px; background: #232933; box-shadow: inset 0 0 0 1px var(--line-strong); }
   .fsw .slider:before { width: 18px; height: 18px; left: 4px; top: 4px; border-radius: 5px; background: #A3ABB8; box-shadow: none; transition: transform .2s, background-color .2s; }
   .fsw .sw input:checked + .slider { background: color-mix(in srgb, var(--primary) 30%, var(--surface)); box-shadow: inset 0 0 0 1px var(--primary); }
@@ -290,6 +290,14 @@
   .toggles button + button.open, .toggles button.open + button { border-left-color: var(--line); }
   #logToggle.has { background: transparent; border-color: var(--line); color: var(--warn); }
   #logToggle.has.open { background: var(--warn-bg); }
+  /* tap feedback inside the strip: the button keeps its full size (no dark gaps at its sides) while its icon and words dip */
+  .toggles button > * { display: inline-block; }
+  .toggles button.pressed:not(:disabled) { transform: none; }
+  .toggles button.pressed:not(:disabled) > :not(.caret) { transform: scale(.955); }
+  .toggles button.released { animation: tapOutFill .22s ease-out; }
+  .toggles button.released > :not(.caret) { animation: tapOutDip .22s ease-out; }
+  @keyframes tapOutFill { from { filter: brightness(1.45); } to { filter: none; } }
+  @keyframes tapOutDip { from { transform: scale(.955); } to { transform: none; } }
   /* More: a short list of actions in a card (each keeps its colour), the credits under it */
   #more .moreList { margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   #more .moreList.empty { display: none; }
