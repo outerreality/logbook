@@ -790,6 +790,20 @@
   #atisPanel .nnone { padding: 14px 12px; font-size: 14px; color: var(--muted); }
   #atisPanel .atext { font-family: ui-monospace, 'Roboto Mono', 'Droid Sans Mono', monospace; font-size: 12px; line-height: 1.5; color: var(--muted);
                       background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere; }
+  /* Auto-logging (Dec 13): no Log Flight on flights that log themselves; Edit This Flight's button says Done; a small check
+     after a row's name each time a change is saved (grey while it waits for a signal) */
+  #go.autoHide { display: none !important; }
+  #f.autoEdit #cancelEdit { display: none !important; }
+  #f.locked.live .fsw .sw { display: block !important; }
+  #f.locked.live .fsw .chips.show { display: flex !important; }
+  .svk { display: inline-block; width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; opacity: 0; transition: opacity .3s; }
+  .svk svg { display: block; width: 100%; height: 100%; fill: var(--ok); }
+  .svk.show { opacity: 1; transition: opacity .12s; }
+  .svk.wait svg { fill: var(--muted); }
+  .svk.wait.show { opacity: .75; }
+  .svk.bad svg { fill: var(--danger); }
+  #autoMsg { display: none; margin: 8px 6px 0; font-size: 13.5px; line-height: 1.35; color: var(--danger); }
+  #autoMsg.show { display: block; }
   /* while the app gets going the first time, or before setup */
   #bootNote { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
               padding: 32px; box-sizing: border-box; text-align: center; background: var(--bg); }
@@ -844,6 +858,7 @@
       <div class="fr" id="tailRow"><label for="tail">Tail</label><input type="text" class="upper" name="tail" id="tail" placeholder="N" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
     </div>
   </div>
+  <div id="autoMsg" role="status"></div>
   <input type="hidden" name="apptype" id="apptype">
   <!-- Other Time: only for Edit This Flight and the New Flight card; starts folded -->
   <details class="fc" id="otherTime">
@@ -939,6 +954,8 @@
   var nightInfo = byId('nightInfo');   // only used to explain a problem (for example an airport that isn't listed)
   var landEl = byId('land'), landLabel = byId('landLabel'), landPickEl = byId('landPick');
   var appEl = byId('app'), appTypesEl = byId('appTypes'), apptypeEl = byId('apptype'), appLabel = byId('appLabel');
+  var liveAuto = false;                 // a flight that logs itself, shown logged: Landing, Approach and Actual stay live (AutoLog.gs)
+  function lockedLook() { return formLocked && !liveAuto; }
   var landAuto = '', landChoice = '';   // landAuto: 'day'/'night' worked out from Block In; landChoice: picked by you or loaded
   var pending = null, totalManual = false, nightManual = false, calcToken = 0, calcTimer = null;
 
@@ -1345,6 +1362,7 @@
         if (!res.found) { l.logged = false; applyLeg(sched.i); return; }      // not actually in the logbook after all
         loadFlightIntoForm(res, l);
         viewed = res;
+        if (l.al) autoLive(l, res);
         updateActionButtons();
         if (pendingUpdate === l.key) pendingUpdate = '';
         if (l.timesUpdated && l.posted) { setFormLocked(false); enterEdit(res, l); }   // new times: straight into update mode
@@ -1403,7 +1421,7 @@
   function saveDraft() {
     if (!sched.legs.length || editing || formLocked || cleanSnap === null) return;
     var l = sched.legs[sched.i];
-    if (!l || l.logged || l.skipped) return;
+    if (!l || l.logged || l.skipped || l.al) return;
     var f = draftFields();
     if (JSON.stringify(f) === cleanSnap) delete drafts[l.key];          // nothing actually changed
     else drafts[l.key] = { f: f, clean: JSON.parse(cleanSnap), totalManual: totalManual, nightManual: nightManual, night: nightEl.value };
@@ -1411,7 +1429,7 @@
   }
   function restoreDraft(l) {
     var d = drafts[l.key];
-    if (!d) return;
+    if (!d || l.al) return;
     // Only boxes you actually changed come back, so anything the schedule filled in since (like block times that
     // posted later) is kept, never blanked by a box you'd left empty.
     var clean = d.clean || null;
@@ -1956,7 +1974,7 @@
         changeRun()
           .withSuccessHandler(function () {
             undoBtn.disabled = false; refreshCopySoon();
-            leg.logged = false;
+            leg.logged = false; leg.al = 0;          // undone: it never logs itself again (Log Flight comes back)
             applyLeg(sched.i);                       // the bar turns yellow and the form shows the schedule's version again
           })
           .withFailureHandler(function (err) { fail(err, undoBtn); })
@@ -1996,15 +2014,15 @@
   }
   function updateLanding() {
     var on = landEl.checked, k = landKind();
-    var picking = on && !landAuto && !formLocked && (!timesComing() || landPickForced);   // the Day / Night buttons show instead
-    landLabel.textContent = !on ? (formLocked ? 'None' : '') : picking ? '' : ({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || '';
+    var picking = on && !landAuto && !lockedLook() && (!timesComing() || landPickForced);   // the Day / Night buttons show instead
+    landLabel.textContent = !on ? (lockedLook() ? 'None' : '') : picking ? '' : ({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || '';
     landLabel.classList.toggle('z', !on);
     // No Day/Night buttons while this flight's times are still to come from the schedule: the switch says "Landing"
     // and becomes Day or Night Landing by itself once the times post.
-    landPickEl.classList.toggle('show', on && !landAuto && !formLocked && (!timesComing() || landPickForced));
+    landPickEl.classList.toggle('show', on && !landAuto && !lockedLook() && (!timesComing() || landPickForced));
     Array.prototype.forEach.call(landPickEl.querySelectorAll('button'), function (b) {
       b.classList.toggle('on', landChoice === b.getAttribute('data-v'));
-      b.disabled = formLocked;
+      b.disabled = lockedLook();
     });
   }
   function addLanding(data) {
@@ -2022,12 +2040,12 @@
   function updateApp() {
     appTypesEl.classList.toggle('show', appEl.checked);
     var n = String((form.elements.appn && form.elements.appn.value) || '').trim();   // logged: "1 · ILS" (or None)
-    appLabel.textContent = !formLocked ? '' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
-    appLabel.classList.toggle('z', formLocked && !appEl.checked);
+    appLabel.textContent = !lockedLook() ? '' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
+    appLabel.classList.toggle('z', lockedLook() && !appEl.checked);
     var sel = appTypes();
     Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
       b.classList.toggle('on', sel.indexOf(b.getAttribute('data-v')) !== -1);
-      b.disabled = formLocked;
+      b.disabled = lockedLook();
     });
   }
   appEl.addEventListener('change', function () { if (!appEl.checked) apptypeEl.value = ''; updateApp(); });
@@ -2087,6 +2105,227 @@
     landChoice = ''; landAuto = ''; apptypeEl.value = '';
     setTimeout(function () { updateLanding(); updateApp(); }, 0);
   });
+
+  // ----- Auto-logging (Dec 13). A scheduled FO/CA flight logs itself once its times post, and keeps following new times
+  //       (server: AutoLog.gs; leg.al = 1 marks one). No Log Flight button: Landing, Approach, Actual Instrument and Tail
+  //       save the moment you change them (a switch at once, a typed time when you tap away or press Done), straight into
+  //       the logbook, or kept with the flight until it logs itself (leg.pend). With no signal a change waits on the phone
+  //       (localStorage logbookLegSaves) and goes when the signal comes back. Edit This Flight works the same way; its
+  //       button says Done.
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+  function isAuto(l) { return !!(l && !l.manual && l.al); }
+  function autoLeg() {                                 // the flight on the bar, if its changes save by themselves right now
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!isAuto(l) || (editing && editing.update)) return null;
+    if (editing) return l;                              // Edit This Flight (a logged flight)
+    if (l.logged && !viewed) return null;               // still loading what was logged
+    if (!l.logged && (formLocked || l.skipped)) return null;
+    return l;
+  }
+  var LEG_SAVES = 'logbookLegSaves', legSaves = {}, saveBusy = {}, saveDone = [];
+  try { legSaves = JSON.parse(localStorage.getItem(LEG_SAVES) || '{}') || {}; } catch (e) { legSaves = {}; }
+  function storeSaves() { try { localStorage.setItem(LEG_SAVES, JSON.stringify(legSaves)); } catch (e) {} }
+  function legInfo(l) { return { ldate: l.ldate, from: l.from, to: l.to, occ: l.occ || 0, logged: !!l.logged, arr: l.endMs || 0, date: l.date, out: l.out, inn: l.inn }; }
+  function legByKey(k) { for (var i = 0; i < sched.legs.length; i++) if (sched.legs[i].key === k) return sched.legs[i]; return null; }
+  // the check after the row's name
+  function rowFor(field) {
+    var el = { land: landEl, landAuto: landEl, app: appEl, apptype: appEl, tail: tailEl, night: nightEl, total: totalEl,
+               date: dateEl, from: fromEl, to: toEl }[field] || form.elements[field];
+    return (el && el.closest) ? el.closest('.fr, .tt') : null;
+  }
+  function markSaved(key, fields, state) {
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!l || l.key !== key) return;
+    var seen = [];
+    Object.keys(fields).forEach(function (f) {
+      var row = rowFor(f), lab = row && row.querySelector('label, .k');
+      if (!lab || seen.indexOf(lab) !== -1) return;
+      seen.push(lab);
+      var ck = lab.querySelector('.svk');
+      if (!ck) { ck = document.createElement('span'); ck.innerHTML = CHECK_SVG; lab.appendChild(ck); }
+      clearTimeout(ck._t);
+      ck.className = 'svk ' + state;
+      void ck.offsetWidth;
+      ck.classList.add('show');
+      if (state === 'ok') ck._t = setTimeout(function () { ck.classList.remove('show'); }, 1400);
+    });
+  }
+  var autoMsgEl = byId('autoMsg');
+  function autoMsg(key, text) {                         // a refused save (the Log Flight button that used to show messages is gone)
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!l || l.key !== key) return;
+    autoMsgEl.textContent = text; autoMsgEl.classList.add('show');
+    clearTimeout(autoMsgEl._t); autoMsgEl._t = setTimeout(function () { autoMsgEl.classList.remove('show'); }, 6000);
+  }
+  function clearMarks() {
+    autoMsgEl.classList.remove('show'); Array.prototype.forEach.call(form.querySelectorAll('.svk'), function (c) { c.parentNode.removeChild(c); }); }
+  function queueLegSave(l, fields) {
+    var q = legSaves[l.key] || { f: {}, n: 0 };
+    Object.keys(fields).forEach(function (k) { q.f[k] = fields[k]; });
+    q.n++; q.info = legInfo(l);
+    legSaves[l.key] = q; storeSaves();
+    if (!l.logged) { l.pend = l.pend || {}; Object.keys(fields).forEach(function (k) { l.pend[k] = fields[k]; }); }
+    var n = q.n;
+    setTimeout(function () { var c = legSaves[l.key]; if (c && c.n === n) markSaved(l.key, fields, 'wait'); }, 700);   // slow or no signal
+    flushLegSaves();
+  }
+  function flushLegSaves() {
+    Object.keys(legSaves).forEach(function (k) {
+      if (saveBusy[k]) return;
+      var q = legSaves[k], sent = JSON.parse(JSON.stringify(q.f || {}));
+      if (!Object.keys(sent).length) { delete legSaves[k]; storeSaves(); return; }
+      if (!navigator.onLine) { markSaved(k, sent, 'wait'); return; }
+      saveBusy[k] = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          saveBusy[k] = false;
+          var cur = legSaves[k];
+          if (cur) {
+            Object.keys(sent).forEach(function (f) { if (JSON.stringify(cur.f[f]) === JSON.stringify(sent[f])) delete cur.f[f]; });
+            if (!Object.keys(cur.f).length) delete legSaves[k];
+          }
+          storeSaves();
+          var l = legByKey(k);
+          if (l && res) {
+            if (res.logged) { l.logged = true; delete l.pend; } else if (res.pend) l.pend = res.pend;
+            if (res.flight && res.flight.found && l === sched.legs[sched.i] && viewed) viewed = res.flight;   // Undo checks the row as it is now
+            try { saveSchedCopy(); } catch (e) {}
+          }
+          markSaved(k, sent, 'ok');
+          if (legSaves[k]) flushLegSaves();
+          else { var d = saveDone; saveDone = []; d.forEach(function (fn) { fn(); }); }
+        })
+        .withFailureHandler(function (err) {
+          saveBusy[k] = false;
+          var msg = (err && err.message) || String(err || '');
+          if (/No Connection|Couldn.t Reach|Failed To Fetch|NetworkError/i.test(msg)) { markSaved(k, sent, 'wait'); return; }   // goes when the signal is back
+          delete legSaves[k]; storeSaves();                // refused (a bad time, or the flight was removed): say so
+          markSaved(k, sent, 'bad'); autoMsg(k, msg);
+          var d = saveDone; saveDone = []; d.forEach(function (fn) { fn(); });
+        })
+        .setLegFields(k, sent, q.info);
+    });
+  }
+  window.addEventListener('online', function () { setTimeout(flushLegSaves, 800); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {                              // switching away while typing: what's typed counts
+      var a = document.activeElement;
+      if (a && form.contains(a) && a.blur) a.blur();
+    } else flushLegSaves();
+  });
+  setTimeout(flushLegSaves, 2500);                      // anything left from last time (say, saved with no signal)
+
+  // what a change means for the logbook
+  function fieldsFrom(el) {
+    var n = el.name || el.id;
+    if (el === landEl) return landEl.checked ? { land: landChoice || landKind() || 'day', landAuto: !landChoice } : { land: 'off' };
+    if (el === appEl || n === 'appn') {
+      var c = parseInt((form.elements.appn && form.elements.appn.value) || '', 10) || 0;
+      if (el === appEl && !appEl.checked) { setVal('appn', ''); c = 0; }
+      return { app: c > 1 ? c : (appEl.checked ? 1 : c), apptype: appEl.checked ? apptypeEl.value : '' };
+    }
+    if (n === 'actual' || n === 'night' || n === 'total' || /^o\d+$/.test(n)) {
+      if (!minutesOk(el.value) || (n === 'total' && !el.value)) return null;
+      var o = {}; o[n] = el.value; return o;
+    }
+    if (n === 'tail') return { tail: el.value };
+    if (n === 'date') return el.value ? { date: el.value } : null;
+    if (n === 'from' || n === 'to') { var o2 = {}; o2[n] = String(el.value || '').toUpperCase().trim(); return o2; }
+    if (n === 'type') return { type: el.value };
+    return null;
+  }
+  form.addEventListener('change', function (e) {
+    var l = autoLeg(), el = e.target;
+    if (!l || !el || el.type === 'hidden' || el.disabled) return;
+    setTimeout(function () {                            // after the box's own handlers (formatting, the landing label)
+      if (autoLeg() !== l) return;
+      var f = fieldsFrom(el);
+      if (f) queueLegSave(l, f);
+    }, 0);
+  });
+  landPickEl.addEventListener('click', function (e) {
+    var l = autoLeg();
+    if (!l || !e.target.closest('button')) return;
+    setTimeout(function () { if (autoLeg() === l && landEl.checked) queueLegSave(l, { land: landChoice || landKind() || 'day', landAuto: !landChoice }); }, 0);
+  });
+  appTypesEl.addEventListener('click', function (e) {
+    var l = autoLeg();
+    if (!l || !e.target.closest('button')) return;
+    setTimeout(function () { if (autoLeg() === l) queueLegSave(l, { apptype: apptypeEl.value }); }, 0);
+  });
+  // Enter / Done on the keyboard: the typed time saves as the box loses focus; in Edit This Flight it also closes the edit.
+  document.addEventListener('submit', function (e) {
+    if (e.target !== form) return;
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!isAuto(l) || (editing && editing.update)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var a = document.activeElement;
+    if (a && form.contains(a) && a.blur) a.blur();
+    if (editing) setTimeout(autoDone, 0);
+  }, true);
+  function autoDone() {
+    if (!editing || editing.update) return;
+    var back = String(editing.to || '').toUpperCase(), finished = false;
+    var finish = function () { if (finished) return; finished = true; go.disabled = false; if (editing && !editing.update) exitEdit(back); };
+    var k = sched.legs[sched.i].key;
+    if (legSaves[k] && navigator.onLine) { go.disabled = true; saveDone.push(finish); setTimeout(finish, 6000); }   // let the last change land first
+    else finish();
+  }
+  // values waiting to be saved (or kept for the flight) show on the card
+  function overlay(f) {
+    if (!f) return;
+    if (f.land !== undefined) { landEl.checked = f.land !== 'off'; landChoice = (f.land === 'off' || f.landAuto) ? '' : f.land; }
+    if (f.actual !== undefined) setVal('actual', f.actual);
+    if (f.app !== undefined) { appEl.checked = +f.app > 0; setVal('appn', +f.app > 1 ? String(f.app) : ''); }
+    if (f.apptype !== undefined) apptypeEl.value = f.apptype || '';
+    if (f.tail !== undefined) setVal('tail', f.tail);
+    if (f.night !== undefined && f.night !== '') { setVal('night', f.night); nightManual = true; }
+    if (f.total !== undefined && f.total !== '') { setVal('total', f.total); totalManual = true; }
+    updateLanding(); updateApp();
+  }
+  // A logged flight that logs itself: Landing, Approach and Actual Instrument stay live (no Edit This Flight needed).
+  function autoLive(l) {
+    liveAuto = true; form.classList.add('live');
+    [landEl, appEl, form.elements.actual].forEach(function (el) { if (el) el.disabled = false; });
+    var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    var n = (o !== null && i !== null && l.posted) ? phoneNight(l.date, o, i, l.from, l.to) : null;
+    landAuto = (n && n.ok && n.landing) ? n.landing : '';
+    if (landChoice && landChoice === landAuto) landChoice = '';
+    overlay((legSaves[l.key] || {}).f);
+    updateLanding(); updateApp(); syncSoon();
+  }
+  var applyLeg1 = applyLeg;
+  applyLeg = function () {
+    liveAuto = false; form.classList.remove('live'); clearMarks();
+    applyLeg1.apply(this, arguments);
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (isAuto(l) && !l.logged && !l.skipped && !editing) {
+      overlay(l.pend); overlay((legSaves[l.key] || {}).f);
+      delete drafts[l.key]; cleanSnap = null;            // nothing to keep as a draft: it's saved
+    }
+  };
+  var enterEdit1 = enterEdit;
+  enterEdit = function (res, upd) {
+    liveAuto = false; form.classList.remove('live'); clearMarks();
+    enterEdit1.apply(this, arguments);
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!upd && isAuto(l) && editing) { editing.label = 'Editing ' + res.from + ' - ' + res.to + ' · Tap When Done'; updateActionButtons(); }
+  };
+  var cancelEdit1 = cancelEdit;
+  cancelEdit = function () {
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (editing && !editing.update && isAuto(l)) { var a = document.activeElement; if (a && form.contains(a) && a.blur) a.blur(); setTimeout(autoDone, 0); return; }
+    cancelEdit1.apply(this, arguments);
+  };
+  var syncCard1 = syncCard;
+  syncCard = function () {
+    syncCard1.apply(this, arguments);
+    var l = sched.legs.length ? sched.legs[sched.i] : null, upd = !!(editing && editing.update);
+    var auto = isAuto(l) && !upd, edit = !!(editing && !upd);
+    go.classList.toggle('autoHide', auto && !edit);
+    form.classList.toggle('autoEdit', auto && edit);
+    if (auto && edit) go.textContent = 'Done';
+  };
 
   // ----- To Log: flights whose actual times have posted but aren't logged yet (the same list on every flight)
   var logToggle = byId('logToggle'), logPanel = byId('logPanel'), logCount = byId('logCount'), logOpen = false;
@@ -3742,7 +3981,7 @@
     changeRun()
       .withSuccessHandler(function () {
         refreshCopySoon();
-        if (leg) { leg.logged = false; leg.timesUpdated = null; saveSchedCopy(); }
+        if (leg) { leg.logged = false; leg.al = 0; leg.timesUpdated = null; saveSchedCopy(); }
         if (lbData) {                                      // gone, and every row below it moved up one
           lbData.flights = lbData.flights.filter(function (a) { return a[0] !== f.row; });
           lbData.flights.forEach(function (a) { if (a[0] > f.row) a[0]--; });
@@ -4777,7 +5016,7 @@
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
                      'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'logClientTiming', 'savePushToken',
-                     'getLogbookFlights', 'getFlightAtRow'];
+                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
