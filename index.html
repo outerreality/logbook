@@ -423,6 +423,21 @@
   .dstats .dstat { flex: 1 1 0; }
   .dstats .dstat.big { flex: 1.35 1 0; }
   .dstat .v, .dstat .l { overflow: hidden; }
+  /* Dec 12 redesign: the first number large on the left (like the flight card's Total), the other two stacked on the right;
+     a solid blue top edge (the old grey left edge, moved up), a faint blue border, and a soft band of light through the middle that fades up and down (a slightly rounded look) */
+  .dash:not(.edit) { padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line)); border-top: 4px solid var(--primary);
+                     background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, .045) 50%, transparent 100%),
+                                 color-mix(in srgb, var(--primary) 9%, var(--surface)); }   /* the flight card's typing-row blue */
+  .dstats.nd { gap: 0; align-items: stretch; }
+  .nd .dstat.big { flex: 1.25 1 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 16px 28px; position: relative; }
+  .nd .dstat.big .l { order: -1; position: absolute; left: 16px; right: 16px; top: calc(50% - 35px); margin: 0; font-weight: 600; }
+  .nd .dstat.big .v { font-size: 34px; letter-spacing: -.01em; line-height: 1.1; transform: translateY(9px);
+                      background: linear-gradient(180deg, #FFFFFF 10%, #B9CBEE 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .nd .dside { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line)); }
+  .nd .dside .dstat { flex: 1; padding: 9px 14px; display: flex; flex-direction: column; justify-content: center; }
+  .nd .dside .dstat + .dstat { border-top: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line)); }
+  .nd .dside .v { font-size: 19px; line-height: 1.15; }
+  .nd .dside .l { font-size: 11.5px; }
   .pk { margin-top: 12px; }
   .ph2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 6px; }
   .seg { display: flex; gap: 5px; margin-bottom: 10px; }
@@ -3498,10 +3513,11 @@
   function dashHtml() {
     var slots = dashSlots();
     if (dashEdit < 0) {
-      return '<div class="dstats">' + slots.map(function (sl, i) {
+      var st = slots.map(function (sl, i) {
         return '<div class="dstat' + (i === 0 ? ' big' : '') + '"><div class="v">' + (vEsc(dashValue(sl.row, sl.p)) || '\u00A0') + '</div><div class="l">' +
                (vEsc(dashLabel(sl)) || '\u00A0') + '</div></div>';
-      }).join('') + '</div>';
+      });
+      return '<div class="dstats nd">' + st[0] + '<div class="dside">' + st.slice(1).join('') + '</div></div>';
     }
     var cur = slots[dashEdit], h = ['<div class="slots">'];
     slots.forEach(function (sl, i) {
