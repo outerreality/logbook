@@ -208,6 +208,98 @@
   #infoPanel.valuesFirst .gline .glab:first-child { width: auto; }
   hr { margin: 20px 0 12px; border: 0; border-top: 1px solid var(--line); }
 
+  /* ===== Flight card (Dec 12 redesign): cards of rows like the Logbook view, the block times large on top ===== */
+  .fc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0 0 10px; }
+  #editCard, #otherTime { display: none; }
+  #f.showEdit #editCard, #f.showEdit #otherTime { display: block; }
+  .fr { position: relative; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; border-top: 1px solid var(--line);
+        font-size: 15.5px; transition: background-color .15s; }
+  .fc > .fr:first-child, .frs > .fr:first-child, #otherTime > summary + .fr { border-top: 0; }
+  #otherTime > summary + .fr { border-top: 1px solid var(--line); }
+  .fr > label, .fr > .k { flex: 1; min-width: 0; margin: 0; font-size: 15.5px; font-weight: 400; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fc .fr input[type=text], .fc .fr input[type=date] { flex: none; width: 9.5em; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+        color: var(--text); font-size: 15.5px; font-weight: 600; text-align: right; box-shadow: none; }
+  .fc .fr input[type=date] { width: 10.5em; }
+  .fc .fr input[type=date]::-webkit-calendar-picker-indicator { margin-left: 6px; }
+  .fc input::placeholder { color: var(--muted); opacity: .6; font-weight: 500; }
+  .fc input:focus { box-shadow: none; }
+  .fr:focus-within { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+  .fc input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+  .fr .hint { position: absolute; right: 16px; bottom: 3px; margin: 0; font-size: 10.5px; }
+  .fr:has(.hint:not(:empty)) input { transform: translateY(-5px); }
+  .fc input.bad { color: var(--danger); background: transparent; }
+  .fr:has(input.missing), .ti:has(input.missing), .tt:has(input.missing) { background: var(--warn-bg); }
+  .fr:has(input.need), .ti:has(input.need), .tt:has(input.need) { background: var(--danger-bg); }
+  .fc input.missing, .fc input.need { background: transparent; }
+  #nightInfo { margin: 0; padding: 0 16px 10px; font-size: 12px; color: var(--muted); }
+  /* the times: Out -> In, Total large on the right */
+  .th { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .ttag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .ttag:empty { display: none; }
+  .ttag.est { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .ttag.fin { color: var(--ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 70%, transparent); }
+  .thr { display: flex; align-items: flex-end; padding: 6px 16px 13px; border-bottom: 1px solid var(--line); }
+  .thr label { display: block; margin: 0 0 1px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .ti, .tt { position: relative; border-radius: 8px; transition: background-color .15s; }
+  .tz { position: relative; display: flex; align-items: baseline; }
+  .fc .thr input[type=text] { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); box-shadow: none; }
+  .fc .ti input[type=text] { width: 2.82em; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+  .zz { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+  .ti .hint, .tt .hint { position: absolute; left: 0; top: 100%; margin: 0; font-size: 10.5px; white-space: nowrap; }
+  .tt .hint { left: auto; right: 0; }
+  .tarr { flex: 1; display: flex; align-items: center; margin: 0 10px 12px; }
+  .tarr span { flex: 1; height: 1px; background: var(--line-strong); }
+  .tarr svg { width: 9px; height: 9px; fill: var(--line-strong); }
+  .tt { text-align: right; padding-left: 16px; margin-left: 6px; border-left: 1px solid var(--line); border-radius: 0; }
+  .fc .tt input[type=text] { width: 2.55em; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; text-align: right; }
+  .ti input:focus, .tt input:focus { box-shadow: 0 2px 0 var(--primary); }
+  #f:not(.locked) .thr input:disabled:not(.chg) { opacity: .45; }              /* Edit This Flight: block times aren't stored */
+  /* Landing and Approach: label, then the value or the Day/Night and ILS/RNAV/VOR buttons, then the switch */
+  .fsw .sv { font-size: 14px; font-weight: 600; color: var(--early); white-space: nowrap; }
+  .fsw .sv:empty { display: none; }
+  #f.locked .fsw .sv { color: var(--text); font-size: 15.5px; }
+  #f.locked .fsw .sv.z { color: var(--muted); opacity: .6; font-weight: 500; }
+  #f.locked .fsw .sw, #f.locked .fsw .chips { display: none !important; }
+  .fsw .chips { display: none; margin: 0; gap: 4px; font-size: 12.5px; }
+  .fsw .chips.show { display: flex; }
+  .fsw .chips button { flex: none; width: auto; padding: 5px 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); background: transparent;
+                       border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+  .fsw .chips button.on { color: var(--text); background: var(--info-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent); }
+  /* the switch: a soft rectangle; on = tinted blue with a blue outline and knob (like a selected button) */
+  .fsw .sw { flex: none; display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+  .fsw .slider { display: block; width: 44px; height: 26px; border-radius: 8px; background: #232933; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .fsw .slider:before { width: 18px; height: 18px; left: 4px; top: 4px; border-radius: 5px; background: #A3ABB8; box-shadow: none; transition: transform .2s, background-color .2s; }
+  .fsw .sw input:checked + .slider { background: color-mix(in srgb, var(--primary) 30%, var(--surface)); box-shadow: inset 0 0 0 1px var(--primary); }
+  .fsw .sw input:checked + .slider:before { transform: translateX(18px); background: var(--primary); }
+  /* Other Time (folded) */
+  #otherTime > summary { display: flex; align-items: center; min-height: 50px; padding: 0 16px; font-size: 15.5px; font-weight: 600; list-style: none; cursor: pointer; }
+  #otherTime > summary::-webkit-details-marker { display: none; }
+  .fchev { margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; transition: transform .28s cubic-bezier(.3,.7,.2,1); }
+  #otherTime[open] .fchev { transform: rotate(180deg); }
+  /* the main button sits right under the cards; Cancel under it while editing */
+  #go { margin-top: 2px; }
+  #go.tSave:not(.armWarn):not(.armDanger):not(.noteErr):not(.noteOk) { --c: var(--primary); color: #8AB4F8; }
+  #f.locked:not(.editMode) #go { display: none; }
+  .cancelEdit { display: none; margin-top: 4px; padding: 12px 0 4px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
+  #f.editMode .cancelEdit { display: block; }
+  /* More · To Log · Info: one slim strip */
+  .toggles { gap: 0; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .toggles button { border: 0; border-radius: 0; background: transparent; font-weight: 600; font-size: 14.5px; padding: 11px 6px; }
+  .toggles button + button { border-left: 1px solid var(--line); }
+  .toggles button.open { background: var(--info-bg); border-color: var(--line); }
+  .toggles button + button.open, .toggles button.open + button { border-left-color: var(--line); }
+  #logToggle.has { background: transparent; border-color: var(--line); color: var(--warn); }
+  #logToggle.has.open { background: var(--warn-bg); }
+  /* More: a short list of actions in a card (each keeps its colour), the credits under it */
+  #more .moreList { margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  #more .moreList.empty { display: none; }
+  #more .moreList button.act { margin: -1px 0 0; min-height: 51px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+                               background: var(--c-bg, transparent); font-size: 15.5px; }
+  #more .moreList button.act::before { width: 19px; height: 19px; -webkit-mask-size: 19px 19px; mask-size: 19px 19px; }
+  #more .moreList button.tEdit { color: #8AB4F8; }
+  #more .moreList button.edit { margin-bottom: 0; }
+  #more .credit { margin-top: 10px; font-size: 11px; opacity: .8; line-height: 1.3; }
+
   /* ---------- Flight bar: a boarding-pass style card ---------- */
   #schedBar { display: none; align-items: stretch; gap: 6px; margin: 0 0 6px; padding: 8px 6px;
               background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: 12px; }
@@ -247,8 +339,7 @@
   #schedBar, body.swipeScreen { touch-action: pan-y pinch-zoom; }
 
   /* ---------- A logged flight, shown read-only: the same boxes, greyed out ---------- */
-  #f.locked input[type=text], #f.locked input[type=date] { opacity: .6; }
-  #f.locked .sw { opacity: .8; }
+  /* (a logged flight now reads as a finished record: plain values, no greyed boxes; see the flight card styles) */
 
   /* ---------- Messages ---------- */
   /* while editing: the Edit button says what's being edited and cancels it; the bar's tag reads "Editing" */
@@ -257,7 +348,7 @@
   #schedBar.isManual { border-left-color: var(--primary); }
   #schedBar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* long-press jumps, not select */
   #schedBar.isEditing { border-left-color: var(--primary); }   /* blue edge while editing */
-  #skipBtn { display: none; margin: 10px 0 0; }
+  #skipBtn { display: none; margin: 0; }
   #skipBtn.show { display: flex; }
   .credit { margin-top: 8px; font-size: 9px; line-height: 1; text-align: center; color: var(--muted); opacity: .6; }
   .credit a { color: inherit; }
@@ -712,68 +803,60 @@
   <div id="ibPanel"></div>
   <input type="hidden" name="aircraft" id="aircraft">
   <input type="hidden" name="role" id="role" value="">
-  <div class="row">
-    <div><label id="dateLabel">Date (Z)</label><input type="date" name="date" id="date"></div>
-    <div><label>Tail</label><input type="text" class="upper" name="tail" id="tail" placeholder="N" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
-  </div>
-
-  <div class="row">
-    <div><label>From</label><input type="text" class="upper" name="from" id="from" list="airports" value="" autocapitalize="characters"></div>
-    <div><label>To</label><input type="text" class="upper" name="to" id="to" list="airports" autocapitalize="characters"></div>
+  <!-- Date, From and To: only for Edit This Flight and the New Flight card (the bar already shows them) -->
+  <div class="fc" id="editCard">
+    <div class="fr"><label for="date" id="dateLabel">Date (Z)</label><input type="date" name="date" id="date"></div>
+    <div class="fr"><label for="from">From</label><input type="text" class="upper" name="from" id="from" list="airports" value="" autocapitalize="characters"></div>
+    <div class="fr"><label for="to">To</label><input type="text" class="upper" name="to" id="to" list="airports" autocapitalize="characters"></div>
   </div>
   <datalist id="airports"></datalist>
-
-  <div class="sep"></div>
-
-  <div class="row">
-    <div><label>Block Out (Z)</label><input type="text" class="zulu" name="blockout" id="blockout" inputmode="numeric" placeholder="00:00"><div class="hint"></div></div>
-    <div><label>Block In (Z)</label><input type="text" class="zulu" name="blockin" id="blockin" inputmode="numeric" placeholder="00:00"><div class="hint"></div></div>
-    <div><label>Total</label><input type="text" class="time" name="total" id="total" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
+  <!-- the times card: block times with Total large, then one row each -->
+  <div class="fc tc">
+    <div class="th"><span>Block Times</span><span class="ttag" id="timesTag"></span></div>
+    <div class="thr">
+      <div class="ti"><label for="blockout">Out</label><div class="tz"><input type="text" class="zulu" name="blockout" id="blockout" inputmode="numeric" placeholder="00:00"><div class="hint"></div><span class="zz">Z</span></div></div>
+      <div class="tarr"><span></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 5-10 5z"/></svg></div>
+      <div class="ti"><label for="blockin">In</label><div class="tz"><input type="text" class="zulu" name="blockin" id="blockin" inputmode="numeric" placeholder="00:00"><div class="hint"></div><span class="zz">Z</span></div></div>
+      <div class="tt"><label for="total">Total</label><input type="text" class="time" name="total" id="total" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
+    </div>
+    <div class="frs">
+      <div class="fr"><label for="night">Night</label><input type="text" class="time" name="night" id="night" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
+      <div class="info" id="nightInfo"></div>
+      <div class="fr"><label for="actual">Actual Instrument</label><input type="text" class="time" name="actual" id="actual" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
+      <div class="fr fsw" id="landRow"><span class="k">Landing</span><span class="sv" id="landLabel"></span><div class="chips" id="landPick"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div><label class="sw"><input type="checkbox" id="land"><span class="slider"></span></label></div>
+      <div class="fr fsw" id="appRow"><span class="k">Approach</span><span class="sv" id="appLabel"></span><div class="chips" id="appTypes"><button type="button" data-v="ILS">ILS</button><button type="button" data-v="RNAV">RNAV</button><button type="button" data-v="VOR">VOR</button></div><label class="sw"><input type="checkbox" name="app" id="app"><span class="slider"></span></label></div>
+      <div class="fr" id="tailRow"><label for="tail">Tail</label><input type="text" class="upper" name="tail" id="tail" placeholder="N" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
+    </div>
   </div>
-
-  <div class="row">
-    <div><label>Night</label><input type="text" class="time" name="night" id="night" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
-    <div><label>Actual</label><input type="text" class="time" name="actual" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
-  </div>
-  <div class="info" id="nightInfo"></div>
-
-  <div class="row" style="margin-top:16px">
-    <div><label class="sw sw2"><input type="checkbox" id="land"><span class="slider"></span><span id="landLabel">Landing</span></label></div>
-    <div><label class="sw sw2"><input type="checkbox" name="app" id="app"><span class="slider"></span><span>Approach</span></label></div>
-  </div>
-  <div class="chips" id="landPick"><span>Day Or Night?</span><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div>
-  <div class="chips" id="appTypes"><span>Approach Type</span><button type="button" data-v="ILS">ILS</button><button type="button" data-v="RNAV">RNAV</button><button type="button" data-v="VOR">VOR</button></div>
   <input type="hidden" name="apptype" id="apptype">
+  <!-- Other Time: only for Edit This Flight and the New Flight card; starts folded -->
+  <details class="fc" id="otherTime">
+    <summary>Other Time<svg class="fchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="fr"><label for="otype">Aircraft Type</label><input type="text" class="upper" name="type" id="otype" placeholder="B737" autocapitalize="characters"></div>
+    <div class="fr"><label for="appn">Approaches</label><input type="text" class="digits" name="appn" id="appn" inputmode="numeric" placeholder="1"></div>
+    <div id="othersHere" hidden></div>
+  </details>
 
-  <div class="sep" style="margin-bottom:14px"></div>
-
+  <!-- Get Flight Data button removed Dec 12: FlightAware works in the background (inbound, tail, gates); pull to refresh re-reads the schedule -->
+  <button type="submit" class="act tLog" id="go">Log Flight</button>
+  <button type="button" class="cancelEdit" id="cancelEdit">Cancel</button>
 
   <div class="toggles">
-    <button type="button" id="otherToggle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.2-4.5-2.7V7z"/></svg><span>Other</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+    <button type="button" id="otherToggle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><span>More</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
     <button type="button" id="logToggle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg><span>To Log</span><span class="badge" id="logCount"></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
     <button type="button" id="infoToggle" class="none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg><span>Info</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
   </div>
   <div id="logPanel"></div>
   <div id="infoPanel"></div>
   <details id="more">
-    <summary>Other Time</summary>
-
-    <div class="grid3">
-      <div><label>Aircraft Type</label><input type="text" class="upper" name="type" placeholder="B737" autocapitalize="characters"></div>
-      <div><label>Approaches</label><input type="text" class="digits" name="appn" inputmode="numeric" placeholder="1"></div>
-      <div id="othersHere" hidden></div>
+    <summary>More</summary>
+    <div class="moreList">
+      <button type="button" class="edit act tEdit" id="editLast">Edit This Flight</button>
+      <button type="button" class="edit act tKeep" id="keepBtn">Keep Old Times</button>
+      <button type="button" class="undo act tUndo" id="undo">Undo This Flight</button>
+      <button type="button" class="edit act tSkip" id="skipBtn">Skip This Flight</button>
     </div>
-
-    <hr>
-    <button type="button" class="edit act tEdit" id="editLast">Edit This Flight</button>
-    <button type="button" class="edit act tKeep" id="keepBtn">Keep Old Times</button>
-    <button type="button" class="undo act tUndo" id="undo">Undo This Flight</button>
-    <button type="button" class="edit act tSkip" id="skipBtn">Skip This Flight</button>
   </details>
-
-  <!-- Get Flight Data button removed Dec 12: FlightAware works in the background (inbound, tail, gates); pull to refresh re-reads the schedule -->
-  <button type="submit" class="act tLog" id="go">Log Flight</button>
-
 </form>
 <div id="listView"></div>
 <div id="sumView"></div>
@@ -839,7 +922,7 @@
   var outEl = byId('blockout'), inEl = byId('blockin'), totalEl = byId('total'), nightEl = byId('night');
   var nightInfo = byId('nightInfo');   // only used to explain a problem (for example an airport that isn't listed)
   var landEl = byId('land'), landLabel = byId('landLabel'), landPickEl = byId('landPick');
-  var appEl = byId('app'), appTypesEl = byId('appTypes'), apptypeEl = byId('apptype');
+  var appEl = byId('app'), appTypesEl = byId('appTypes'), apptypeEl = byId('apptype'), appLabel = byId('appLabel');
   var landAuto = '', landChoice = '';   // landAuto: 'day'/'night' worked out from Block In; landChoice: picked by you or loaded
   var pending = null, totalManual = false, nightManual = false, calcToken = 0, calcTimer = null;
 
@@ -1691,7 +1774,7 @@
 
   // Empty-box highlights. Tapping a highlighted box clears it; leaving it still empty brings the highlight back.
   function isEmptyBox(el) { var v = String(el.value || '').trim(); return !v || (el === tailEl && v.toUpperCase() === 'N'); }
-  function flagBoxes(list, cls) { list.forEach(function (el) { el.classList.add(cls); el.dataset.flag = cls; }); }
+  function flagBoxes(list, cls) { list.forEach(function (el) { el.classList.add(cls); el.dataset.flag = cls; }); syncCard(); }
   function clearFlags() {
     Array.prototype.forEach.call(form.querySelectorAll('[data-flag]'), function (el) {
       el.classList.remove('missing', 'need'); delete el.dataset.flag;
@@ -1747,7 +1830,7 @@
     }
     undoBtn.disabled = true; prevLeg.disabled = true; nextLeg.disabled = true;
     updateActionButtons();
-    moreEl.open = true;                                  // so the Edit button (now the way to cancel) is in reach
+    moreEl.open = false; otherTimeEl.open = false;      // Cancel sits under Save Changes; Other Time starts folded
     var pill = legTop.querySelector('.pill');
     if (pill) { pill.textContent = 'Editing'; pill.className = 'pill isEditing'; }
     schedBar.classList.add('isEditing');
@@ -1897,7 +1980,9 @@
   }
   function updateLanding() {
     var on = landEl.checked, k = landKind();
-    landLabel.textContent = !on ? 'Landing' : ({ day: 'Day Landing', night: 'Night Landing', both: 'Day + Night' })[k] || 'Landing';
+    var picking = on && !landAuto && !formLocked && (!timesComing() || landPickForced);   // the Day / Night buttons show instead
+    landLabel.textContent = !on ? (formLocked ? 'None' : '') : picking ? '' : ({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || '';
+    landLabel.classList.toggle('z', !on);
     // No Day/Night buttons while this flight's times are still to come from the schedule: the switch says "Landing"
     // and becomes Day or Night Landing by itself once the times post.
     landPickEl.classList.toggle('show', on && !landAuto && !formLocked && (!timesComing() || landPickForced));
@@ -1920,6 +2005,9 @@
   function appTypes() { return apptypeEl.value ? apptypeEl.value.split(', ') : []; }
   function updateApp() {
     appTypesEl.classList.toggle('show', appEl.checked);
+    var n = String((form.elements.appn && form.elements.appn.value) || '').trim();   // logged: "1 · ILS" (or None)
+    appLabel.textContent = !formLocked ? '' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
+    appLabel.classList.toggle('z', formLocked && !appEl.checked);
     var sel = appTypes();
     Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
       b.classList.toggle('on', sel.indexOf(b.getAttribute('data-v')) !== -1);
@@ -1936,6 +2024,46 @@
       updateApp();
     });
   });
+
+  // ----- The flight card's layout (Dec 12): Date / From / To and Other Time only show while editing and on the New Flight
+  //       card (the bar already shows them); Tail sits in the times card, or with Date / From / To while editing. The tag
+  //       on the times says Estimated, Not Final Yet or Final (the Ready To Log rule, from the server's leg.fin).
+  var editCard = byId('editCard'), otherTimeEl = byId('otherTime'), tailRow = byId('tailRow'), timesTagEl = byId('timesTag');
+  var cancelEditBtn = byId('cancelEdit'), timesRows = tailRow.parentNode;
+  function timesTagFor(l) {
+    if (!l || l.manual || l.skipped || (editing && !editing.update)) return null;
+    if (!(l.posted && l.endMs <= Date.now())) return { t: 'Estimated', c: 'est' };
+    return l.fin ? { t: 'Final', c: 'fin' } : { t: 'Not Final Yet', c: 'est' };
+  }
+  function syncCard() {
+    var l = sched.legs.length ? sched.legs[sched.i] : null, edit = !!(editing && !editing.update);
+    var show = edit || !l || !!l.manual || !!editCard.querySelector('[data-flag]');
+    form.classList.toggle('showEdit', show);
+    form.classList.toggle('editMode', edit);
+    go.classList.toggle('tSave', edit);                 // Save Changes: blue, like Edit This Flight
+    if (show && tailRow.parentNode !== editCard) editCard.appendChild(tailRow);
+    else if (!show && tailRow.parentNode !== timesRows) timesRows.appendChild(tailRow);
+    var tag = timesTagFor(l);
+    timesTagEl.textContent = tag ? tag.t : ''; timesTagEl.className = 'ttag' + (tag ? ' ' + tag.c : '');
+    // a flight still to come: its expected times show dimmed in the empty boxes
+    var est = !!(l && !l.manual && !l.logged && !edit && !outEl.value && !inEl.value && l.out && l.inn);
+    outEl.placeholder = est ? l.out : '00:00'; inEl.placeholder = est ? l.inn : '00:00';
+    var a = est ? zuluMinutes(l.out) : null, b = est ? zuluMinutes(l.inn) : null;
+    totalEl.placeholder = (a !== null && b !== null) ? fmtDur((b - a + 1440) % 1440) : '0:00';
+    moreEl.querySelector('.moreList').classList.toggle('empty',
+      !moreEl.querySelector('.moreList button.act:not(.gone):not(#keepBtn):not(#skipBtn), #keepBtn.show, #skipBtn.show'));
+  }
+  cancelEditBtn.addEventListener('click', function () { if (editing) cancelEdit(); });
+  // every way the card changes (a flight drawn on the bar, editing starting or ending, locking) brings the layout along
+  var renderLeg0 = renderLeg, enterEdit0 = enterEdit, exitEdit0 = exitEdit, dropUpdate0 = dropUpdate, setFormLocked0 = setFormLocked, updateActionButtons0 = updateActionButtons;
+  function syncSoon() { try { syncCard(); } catch (e) {} }
+  renderLeg = function () { renderLeg0.apply(this, arguments); syncSoon(); };
+  enterEdit = function () { enterEdit0.apply(this, arguments); syncSoon(); };
+  exitEdit = function () { exitEdit0.apply(this, arguments); syncSoon(); };
+  dropUpdate = function () { dropUpdate0.apply(this, arguments); syncSoon(); };
+  setFormLocked = function () { setFormLocked0.apply(this, arguments); syncSoon(); };
+  updateActionButtons = function () { updateActionButtons0.apply(this, arguments); syncSoon(); };
+  if (form.elements.appn) form.elements.appn.addEventListener('input', updateApp);
 
   // Clearing the form also clears the landing and approach type (hidden boxes aren't cleared by a form reset).
   form.addEventListener('reset', function () {
@@ -4672,7 +4800,7 @@
       (B.airports || []).forEach(function (a) { var o = document.createElement('option'); o.value = a; dl.appendChild(o); });
       var here = document.getElementById('othersHere'), esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
       here.insertAdjacentHTML('beforebegin', (B.others || []).map(function (o) {
-        return '<div><label>' + esc(o.label) + '</label><input type="text" class="time" name="o' + esc(o.col) + '" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>';
+        return '<div class="fr"><label for="o' + esc(o.col) + '">' + esc(o.label) + '</label><input type="text" class="time" name="o' + esc(o.col) + '" id="o' + esc(o.col) + '" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>';
       }).join('\n'));
       here.remove();
       if (!B.tailCredit) { var tc = document.getElementById('tailCredit'); if (tc) tc.remove(); }
