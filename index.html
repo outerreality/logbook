@@ -323,6 +323,8 @@
   #schedBar.notLogged { border-left-color: var(--warn); }
   #schedBar.isUpcoming { border-left-color: color-mix(in srgb, var(--future) 70%, var(--line)); }
   #schedBar.isLogged { border-left-color: var(--ok); }
+  #schedBar.isCancelled { border-left-color: var(--danger); }
+  .pill.isCancelled { color: var(--danger); background: var(--danger-bg); }
   #schedBar.isSkipped { border-left-color: var(--skip); }
   #legInfo { flex: 1; text-align: center; min-width: 0; padding: 2px 0; }
   #legTop { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; height: 16px; }   /* fixed height: the bar never changes size */
@@ -526,6 +528,19 @@
   .mc.nextUp { border-left-color: var(--future); background: color-mix(in srgb, var(--future) 12%, var(--surface));
                box-shadow: 0 0 18px -4px color-mix(in srgb, var(--future) 60%, transparent); }
   .mc .nx { color: var(--future); font-weight: 600; }
+  .mc .rt .nx { font-size: 14px; margin-left: 10px; letter-spacing: 0; white-space: nowrap; }   /* next to the airport codes, so the times line never wraps */
+  /* Back To Top (dashboard): a small round button, bottom right, fades in once you're a ways down */
+  #toTop { position: fixed; left: calc(50% - 22px); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: 44px; height: 44px; padding: 0;
+           border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
+           box-shadow: 0 4px 14px rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center;
+           opacity: 0; transform: translateY(10px) scale(.9); pointer-events: none; transition: opacity .2s, transform .2s; }
+  #toTop.show { opacity: 1; transform: none; pointer-events: auto; }
+  #toTop:active { transform: scale(.92); }
+  #toTop svg { width: 24px; height: 24px; fill: var(--text); }
+  /* cancelled (FlightAware): red edge and tint, red Cancelled pill; on the next flight a soft red glow instead of magenta */
+  .mc.cx { border-left-color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); border-left-color: var(--danger);
+           background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+  .mc.cx.nextUp { box-shadow: 0 0 18px -4px color-mix(in srgb, var(--danger) 55%, transparent); }
   /* Gate squares on flights that haven't arrived yet (cards and the flight bar): the gate in a small outlined box; amber when it changed */
   .gt { display: inline-block; min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box; border-radius: 4px;
         border: 1px solid var(--line-strong); color: var(--text); font-size: 11px; font-weight: 600; line-height: 15px; text-align: center;
@@ -1277,14 +1292,15 @@
   // The bar's top line: flight, date and the status tag (with its clock and pencil). Returns the status class.
   function renderLegTop(l) {
     var upcoming = !l.logged && !l.skipped && l.endMs > Date.now();   // today's flight before it lands, and later ones
-    var status = l.logged ? 'isLogged' : (l.skipped ? 'isSkipped' : (upcoming ? 'isUpcoming' : 'notLogged'));
+    var status = l.logged ? 'isLogged' : (l.skipped ? 'isSkipped' : (l.cx ? 'isCancelled' : (upcoming ? 'isUpcoming' : 'notLogged')));
     legTop.innerHTML = '<span id="legFlt"></span><span id="legDate"></span><span class="pill ' + status + '"></span>';
     legTop.children[0].textContent = l.flt;
     legTop.children[1].textContent = prettyDate(l.ldate);
-    legTop.children[2].textContent = l.logged ? (l.timesUpdated ? 'Update' : 'Logged') : (l.skipped ? 'Skipped' : (upcoming ? 'Upcoming' : 'Not Logged'));
+    legTop.children[2].textContent = l.logged ? (l.timesUpdated ? 'Update' : 'Logged') : (l.skipped ? 'Skipped' : (l.cx ? 'Cancelled' : (upcoming ? 'Upcoming' : 'Not Logged')));
     if (l.logged && l.timesUpdated) legTop.children[2].className = 'pill isUpdate';   // the edge stays green: it's still logged
-    var waiting = !l.logged && !l.skipped && !upcoming && !l.posted;   // landed, block times not posted yet
-    if (upcoming) {   // a small calendar inside the tag
+    var waiting = !l.logged && !l.skipped && !l.cx && !upcoming && !l.posted;   // landed, block times not posted yet
+    if (l.cx) {}
+    else if (upcoming) {   // a small calendar inside the tag
       legTop.children[2].insertAdjacentHTML('afterbegin', CAL_SVG);
       legTop.children[2].title = 'Upcoming Flight';
     } else if (waiting) {   // a small clock inside the tag instead of an extra line, so the bar never changes height
@@ -2365,7 +2381,7 @@
   function toLogList() {
     var now = Date.now(), out = [];
     sched.legs.forEach(function (l, k) {
-      if (k >= 1 && !l.manual && !l.logged && !l.skipped && isFlyingLeg(l) && l.posted && l.endMs <= now) out.push(k);
+      if (k >= 1 && !l.manual && !l.logged && !l.skipped && !l.cx && isFlyingLeg(l) && l.posted && l.endMs <= now) out.push(k);
     });
     return out;
   }
@@ -2870,9 +2886,10 @@
     if (info.schedMin) {
       // laid out like the gates: small grey label in a fixed-width slot, so the times line up with the gate numbers
       var lines = [labeledLine('Scheduled', hm(info.schedMin), '')];
-      var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
-      if (l.posted && o !== null && i !== null) {
-        var act = (i - o + 1440) % 1440, diff = act - info.schedMin;
+      var o = zuluMinutes(l.out), i = zuluMinutes(l.inn), before = l.endMs > Date.now();
+      var faEst = before && info.faMin ? info.faMin : null;   // before arrival, FlightAware's estimate (updated each call) wins
+      if (faEst || (l.posted && o !== null && i !== null)) {
+        var act = faEst || (i - o + 1440) % 1440, diff = act - info.schedMin;
         // once the actual time is in, it takes the main (white) style and the scheduled time turns grey
         // like the flight bar: light blue when shorter, amber when longer, white on time, then e.g. "3 Longer"
         // until the flight's arrival time has passed, the updated time is still an estimate, so it's called Estimated
@@ -2892,12 +2909,15 @@
     }
     var gl = [gateLine('Departure', info.gateOut), gateLine('Arrival', info.gateIn)].filter(Boolean);
     if (gl.length) infoRow('Gates', gl);
+    var tl = [info.termOut ? gateLine('Departure', { e: info.termOut }) : null, info.termIn ? gateLine('Arrival', { e: info.termIn }) : null].filter(Boolean);
+    if (tl.length) infoRow('Terminals', tl);          // only when FlightAware has them
+    var past = l.endMs <= Date.now();                 // after the flight: no meal or weather
     if (info.type) infoRow('Aircraft', [info.type]);
     if (info.captain && l.pos !== 'CA') infoRow('Captain', [info.captain]);   // not shown when you're the captain
-    if (info.meal) infoRow('Meal', [info.meal]);
+    if (info.meal && !past) infoRow('Meal', [info.meal]);
     if (info.kept) infoRow('Schedule', ['No Longer On It'], ['Kept Until Logged Or Skipped']);   // a saved copy (see Reminders.gs)
-    if (info.arrLat !== undefined && info.arrLat !== null) weatherRow(l);
-    tafRow(l);
+    if (!past && info.arrLat !== undefined && info.arrLat !== null) weatherRow(l);
+    if (!past) tafRow(l);
     var v = info.layover;
     if (v) {
       if (v.hotel || v.hotelPhone) infoRow('Hotel', [v.hotel ? mapsLink(v.hotel, v.city || v.station) : ''].concat(v.hotelPhone ? [phoneLink(v.hotelPhone)] : []));
@@ -3089,6 +3109,7 @@
   var V_ICONS = {
     log: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>',
     sum: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>',
+    nxt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49s7.12-1.9 16.57-4.43c.81-.23 1.28-1.05 1.07-1.85z"/></svg>',
     cal: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z"/></svg>'
   };
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -3124,6 +3145,7 @@
     document.body.classList.toggle('vCal', v === 'calendar');
     document.body.classList.toggle('vLb', v === 'logbook');
     document.body.classList.toggle('vAlt', v !== 'full');
+    if (typeof syncTopBtn === 'function') setTimeout(syncTopBtn, 0);
     if (v !== 'list') dashEdit = -1;
     if (v === 'list') {
       renderList();
@@ -3231,6 +3253,7 @@
   function legStatus(l) {
     if (l.logged) return l.timesUpdated ? { c: 'lg', p: 'isUpdate', t: 'Update' } : { c: 'lg', p: 'isLogged', t: 'Logged' };   // Update: new times to take in
     if (l.skipped) return { c: 'sk', p: 'isSkipped', t: 'Skipped' };
+    if (l.cx) return { c: 'cx', p: 'isCancelled', t: 'Cancelled' };   // FlightAware says it's cancelled
     if (l.endMs > Date.now()) return { c: 'fut', p: 'up', t: 'Upcoming' };
     return { c: 'nl', p: 'notLogged', t: 'Not Logged' };
   }
@@ -3260,7 +3283,7 @@
     var card = document.querySelector('.mc.nextUp');
     if (!card || +card.dataset.k !== nextFlightIndex()) { if (view === 'list') renderList(); else renderCal(); return; }
     var nx = card.querySelector('.nx'), l = sched.legs[+card.dataset.k];
-    if (nx && l) nx.textContent = '\u00B7 ' + nextCountdown(l);
+    if (nx && l) nx.textContent = nextCountdown(l);
   }, 30000);
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
@@ -3270,10 +3293,10 @@
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
     var next = k === nextFlightIndex();
-    var ibh = next ? ibCardHtml(k) : '';
+    var ibh = next && !l.cx ? ibCardHtml(k) : '';
     return '<button type="button" class="mc ' + st.c + (k === sched.i ? ' here' : '') + (next ? ' nextUp' : '') + (ibh ? ' ibw' : '') + '" data-k="' + k + '">' +
-      '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) + '</span><span class="tm">' + times +
-      (next ? ' <span class="nx">\u00B7 ' + vEsc(nextCountdown(l)) + '</span>' : '') + '</span></span>' +
+      '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
+      (next && !l.cx ? '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' : '') + '</span><span class="tm">' + times + '</span></span>' +
       '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span>' + ibh + '</button>';
   }
 
@@ -3319,20 +3342,43 @@
       if (ch && view === 'full' && !atisOpen && !editing) {
         renderLeg();
         var cur = sched.legs[sched.i];
-        if (cur && !tailEl.value && cur.tail && !drafts[cur.key]) tailEl.value = cur.tail;
-      } else ibRefresh();
+        if (cur && cur.tail && !drafts[cur.key] && (!tailEl.value || (cur.oldTail && tailEl.value === cur.oldTail))) tailEl.value = cur.tail;
+      } else if (ch && view === 'list' && dashEdit < 0) renderList();   // a cancellation or new gate shows on the dashboard at once
+      else ibRefresh();
     }).withFailureHandler(function () { ibBusy = false; ibAsked[l.key] = 0; })
-      .getInbound({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), prev: p ? { flt: p.flt, inMs: p.endMs } : null });
+      .getInbound({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), prev: p ? { flt: p.flt, inMs: p.endMs, key: p.key } : null });
   }
   // FlightAware's tail and gates for your flight (gates sooner than the schedule, usually)
-  function applyFaToLegs() {                       // true when a gate or tail changed
+  // Tail: your flight's own registration, else the inbound's (the airplane coming in to fly your leg), else your own
+  // previous leg's tail when the inbound is that leg. It replaces a tail that also came from FlightAware (a swap), never
+  // one the trackers saw. Type and terminals come along; Cancelled marks the flight.
+  var FA_TYPES = { B39M: 'MAX9', B38M: 'MAX8', B3XM: 'MAX10', B37M: 'MAX7', B739: '900', B738: '800', B737: '700' };
+  function faTailOf(l, d) {
+    var my = d.my;
+    if (my.tail) return { reg: my.tail, type: my.type || '' };
+    if (d.self) {
+      var k = sched.legs.indexOf(l), p = k > 0 ? prevLegInto(k) : null;
+      return p && p.tail ? { reg: p.tail, type: '' } : null;
+    }
+    return d.ib && d.ib.tail && d.ib.id === my.inId ? { reg: d.ib.tail, type: d.ib.type || my.type || '' } : null;
+  }
+  function applyFaToLegs() {                       // true when a gate, tail, terminal or cancellation changed
     var ch = false;
     if (!ibData) return ch;
     sched.legs.forEach(function (l) {
       var d = ibData[l.key], my = d && d.my;
       if (!my || l.manual || l.logged || !(l.endMs > Date.now())) return;
-      if (my.tail && !l.tail) { l.tail = my.tail; ch = true; }
       var gi = l.info || (l.info = {});
+      var ft = faTailOf(l, d);
+      if (ft && ft.reg && (!l.tail || l.tailFa) && l.tail !== ft.reg) { l.oldTail = l.tail; l.tail = ft.reg; l.tailFa = 1; ch = true; }
+      if (ft && ft.type && l.tail === ft.reg) {
+        var tn = FA_TYPES[ft.type] || ft.type;
+        if (gi.type !== tn) { gi.type = tn; ch = true; }
+      }
+      if ((my.tO || '') !== (gi.termOut || '') || (my.tI || '') !== (gi.termIn || '')) { gi.termOut = my.tO || ''; gi.termIn = my.tI || ''; ch = true; }
+      if (!!my.cancelled !== !!l.cx) { l.cx = my.cancelled ? 1 : 0; ch = true; }
+      var fo = my.aOut || my.eOut, fi = my.eIn, fm = fo && fi && fi > fo ? Math.round((fi - fo) / 60000) : null;   // FlightAware's estimated block time
+      if (fm !== (gi.faMin || null)) { gi.faMin = fm; ch = true; }
       [['gateOut', my.gO], ['gateIn', my.gI]].forEach(function (g) {
         if (!g[1] || (gi[g[0]] && gi[g[0]].e === g[1])) return;
         gi[g[0]] = { s: (gi[g[0]] && gi[g[0]].s) || g[1], e: g[1] }; ch = true;
@@ -3429,7 +3475,7 @@
   function ibOpenState() { try { return JSON.parse(localStorage.getItem(IB_OPEN_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function renderIbPanel() {
     var el = byId('ibPanel'), l = sched.legs[sched.i], k = sched.i;
-    var m = l && !l.manual && k === nextFlightIndex() ? ibModel(k, Date.now()) : null;
+    var m = l && !l.manual && !l.cx && k === nextFlightIndex() ? ibModel(k, Date.now()) : null;
     if (!m) { el.className = ''; el.innerHTML = ''; return; }
     var os = ibOpenState(), tight = m.tc === 'am' || m.tc === 'rd', canOpen = !m.self && !m.muted;
     var open = canOpen && (tight ? os.ack !== l.key + '|' + m.tc || os.open : !!os.open);
@@ -3584,7 +3630,7 @@
       h.push('<button type="button" class="dlog" data-k="' + first + '">' + V_ICONS.log + '<span>' + need.length + (need.length === 1 ? ' Flight' : ' Flights') +
              ' To Log</span>' + CARET_SVG.replace('class="caret"', 'class="go"') + '</button>');
     }
-    h.push('<div class="vrow"><button type="button" data-act="summary">' + V_ICONS.sum + 'Summary</button>' +
+    h.push('<div class="vrow"><button type="button" data-act="nextflt">' + V_ICONS.nxt + 'Next Flight</button>' +
            '<button type="button" data-act="calendar">' + V_ICONS.cal + 'Calendar</button></div>');
     // newest first: upcoming flights at the top, scrolling down goes back in time
     var now = Date.now(), lastDay = '', nowDone = false;
@@ -3629,9 +3675,22 @@
     if (b.dataset.act === 'notify' && typeof window.appTurnOnNotifications === 'function') { window.appTurnOnNotifications(); return; }
     if (b.dataset.k !== undefined) { openLeg(+b.dataset.k); return; }
     if (b.dataset.act === 'tolog') { listLogOpen = !listLogOpen; renderList(); }
-    else if (b.dataset.act === 'summary') showView('summary', true);
+    else if (b.dataset.act === 'nextflt') scrollToNext();
     else if (b.dataset.act === 'calendar') showView('calendar', true);
   });
+  // Next Flight (dashboard): scroll the list to the next flight's card (or to the Today line when there's none)
+  function scrollToNext() {
+    var el = listView.querySelector('.mc.nextUp') || listView.querySelector('.nowline');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  // Back To Top: a small round button once the dashboard is scrolled a ways down
+  var topBtn = document.createElement('button');
+  topBtn.type = 'button'; topBtn.id = 'toTop'; topBtn.setAttribute('aria-label', 'Back To Top');
+  topBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>';
+  document.body.appendChild(topBtn);
+  function syncTopBtn() { topBtn.classList.toggle('show', view === 'list' && window.scrollY > 700); }
+  window.addEventListener('scroll', syncTopBtn, { passive: true });
+  topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
   // Long-press the dashboard (about half a second) to choose its numbers, so a stray tap never opens it.
   (function () {
