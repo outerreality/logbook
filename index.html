@@ -223,7 +223,10 @@
   .fc .fr input[type=date]::-webkit-calendar-picker-indicator { margin-left: 6px; }
   .fc input::placeholder { color: var(--muted); opacity: .6; font-weight: 500; }
   .fc input:focus { box-shadow: none; }
-  .fr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }   /* the box you're typing in: the same look as an open flight in the Logbook view */
+  .fr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
+  /* rows at a card's top or bottom share its corner (14 px card - 1 px border), so the blue edge bends around it */
+  .fc > .fr:first-child { border-top-left-radius: 13px; border-top-right-radius: 13px; }
+  .fc > .fr:last-child, .frs > .fr:last-child, #otherTime[open] > .fr:last-child { border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }   /* the box you're typing in: the same look as an open flight in the Logbook view */
   .fc input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
   .fr .hint { position: absolute; right: 16px; bottom: 3px; margin: 0; font-size: 10.5px; }
   .fr:has(.hint:not(:empty)) input { transform: translateY(-5px); }
@@ -277,13 +280,16 @@
   .fchev { margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; transition: transform .28s cubic-bezier(.3,.7,.2,1); }
   #otherTime[open] .fchev { transform: rotate(180deg); }
   /* the main button sits right under the cards; Cancel under it while editing */
-  #go { margin-top: 2px; }
+  #go { margin-top: 0; }
+  /* even spacing: 10 px between the bar, the cards, Log Flight and the strip (the bar itself keeps its 6 px margin) */
+  #f { padding-top: 4px; }
+  #ibPanel { margin-bottom: 10px !important; }
   #go.tSave:not(.armWarn):not(.armDanger):not(.noteErr):not(.noteOk) { --c: var(--primary); color: #8AB4F8; }
   #f.locked:not(.editMode) #go { display: none; }
   .cancelEdit { display: none; margin-top: 4px; padding: 12px 0 4px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
   #f.editMode .cancelEdit { display: block; }
   /* More · To Log · Info: one slim strip */
-  .toggles { gap: 0; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .toggles { gap: 0; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
   .toggles button { border: 0; border-radius: 0; background: transparent; font-weight: 600; font-size: 14.5px; padding: 11px 6px; }
   .toggles button + button { border-left: 1px solid var(--line); }
   .toggles button.open { background: var(--info-bg); border-color: var(--line); }
@@ -292,6 +298,7 @@
   #logToggle.has.open { background: var(--warn-bg); }
   /* tap feedback inside the strip: the button keeps its full size (no dark gaps at its sides) while its icon and words dip */
   .toggles button > * { display: inline-block; }
+  .toggles .badge { display: none !important; }
   .toggles button.pressed:not(:disabled) { transform: none; }
   .toggles button.pressed:not(:disabled) > :not(.caret) { transform: scale(.955); }
   .toggles button.released { animation: tapOutFill .22s ease-out; }
@@ -673,8 +680,9 @@
   #schedBar.atisMode #legTitle, #schedBar.atisMode #legInfo { overflow: visible; }
   #schedBar.atisMode #legTitle > svg, #schedBar.atisMode #legTitle .ap:not(.atisSel), #schedBar.atisMode #prevLeg, #schedBar.atisMode #nextLeg { pointer-events: none; }
   #legTitle .aRole { position: absolute; left: 50%; top: 23px; transform: translateX(-50%) scale(.714); transform-origin: 50% 0; display: flex; align-items: center; gap: 5px;
-                     font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity .25s .15s; }
-  #schedBar.atisMode #legTitle .ap.atisSel .aRole { opacity: 1; }
+                     font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity .2s ease-out; }
+  /* opening: Departure / Arrival and the pill fade in once the code has moved; closing: they fade out right away, with the glide */
+  #schedBar.atisMode #legTitle .ap.atisSel .aRole { opacity: 1; transition: opacity .25s .15s; }
   #legTitle .aRole .fcat { font-size: 10px; padding: 0 5px; line-height: 14px; top: 0; animation: fadeIn .3s; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   #atisPanel .aletter.metar { font-size: 15px; background: var(--line-strong); color: var(--text); }
