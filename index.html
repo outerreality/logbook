@@ -297,8 +297,8 @@
   #legTitle .ap + svg { vertical-align: .3em; translate: 0 .161em; }   /* centred on the airport codes (translate: no pixel snapping) */
 
   /* ===== List, Summary and Calendar views (tap the flight bar) ===== */
-  #listView, #sumView, #calView { display: none; }
-  body.vList #listView, body.vSum #sumView, body.vCal #calView { display: block; }
+  #listView, #sumView, #calView, #lbView { display: none; }
+  body.vList #listView, body.vSum #sumView, body.vCal #calView, body.vLb #lbView { display: block; }
   body.vAlt #schedBar, body.vAlt #f { display: none !important; }
   .dash { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--skip); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
   .dstats { display: flex; justify-content: space-between; gap: 8px; }
@@ -449,6 +449,75 @@
   .li.top .v { font-size: 20px; }
   .sh { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 14px 2px 6px; }
   .vnote { font-size: 13px; color: var(--muted); text-align: center; padding: 18px 8px; }
+
+  /* ===== Logbook view (tap the dashboard's totals): folding Years and Months, a flight opens in place ===== */
+  .ph.np { min-height: 40px; }                         /* Summary and Logbook: no back arrow (swipe left or right instead) */
+  .lbSeg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin: 0 0 12px; }
+  .lbSeg button { flex: 1; width: auto; padding: 8px 0; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent; border: 0; border-radius: 9px;
+                  transition: background-color .22s, color .22s, box-shadow .22s; }
+  .lbSeg button.on { background: var(--info-bg); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .lbSr { display: flex; align-items: center; gap: 8px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 0 2px 0 12px;
+          transition: border-color .15s, box-shadow .15s; }
+  .lbSr:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus); }
+  .lbSr > svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; }
+  .lbSr input { flex: 1; min-width: 0; width: auto; margin: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--text);
+                font-size: 15px; font-weight: 400; -webkit-appearance: none; appearance: none; }
+  .lbSr input:focus { box-shadow: none; }
+  .lbSr input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+  .lbX { flex: none; width: 38px; height: 38px; padding: 0; border: 0; background: transparent; display: none; align-items: center; justify-content: center; }
+  .lbX svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; }
+  .lbSr.has .lbX { display: flex; }
+  .lbCnt { font-size: 12.5px; color: var(--muted); margin: 7px 4px 0; font-variant-numeric: tabular-nums; }
+  .lbCnt:empty { display: none; }
+  #lbList { padding-bottom: 28px; }
+  .lbY { margin-top: 8px; }
+  #lbList > .lbY:first-child { margin-top: 12px; }
+  .lbYh { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; text-align: left; color: var(--text);
+          background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+          transition: background-color .28s, border-color .28s, padding .28s cubic-bezier(.3,.7,.2,1); }
+  .lbY.open > .lbYh { background: transparent; border-color: transparent; padding: 8px 2px 8px; }
+  .lbYh .y { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .lbYh .s, .lbMh .s { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lbChev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.2; transition: transform .28s cubic-bezier(.3,.7,.2,1); }
+  .open > button > .lbChev { transform: rotate(180deg); }
+  .lbBox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .lbM + .lbM { border-top: 1px solid var(--line); }
+  .lbMh { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; text-align: left; color: var(--text);
+          background: transparent; border: 0; border-radius: 0; transition: background-color .28s; }
+  .lbM.open > .lbMh { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+  .lbMh .n { font-size: 15.5px; font-weight: 600; }
+  .lbR { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px; text-align: left; color: var(--text);
+         background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; transition: background-color .28s, box-shadow .28s; }
+  .lbR.sel { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
+  .lbR .d { width: 30px; flex: none; text-align: center; }
+  .lbR .d b { display: block; font-size: 17px; font-weight: 700; line-height: 1; }
+  .lbR .d i { display: block; font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1; margin-top: 2px; }
+  .lbR .rt { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lbR .rt svg { width: .75em; height: .75em; margin: 0 .3em; fill: var(--muted); transform: rotate(90deg); vertical-align: -.02em; }
+  .lbR .t { flex: none; font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lbR .hit { background: color-mix(in srgb, var(--warn) 22%, transparent); border-radius: 3px; padding: 0 1px; }
+  .lbR.flash { animation: lbFlash 1.6s ease-out; }
+  @keyframes lbFlash { from { background-color: color-mix(in srgb, var(--ok) 24%, var(--surface)); } }
+  .lbD { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); }
+  .lbDi { padding: 2px 14px 12px 56px; }
+  .lbG { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .lbG > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 7px 0; min-width: 0;
+               border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
+  .lbG > div:nth-child(-n+2) { border-top: 0; }
+  .lbG i { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .lbG b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lbG b.z { color: var(--muted); font-weight: 500; opacity: .7; }
+  .lbA { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .lbA button { width: auto; padding: 6px 12px; font-size: 13.5px; font-weight: 600; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
+                transition: background-color .2s, color .2s; }
+  .lbA .lbEd { color: var(--early); background: var(--info-bg); }
+  .lbA .lbDel.arm { color: var(--danger); background: var(--danger-bg); }
+  .lbA button.err { color: var(--danger); }
+  /* rows and headers sit inside a box: a press tints them instead of shrinking */
+  .lbR.pressed:not(:disabled), .lbMh.pressed:not(:disabled), .lbYh.pressed:not(:disabled) { transform: none; filter: none; background-color: color-mix(in srgb, var(--text) 7%, var(--surface)); }
+  .lbR.released, .lbMh.released, .lbYh.released { animation: none; }
+  .lbR.released.flash { animation: lbFlash 1.6s ease-out; }
+  #lbView.viewInR, #sumView.viewInR { animation: fromRight .22s ease-out; }
   .mh { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 10px; }
   .mh b { font-size: 17px; }
   .mh button { width: 44px; height: 36px; padding: 0; background: transparent; border: 0; color: var(--muted); font-size: 18px; }
@@ -700,7 +769,6 @@
     <button type="button" class="edit act tKeep" id="keepBtn">Keep Old Times</button>
     <button type="button" class="undo act tUndo" id="undo">Undo This Flight</button>
     <button type="button" class="edit act tSkip" id="skipBtn">Skip This Flight</button>
-    <div class="credit"><span id="tailCredit">Tail Data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> &middot; </span>Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
   </details>
 
   <!-- Get Flight Data button removed Dec 12: FlightAware works in the background (inbound, tail, gates); pull to refresh re-reads the schedule -->
@@ -709,6 +777,7 @@
 </form>
 <div id="listView"></div>
 <div id="sumView"></div>
+<div id="lbView"></div>
 <div id="calView"></div>
 
 <div id="bootNote"><img src="icon-192.png" alt=""><div id="bootMsg"></div><button id="bootAgain" type="button">Try Again</button></div>
@@ -1296,6 +1365,7 @@
     prevLeg.disabled = sched.i <= 0; nextLeg.disabled = sched.i >= sched.legs.length - 1;
     renderInfo(l);
     updateActionButtons();
+    if (lbEdit && editing) lbEditBar();                // editing a flight from the Logbook view: say so on the bar
     fitTitle();
   }
   function onNewFlight() { return sched.legs.length && sched.legs[sched.i] && sched.legs[sched.i].manual; }
@@ -1716,6 +1786,7 @@
     clearChanged(); keepBtn.classList.remove('show');
     viewed = null;
     if (sched.legs.length) applyLeg(sched.i); else { undoBtn.disabled = false; editBtn.disabled = false; updateActionButtons(); renderLeg(); }   // back to the flight bar's flight
+    if (lbEdit) lbEditDone();                            // started in the Logbook view: back to it
   }
   function saveEdit() {
     var data = {};
@@ -2611,8 +2682,9 @@
   // Dashboard <-> flight card: the screen coming in slides in (a flight card from the right, the dashboard from the
   // left), however you got there: swipe, tap, the flight bar or Back. Not when the app first opens.
   var viewSlideOn = false;
-  function slideViewIn(v) {
-    var els = v === 'full' ? [schedBar, form] : [listView], cls = v === 'full' ? 'viewInR' : 'viewInL';
+  function slideViewIn(v, was) {
+    var els = v === 'full' ? [schedBar, form] : v === 'list' ? [listView] : [v === 'logbook' ? lbView : sumView];
+    var cls = v === 'full' || (v !== 'list' && was === 'list') || (v === 'logbook' && was === 'summary') ? 'viewInR' : 'viewInL';
     if (v === 'full') byId('legInfo').classList.remove('slideNext', 'slidePrev');   // the whole screen slides instead
     els.forEach(function (el) {
       el.classList.remove('viewInR', 'viewInL'); void el.offsetWidth; el.classList.add(cls);
@@ -2620,17 +2692,22 @@
   }
   document.addEventListener('animationend', function (e) {
     var el = e.target;
-    if ((el === schedBar || el === form || el === listView) && /^(fromRight|fromLeft)$/.test(e.animationName)) el.classList.remove('viewInR', 'viewInL');
+    if ((el === schedBar || el === form || el === listView || el === lbView || el === sumView) && /^(fromRight|fromLeft)$/.test(e.animationName)) el.classList.remove('viewInR', 'viewInL');
   }, true);
   function showView(v, push) {
     if (v !== 'full' && !sched.legs.length) v = 'full';
     if (typeof closeAtis === 'function') closeAtis(true);
     var was = view;
+    // leaving an edit that started in the Logbook view (Back): drop the edit, nothing saved
+    if (was === 'full' && v !== 'full' && lbEdit && editing) { lbEdit = null; exitEdit(); }
     view = v;
-    if (viewSlideOn && (was === 'list' && v === 'full' || was === 'full' && v === 'list')) slideViewIn(v);
+    var pages = { list: 1, summary: 1, logbook: 1 };
+    if (viewSlideOn && v !== was && (was === 'list' && v === 'full' || was === 'full' && v === 'list' ||
+        pages[was] && pages[v])) slideViewIn(v, was);
     document.body.classList.toggle('vList', v === 'list');
     document.body.classList.toggle('vSum', v === 'summary');
     document.body.classList.toggle('vCal', v === 'calendar');
+    document.body.classList.toggle('vLb', v === 'logbook');
     document.body.classList.toggle('vAlt', v !== 'full');
     if (v !== 'list') dashEdit = -1;
     if (v === 'list') {
@@ -2641,6 +2718,9 @@
     } else if (v === 'summary') {
       renderSummary(); window.scrollTo(0, 0);
       loadSummary(function () { if (view === 'summary') renderSummary(); });
+    } else if (v === 'logbook') {
+      renderLogbook(); if (was !== 'full') window.scrollTo(0, 0);
+      loadLogbook();
     } else if (v === 'calendar') {
       renderCal(true); window.scrollTo(0, 0);
     } else {
@@ -3118,7 +3198,8 @@
     var b = e.target.closest('button'), dash = e.target.closest('.dash');
     if (dash) {
       var slots = dashSlots();
-      if (dashEdit < 0 || !b) return;                                    // choosing starts with a long-press (below)
+      if (dashEdit < 0) { showView('logbook', true); return; }           // a tap: the Logbook (choosing starts with a long-press, below)
+      if (!b) return;
       if (b.dataset.slot !== undefined) dashEdit = +b.dataset.slot;
       else if (b.dataset.p) { slots[dashEdit].p = b.dataset.p; saveSlots(slots); }
       else if (b.dataset.row !== undefined) { slots[dashEdit].row = b.dataset.row; saveSlots(slots); }
@@ -3171,9 +3252,10 @@
   //   List:     right opens To Log; left closes To Log, or, when To Log is closed, opens your oldest flight still to
   //             log (or, with nothing to log, your next upcoming flight).
   //   Calendar: right goes back to the list (the same as the Back arrow, so the Back gesture still agrees).
+  //   Summary and Logbook (no back arrow): left or right goes back to the list.
   (function () {
     var EDGE = 24, start = null;
-    function swipeView() { return view === 'list' || view === 'calendar'; }
+    function swipeView() { return view === 'list' || view === 'calendar' || view === 'summary' || view === 'logbook'; }
     function buzz() { try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {} }
     document.addEventListener('touchstart', function (e) {
       start = null;
@@ -3191,6 +3273,7 @@
         if (dx > 0) { buzz(); goBack('list'); }
         return;
       }
+      if (view === 'summary' || view === 'logbook') { buzz(); goBack('list'); return; }   // either way: the dashboard
       if (dx > 0 && !listLogOpen) listLogOpen = true;
       else if (dx < 0 && listLogOpen) listLogOpen = false;
       else if (dx < 0) {
@@ -3217,7 +3300,7 @@
       .getSummaryData();
   }
   function renderSummary() {
-    var h = ['<div class="ph"><button type="button" data-act="back" aria-label="Back">' + BACK_SVG + '</button><h2>Summary</h2></div>'];
+    var h = ['<div class="ph np"><h2>Summary</h2></div>' + lbSegHtml('summary')];
     if (!sumData) h.push('<div class="vnote">Loading Totals\u2026</div>');
     else if (!sumData.ok) h.push('<div class="vnote">' + vEsc(sumData.message) + '</div>');
     else {
@@ -3239,6 +3322,362 @@
   }
   sumView.addEventListener('click', function (e) {
     if (e.target.closest('[data-act="back"]')) goBack('list');
+  });
+
+  // ===================================================================================================================
+  // Logbook view: every logged flight, newest first, in folding Years and Months (tap the dashboard's totals, or
+  // Logbook on the Summary | Logbook switch). A row shows the date, route and total; tap it and its details open in
+  // place with Delete and Edit. Search: airport (ICAO, or SFO / OGG style), tail, type or date ("Nov 22", "2025", "11/22").
+  // A left or right swipe goes back to the dashboard. Kept on the phone (logbookFlights) so it opens at once and works
+  // with no signal; read again from the sheet every time it opens. Opening and closing glide (height + chevron).
+  // ===================================================================================================================
+  var lbView = byId('lbView'), LB_KEY = 'logbookFlights', lbData = null, lbAll = [], lbLoading = false, lbWait = [], lbErr = '';
+  var lbOpenY = null, lbOpenM = {}, lbSel = '', lbSelRow = 0, lbQ = '', lbSOpen = {}, lbEdit = null, lbFlash = 0;
+  try { lbData = JSON.parse(localStorage.getItem(LB_KEY) || 'null'); if (!lbData || !lbData.ok) lbData = null; } catch (e) { lbData = null; }
+  var LB_CHEV = '<svg class="lbChev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var LB_MAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+  var LB_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var HI_IATA = { PHNL: 'HNL', PHOG: 'OGG', PHLI: 'LIH', PHKO: 'KOA', PHTO: 'ITO', PHMK: 'MKK', PHNY: 'LNY', PHJH: 'JHM' };
+  function lbMin(s) { var m = /^(\d+):(\d\d)$/.exec(String(s || '').replace(/,/g, '').trim()); return m ? +m[1] * 60 + +m[2] : 0; }
+  function lbHm(min) { return niceNum(fmtDur(min)); }
+  function lbNum(s) { var n = parseFloat(String(s || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; }
+  function lbIata(code) { return HI_IATA[code] || (/^K[A-Z]{3}$/.test(code) ? code.slice(1) : ''); }
+  function lbYmd(t) {                                  // a logbook date as shown -> yyyy-mm-dd ('' if it can't be read)
+    t = String(t || '').trim();
+    var m;
+    if ((m = /^(\d{4})-(\d\d)-(\d\d)/.exec(t))) return m[1] + '-' + m[2] + '-' + m[3];
+    if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(t))) {
+      var y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      return y + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+    }
+    var ms = Date.parse(t);
+    if (!/\d{4}/.test(t) || isNaN(ms)) return '';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  // [row, date, type, tail, from, to, total, dayLdg, nightLdg, night, actual, approaches, approachType, role, pic, sic]
+  function lbFlight(a) {
+    var ymd = lbYmd(a[1]), f = {
+      row: a[0], key: a.slice(1, 7).join('|'), ymd: ymd, type: a[2], tail: String(a[3] || '').toUpperCase(),
+      from: String(a[4] || '').toUpperCase(), to: String(a[5] || '').toUpperCase(), tot: a[6], min: lbMin(a[6]),
+      dl: a[7], nl: a[8], night: a[9], act: a[10], app: a[11], at: a[12], role: a[13], pic: a[14], sic: a[15]
+    };
+    if (ymd) {
+      var p = ymd.split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      f.y = p[0]; f.ym = p[0] + '-' + p[1]; f.mo = +p[1]; f.d = +p[2]; f.wd = WEEKDAYS[dt.getUTCDay()];
+    } else { f.y = 'Undated'; f.ym = 'Undated'; f.mo = 0; f.d = ''; f.wd = ''; }
+    var mo = f.mo, w = [f.from, f.to, lbIata(f.from), lbIata(f.to), f.tail, f.type];
+    if (ymd) w.push(ymd, f.y, MONTH_NAMES[mo - 1], f.wd, String(f.d), mo + '/' + f.d + '/' + f.y, mo + '/' + f.d + '/' + f.y.slice(2));
+    f.words = w.filter(Boolean).map(function (s) { return String(s).toLowerCase(); });
+    f.fromW = [f.from, lbIata(f.from)].filter(Boolean).map(function (s) { return s.toLowerCase(); });
+    f.toW = [f.to, lbIata(f.to)].filter(Boolean).map(function (s) { return s.toLowerCase(); });
+    return f;
+  }
+  function lbBuild() {
+    lbAll = (lbData && lbData.flights || []).map(lbFlight);
+    lbAll.sort(function (a, b) {                       // newest first; undated last; same day: the sheet's order
+      if (a.ymd !== b.ymd) return !a.ymd ? 1 : !b.ymd ? -1 : (a.ymd < b.ymd ? 1 : -1);
+      return a.row - b.row;
+    });
+  }
+  lbBuild();
+  function loadLogbook(done) {
+    if (done) lbWait.push(done);
+    if (lbLoading) return;
+    lbLoading = true;
+    function finish() {
+      lbLoading = false;
+      var w = lbWait; lbWait = [];
+      w.forEach(function (f) { try { f(); } catch (e) {} });
+    }
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && r.ok) {
+          var same = lbData && JSON.stringify(lbData.flights) === JSON.stringify(r.flights);
+          lbData = r; lbErr = '';
+          try { localStorage.setItem(LB_KEY, JSON.stringify(r)); } catch (e) {}
+          if (!same) { lbBuild(); if (view === 'logbook') renderLbList(); }
+        } else {
+          lbErr = (r && r.message) || 'Could Not Read The Logbook.';
+          if (view === 'logbook' && !lbData) renderLbList();
+        }
+        finish();
+      })
+      .withFailureHandler(function () {
+        if (!lbData) { lbErr = 'Could Not Reach The Logbook.'; if (view === 'logbook') renderLbList(); }
+        finish();
+      })
+      .getLogbookFlights();
+  }
+
+  // ----- drawing
+  function lbSegHtml(on) {
+    return '<div class="lbSeg"><button type="button" data-seg="summary"' + (on === 'summary' ? ' class="on"' : '') + '>Summary</button>' +
+           '<button type="button" data-seg="logbook"' + (on === 'logbook' ? ' class="on"' : '') + '>Logbook</button></div>';
+  }
+  function renderLogbook() {
+    if (!byId('lbList')) {
+      lbView.innerHTML = '<div class="ph np"><h2>Logbook</h2></div>' + lbSegHtml('logbook') +
+        '<label class="lbSr">' + LB_MAG + '<input type="search" id="lbQ" placeholder="Search Airport, Tail Or Date" autocomplete="off" ' +
+        'autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">' +
+        '<button type="button" class="lbX" data-lb="clr" aria-label="Clear">' + LB_X + '</button></label>' +
+        '<div class="lbCnt"></div><div id="lbList"></div>';
+      var q = byId('lbQ');
+      q.value = lbQ;
+      var qt = null;
+      q.addEventListener('input', function () {
+        lbQ = q.value; lbSOpen = {}; lbSel = '';
+        lbView.querySelector('.lbSr').classList.toggle('has', !!lbQ);
+        clearTimeout(qt); qt = setTimeout(renderLbList, 140);   // redraw once you pause typing
+      });
+      q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
+    }
+    renderLbList();
+  }
+  function lbTokens() { return lbQ.trim().toLowerCase().split(/\s+/).filter(Boolean); }
+  function lbHas(words, t) { for (var i = 0; i < words.length; i++) if (words[i].indexOf(t) === 0) return true; return false; }
+  function lbMatches(f, toks) { for (var i = 0; i < toks.length; i++) if (!lbHas(f.words, toks[i])) return false; return true; }
+  function lbStats(list) { var m = 0; list.forEach(function (f) { m += f.min; }); return list.length + (list.length === 1 ? ' Flight' : ' Flights') + ' · ' + lbHm(m); }
+  // what's shown: {years: [{y, list, months: [{ym, list}]}], list}
+  function lbGroups() {
+    var toks = lbTokens(), list = toks.length ? lbAll.filter(function (f) { return lbMatches(f, toks); }) : lbAll;
+    var years = [], yi = {}, mi = {};
+    list.forEach(function (f) {
+      var Y = yi[f.y];
+      if (!Y) { Y = yi[f.y] = { y: f.y, list: [], months: [] }; years.push(Y); }
+      Y.list.push(f);
+      var M = mi[f.ym];
+      if (!M) { M = mi[f.ym] = { ym: f.ym, mo: f.mo, list: [] }; Y.months.push(M); }
+      M.list.push(f);
+    });
+    return { years: years, list: list, toks: toks, yi: yi, mi: mi };
+  }
+  function lbSearching() { return !!lbQ.trim(); }
+  function lbYOpen(y) { return lbSearching() ? lbSOpen['y' + y] !== false : !!(lbOpenY && lbOpenY[y]); }
+  // searching: every match shows, unless there are lots (then the months fold, the newest open) so typing stays quick
+  var lbSBig = false, lbSFirst = '';
+  function lbMOpen(ym) {
+    if (!lbSearching()) return !!lbOpenM[ym];
+    var k = 'm' + ym;
+    return lbSOpen.hasOwnProperty(k) ? lbSOpen[k] : (!lbSBig || ym === lbSFirst);
+  }
+  function lbRoute(f, toks) {
+    var hit = function (words) { for (var i = 0; i < toks.length; i++) if (lbHas(words, toks[i])) return true; return false; };
+    var a = vEsc(f.from || '?'), b = vEsc(f.to || '?');
+    if (toks.length && hit(f.fromW)) a = '<span class="hit">' + a + '</span>';
+    if (toks.length && hit(f.toW)) b = '<span class="hit">' + b + '</span>';
+    return a + PLANE_SVG + b;
+  }
+  function lbRowHtml(f, toks) {
+    var sel = lbSel === f.row;
+    return '<button type="button" class="lbR' + (sel ? ' sel' : '') + (lbFlash === f.row ? ' flash' : '') + '" data-lb="f" data-row="' + f.row + '">' +
+      '<span class="d"><b>' + vEsc(f.d) + '</b><i>' + vEsc(f.wd) + '</i></span><span class="rt">' + lbRoute(f, toks) + '</span>' +
+      '<span class="t">' + vEsc(f.tot) + '</span></button><div class="lbD">' + (sel ? lbDetailHtml(f) : '') + '</div>';
+  }
+  function lbKv(k, v, zero) { return '<div><i>' + k + '</i><b' + (zero ? ' class="z"' : '') + '>' + vEsc(v) + '</b></div>'; }
+  function lbDetailHtml(f) {
+    var t = function (s) { return lbMin(s) ? s : '0:00'; }, n = function (s) { return lbNum(s) ? String(s) : '0'; };
+    var pic = lbMin(f.pic), sic = lbMin(f.sic), asPic = f.role === 'CA' || (pic && !sic);
+    var app = lbNum(f.app) ? (f.app + (f.at ? ' ' + f.at : '')) : '0';
+    return '<div class="lbDi"><div class="lbG">' +
+      lbKv('Total', t(f.tot), !f.min) + lbKv(asPic ? 'PIC' : 'SIC', t(asPic ? f.pic : f.sic), !(asPic ? pic : sic)) +
+      lbKv('Night', t(f.night), !lbMin(f.night)) + lbKv('Actual Inst', t(f.act), !lbMin(f.act)) +
+      lbKv('Day Ldg', n(f.dl), !lbNum(f.dl)) + lbKv('Night Ldg', n(f.nl), !lbNum(f.nl)) +
+      lbKv('Approach', app, app === '0') + lbKv('Role', f.role || '–', !f.role) +
+      lbKv('Type', f.type || '–', !f.type) + lbKv('Tail', f.tail || '–', !f.tail) +
+      '</div><div class="lbA"><button type="button" class="lbDel" data-lb="del">Delete</button>' +
+      '<button type="button" class="lbEd" data-lb="edit">Edit</button></div></div>';
+  }
+  function lbMonthBody(M, toks) { return M.list.map(function (f) { return lbRowHtml(f, toks); }).join(''); }
+  function lbYearBody(Y, toks) {
+    return '<div class="lbBox">' + Y.months.map(function (M) {
+      var open = lbMOpen(M.ym), name = M.mo ? MONTH_NAMES[M.mo - 1] : 'Undated';
+      return '<div class="lbM' + (open ? ' open' : '') + '" data-m="' + M.ym + '"><button type="button" class="lbMh" data-lb="m"><span class="n">' + name +
+        '</span><span class="s">' + lbStats(M.list) + '</span>' + LB_CHEV + '</button><div class="lbMb">' + (open ? lbMonthBody(M, toks) : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function renderLbList() {
+    if (!byId('lbList')) { renderLogbook(); return; }
+    var box = byId('lbList'), cnt = lbView.querySelector('.lbCnt'), sr = lbView.querySelector('.lbSr');
+    sr.classList.toggle('has', !!lbQ);
+    if (!lbData) { cnt.textContent = ''; box.innerHTML = '<div class="vnote">' + vEsc(lbErr || 'Loading Logbook…') + '</div>'; return; }
+    if (lbSelRow) { var sf = lbFind(lbSelRow); if (sf) { lbSel = sf.row; lbOpenY = lbOpenY || {}; lbOpenY[sf.y] = true; lbOpenM[sf.ym] = true; } lbSelRow = 0; }
+    var G = lbGroups();
+    lbSBig = G.list.length > 120; lbSFirst = G.list.length ? G.list[0].ym : '';
+    if (lbOpenY === null && G.years.length && !G.toks.length) {   // first time: the newest year and month open
+      lbOpenY = {}; lbOpenY[G.years[0].y] = true; lbOpenM[G.years[0].months[0].ym] = true;
+    }
+    cnt.textContent = G.toks.length ? (G.list.length ? lbStats(G.list) : 'No Flights Found') : '';
+    if (!G.years.length) { box.innerHTML = G.toks.length ? '' : '<div class="vnote">No Flights Logged Yet</div>'; return; }
+    box.innerHTML = G.years.map(function (Y) {
+      var open = lbYOpen(Y.y);
+      return '<div class="lbY' + (open ? ' open' : '') + '" data-y="' + Y.y + '"><button type="button" class="lbYh" data-lb="y"><span class="y">' + vEsc(Y.y) +
+        '</span><span class="s">' + lbStats(Y.list) + '</span>' + LB_CHEV + '</button><div class="lbYb">' + (open ? lbYearBody(Y, G.toks) : '') + '</div></div>';
+    }).join('');
+  }
+
+  // ----- glide open / closed: the height eases between 0 and the content's height (the chevron turns with it)
+  function lbNoMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function lbSlide(el, open, done) {
+    var tok = el.lbTok = (el.lbTok || 0) + 1;
+    function end() {
+      if (tok !== el.lbTok) return;
+      el.style.transition = ''; el.style.height = ''; el.style.overflow = ''; el.style.opacity = '';
+      if (done) done();
+    }
+    if (lbNoMotion()) { end(); return; }
+    var from = open ? 0 : el.getBoundingClientRect().height;
+    el.style.transition = 'none'; el.style.overflow = 'hidden'; el.style.height = from + 'px';
+    if (open) el.style.opacity = '0';
+    void el.offsetHeight;
+    var to = open ? el.scrollHeight : 0, ms = Math.round(Math.min(420, Math.max(220, 180 + Math.abs(to - from) * 0.18)));
+    el.style.transition = 'height ' + ms + 'ms cubic-bezier(.3,.7,.2,1), opacity ' + Math.round(ms * 0.8) + 'ms ease';
+    el.style.height = to + 'px'; el.style.opacity = open ? '1' : '0';
+    setTimeout(end, ms + 40);
+  }
+  function lbFind(row) { for (var i = 0; i < lbAll.length; i++) if (lbAll[i].row === row) return lbAll[i]; return null; }
+  function lbToggleYear(el) {
+    var y = el.dataset.y, open = !el.classList.contains('open'), body = el.querySelector('.lbYb');
+    if (lbSearching()) lbSOpen['y' + y] = open; else lbOpenY[y] = open;
+    var G = lbGroups();
+    if (open) { body.innerHTML = lbYearBody(G.yi[y], G.toks); el.classList.add('open'); lbSlide(body, true); }
+    else { el.classList.remove('open'); lbSlide(body, false, function () { if (!el.classList.contains('open')) body.innerHTML = ''; }); }
+  }
+  function lbToggleMonth(el) {
+    var ym = el.dataset.m, open = !el.classList.contains('open'), body = el.querySelector('.lbMb');
+    if (lbSearching()) lbSOpen['m' + ym] = open; else lbOpenM[ym] = open;
+    if (!open && lbSel && body.querySelector('.lbR.sel')) lbSel = '';
+    var G = lbGroups();
+    if (open) { body.innerHTML = lbMonthBody(G.mi[ym], G.toks); el.classList.add('open'); lbSlide(body, true); }
+    else { el.classList.remove('open'); lbSlide(body, false, function () { if (!el.classList.contains('open')) body.innerHTML = ''; }); }
+  }
+  function lbCloseDetail(row) {
+    var d = row.nextElementSibling;
+    row.classList.remove('sel');
+    lbSlide(d, false, function () { if (!row.classList.contains('sel')) d.innerHTML = ''; });
+  }
+  function lbToggleFlight(row) {
+    var f = lbFind(+row.dataset.row);
+    if (!f) return;
+    var was = lbView.querySelector('.lbR.sel');
+    if (was) lbCloseDetail(was);
+    if (was === row) { lbSel = ''; return; }
+    lbSel = f.row;
+    var d = row.nextElementSibling;
+    d.innerHTML = lbDetailHtml(f); row.classList.add('sel');
+    lbSlide(d, true);
+  }
+
+  // ----- Delete (tap twice: "Delete PHOG - KSFO?") and Edit (opens the flight form, like Edit This Flight)
+  var lbArmed = null;
+  function lbDisarm() {
+    if (!lbArmed) return;
+    clearTimeout(lbArmed.t); lbArmed.b.classList.remove('arm'); lbArmed.b.textContent = 'Delete'; lbArmed = null;
+  }
+  function lbNote(b, text, back) {
+    b.classList.add('err'); b.textContent = text;
+    setTimeout(function () { if (b.isConnected) { b.classList.remove('err'); b.textContent = back; } }, 3000);
+  }
+  function lbLegFor(f) {                               // the scheduled flight this logged flight belongs to, if any
+    for (var k = 1; k < sched.legs.length; k++) {
+      var l = sched.legs[k];
+      if (l.logged && l.ldate === f.ymd && l.from === f.from && l.to === f.to) return l;
+    }
+    return null;
+  }
+  function lbDelete(b, f) {
+    if (!lbArmed || lbArmed.b !== b) {
+      lbDisarm();
+      b.classList.add('arm'); b.textContent = 'Delete ' + f.from + ' - ' + f.to + '?';
+      lbArmed = { b: b, t: setTimeout(lbDisarm, 6000) };
+      return;
+    }
+    lbDisarm();
+    var leg = lbLegFor(f);
+    b.disabled = true; b.textContent = 'Deleting…';
+    changeRun()
+      .withSuccessHandler(function () {
+        refreshCopySoon();
+        if (leg) { leg.logged = false; leg.timesUpdated = null; saveSchedCopy(); }
+        if (lbData) {                                      // gone, and every row below it moved up one
+          lbData.flights = lbData.flights.filter(function (a) { return a[0] !== f.row; });
+          lbData.flights.forEach(function (a) { if (a[0] > f.row) a[0]--; });
+          try { localStorage.setItem(LB_KEY, JSON.stringify(lbData)); } catch (e) {}
+        }
+        var row = b.closest('.lbD').previousElementSibling, d = row.nextElementSibling;
+        lbSel = '';
+        lbSlide(d, false);
+        row.style.overflow = 'hidden';
+        lbSlide(row, false, function () { lbBuild(); renderLbList(); loadLogbook(); });
+      })
+      .withFailureHandler(function (err) {
+        b.disabled = false;
+        lbNote(b, /Changed/.test(err && err.message || '') ? 'Logbook Changed · Try Again' : 'Could Not Delete', 'Delete');
+        loadLogbook();
+      })
+      .deleteFlightAt(f.row, f.key, leg ? leg.key : '');
+  }
+  function lbStartEdit(b, f) {
+    b.disabled = true; b.textContent = 'Opening…';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        b.disabled = false; b.textContent = 'Edit';
+        if (!res || !res.found) { lbNote(b, 'Logbook Changed · Try Again', 'Edit'); loadLogbook(); return; }
+        if (view !== 'logbook') return;
+        if (editing) exitEdit();
+        if (sched.i !== 0) applyLeg(0);                     // the New Flight card holds the edit (its own draft is kept)
+        cleanSnap = null;                                   // so leaving the edit never saves an empty New Flight draft
+        lbEdit = { row: f.row };
+        enterEdit(res);
+        renderLeg();
+        showView('full', true);
+      })
+      .withFailureHandler(function () { b.disabled = false; lbNote(b, 'No Connection', 'Edit'); })
+      .getFlightAtRow(f.row, f.key);
+  }
+  // The flight bar while editing from here: "Logbook · Dec 5 · Editing", the route you're editing, arrows off.
+  function lbEditBar() {
+    legTop.children[0].textContent = 'Logbook';
+    var pill = legTop.children[2]; pill.textContent = 'Editing'; pill.className = 'pill isEditing';
+    schedBar.classList.add('isEditing');
+    prevLeg.disabled = true; nextLeg.disabled = true;
+  }
+  // After saving or cancelling an edit that started here: back to the Logbook, the flight still open, read again.
+  function lbEditDone() {
+    var e = lbEdit; lbEdit = null;
+    if (!e) return;
+    lbFlash = e.row; lbSelRow = e.row;                 // the flight stays open and glows once
+    setTimeout(function () { lbFlash = 0; }, 2500);
+    goBack('logbook');
+    loadLogbook(function () { if (view === 'logbook') renderLbList(); });
+  }
+
+  // ----- taps
+  lbView.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.seg) { lbSwitch(b.dataset.seg); return; }
+    var what = b.dataset.lb;
+    if (what !== 'del') lbDisarm();
+    if (what === 'clr') { var q = byId('lbQ'); q.value = ''; lbQ = ''; lbSOpen = {}; lbSel = ''; renderLbList(); return; }
+    if (what === 'y') lbToggleYear(b.parentNode);
+    else if (what === 'm') lbToggleMonth(b.parentNode);
+    else if (what === 'f') { if (document.activeElement && document.activeElement.id === 'lbQ') document.activeElement.blur(); lbToggleFlight(b); }
+    else if (what === 'del' || what === 'edit') {
+      var row = b.closest('.lbD').previousElementSibling, f = lbFind(+row.dataset.row);
+      if (!f) return;
+      if (what === 'del') lbDelete(b, f); else lbStartEdit(b, f);
+    }
+  });
+  // Summary | Logbook: switches in place (no extra Back step)
+  function lbSwitch(v) {
+    if (v === view) return;
+    showView(v, false);
+    try { if (hist) hist.replace({ v: v }); } catch (e) {}
+  }
+  sumView.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-seg]');
+    if (b) lbSwitch(b.dataset.seg);
   });
 
   // ----- Calendar
@@ -3465,6 +3904,7 @@
         var aid = atisOpen.id;
         loadAtis(aid, function () { if (atisOpen && atisOpen.id === aid && atisOpen.mode === 'atis') renderAtis(); one(); }, true);
       }
+      if (view === 'logbook') { waits++; loadLogbook(one); }
       if (view === 'list' || view === 'summary') {
         waits++;
         loadSummary(function () { if (view === 'list') renderDash(); else if (view === 'summary') renderSummary(); one(); });
@@ -4192,7 +4632,8 @@
     window.appCall = callApi;
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
-                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'logClientTiming', 'savePushToken'];
+                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'logClientTiming', 'savePushToken',
+                     'getLogbookFlights', 'getFlightAtRow'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
