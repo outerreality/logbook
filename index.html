@@ -915,13 +915,20 @@
                            color: var(--warn); background: var(--warn-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
   #atisPanel .npickh { margin-top: 10px; }
   #atisPanel .npickh.open + .npick { display: grid; }
-  #atisPanel .npick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 8px; }
-  #atisPanel .npick button { width: auto; height: 38px; padding: 0; margin: 0; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted);
-                             background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  #atisPanel .npick button.on { color: var(--text); border-color: var(--primary); background: var(--info-bg); box-shadow: inset 0 0 0 1px var(--primary); }
-  #atisPanel .npick .natis { grid-column: 1 / -1; }
-  #atisPanel .npick .natis span { font-weight: 500; }
-  #atisPanel .npick button:disabled { opacity: .5; }
+  /* runway picker (Dec 15): one box with thin dividers, like the D-ATIS · NOTAMs strip; picked runways fill soft blue */
+  #atisPanel .npick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 0 0 10px; background: var(--line);
+                      border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  #atisPanel .npick > * { background: var(--surface); }
+  #atisPanel .npick button { width: auto; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 0; font-size: 15px; font-weight: 600; color: var(--muted);
+                             font-variant-numeric: tabular-nums; transition: background .2s, color .2s; }
+  #atisPanel .npick button.on { color: var(--text); background: linear-gradient(var(--info-bg), var(--info-bg)), var(--surface); }
+  #atisPanel .npick .natis { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14.5px; color: var(--text); }
+  #atisPanel .npick .natis .ic { width: 16px; height: 16px; fill: var(--muted); }
+  #atisPanel .npick .natis.on .ic { fill: var(--primary); }
+  #atisPanel .npick .natis span { font-weight: 500; color: var(--muted); }
+  #atisPanel .npick .natis.on span { color: var(--text); }
+  #atisPanel .npick button:disabled { opacity: 1; color: var(--muted); }
+  #atisPanel .npick button:disabled .ic { opacity: .5; }
   #atisPanel .nhid { padding: 9px 12px; border-top: 1px solid var(--line); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); word-break: break-word; }
   #atisPanel .nhid:first-child { border-top: 0; }
   #atisPanel .nhid b { display: block; font: 600 11.5px Inter, system-ui, sans-serif; color: var(--text); margin-bottom: 2px; }
@@ -5344,8 +5351,11 @@
     if (!d) return null;
     var w = notamWindow(o), now = Date.now();
     var near = w[0] - now < 3 * 3600000 && w[1] > now - 3600000;
-    var pick = rwyPickGet(o), fromAtis = near ? (o.rwys || []) : [];
-    var inUse = pick !== null ? pick : fromAtis;
+    // atisRwys: what the D-ATIS says right now (always offered in the picker); fromAtis: followed on its own only near the flight.
+    // A pick of 'atis' = follow the D-ATIS even further out (tapped in the picker).
+    var atisRwys = o.rwys || [], pick = rwyPickGet(o), fromAtis = near ? atisRwys : [];
+    var follow = !!atisRwys.length && (pick === 'atis' || (pick === null && near));
+    var inUse = pick === 'atis' ? atisRwys : pick !== null ? pick : fromAtis;
     var items = d.items.filter(function (n) {
       if (!notamActive(n, w)) return false;
       if (n.k === 'sid') return o.which === 0;
@@ -5364,7 +5374,7 @@
     var procsLo = procsAll.filter(function (m) { return m.list[0].lo; });          // takeoff minimums, obstacle departures: folded
     var ad = notamMerge(items.filter(function (n) { return n.k === 'ad'; }));
     var hidden = d.hidden.filter(function (n) { return notamActive(n, w); });
-    return { w: w, inUse: inUse, picked: pick !== null, fromAtis: fromAtis, runways: notamRunwayEnds(d, items, fromAtis),
+    return { w: w, inUse: inUse, picked: pick !== null && pick !== 'atis', fromAtis: fromAtis, atisRwys: atisRwys, follow: follow, near: near, runways: notamRunwayEnds(d, items, fromAtis),
              mine: mine, other: other, procs: procs, procsLo: procsLo, ad: ad, hidden: hidden,
              count: (inUse.length ? mine.length : mine.length + other.length) + ad.length + procs.length, at: c.at };
   }
@@ -5435,12 +5445,15 @@
       h.push('<button type="button" class="nfold npickh' + (o.pickOpen ? ' open' : '') + '" data-nt="pick">' + title + CHEV_SVG + '</button>');
       if (o.pickOpen) {
         // D-ATIS first: on (blue) while the list follows the D-ATIS; tap it to go back to the runways it picked
-        var atisOn = !v.picked && v.fromAtis.length;
-        h.push('<div class="npick"><button type="button" class="natis' + (atisOn ? ' on' : '') + '" data-nt="atisrwy"' + (!v.picked && !atisOn ? ' disabled' : '') + '>D-ATIS' +
-               '<span>' + (v.fromAtis.length ? ' \u00B7 ' + v.fromAtis.map(vEsc).join(', ') : ' \u00B7 Not Available') + '</span></button>' +
+        // one box like the other strips (Dec 15): D-ATIS across the top, then the runway ends 4 to a row; picked ones fill soft blue
+        var fill = (4 - v.runways.length % 4) % 4, pad = '';
+        for (var fi = 0; fi < fill; fi++) pad += '<span></span>';
+        h.push('<div class="npick"><button type="button" class="natis' + (v.follow ? ' on' : '') + '" data-nt="atisrwy"' + (v.atisRwys.length ? '' : ' disabled') + '>' +
+               RADIO_SVG + (o.metar ? 'METAR' : 'D-ATIS') +
+               '<span>' + (v.atisRwys.length ? ' \u00B7 ' + v.atisRwys.map(vEsc).join(', ') : ' \u00B7 Not Available') + '</span></button>' +
                v.runways.map(function (r) {
           return '<button type="button" class="' + (rwyInUse(r, v.inUse) ? 'on' : '') + '" data-rw="' + vEsc(r) + '">' + vEsc(r) + '</button>';
-        }).join('') + '</div>');
+        }).join('') + pad + '</div>');
       }
       rwySec('', v.inUse.length ? v.mine : v.other);
       if (v.procs.length) sec(o.which === 0 ? 'Departure Procedures' : 'Arrival Procedures', v.procs);
@@ -5498,7 +5511,12 @@
     else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); }
     else if (act === 'fold') b.classList.toggle('open');
     else if (act === 'pick') { atisOpen.pickOpen = !atisOpen.pickOpen; renderNotams(); }
-    else if (act === 'atisrwy') { rwyPickSet(atisOpen, null); renderNotams(); }
+    else if (act === 'atisrwy') {                          // follow the D-ATIS; tapped again while far out = back to all runways
+      var av = notamView(atisOpen);
+      if (av && av.follow && !av.near) rwyPickSet(atisOpen, null);
+      else rwyPickSet(atisOpen, av && av.near ? null : 'atis');
+      renderNotams();
+    }
     else if (b.classList.contains('nl')) b.classList.toggle('open');
   });
 
