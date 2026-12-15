@@ -2409,6 +2409,7 @@
     unsaved = true; apptypeEl.value = appFmt(list);
     if (fromGrid && cur.r) appRwyAll = false;            // picked from All: it folds away and the runway shows on the line
     updateApp();
+    if (cur.r && rowSettle.app === 'open') setTimeout(rowsSettle, 350);   // a Final flight's row settles once the runway is picked (like Landing)
     var l = autoLeg();
     if (l) queueLegSave(l, { apptype: apptypeEl.value, app: appCount() });
   });
@@ -2458,6 +2459,8 @@
       appChanged = apptypeEl.value !== before;
       if (appChanged) unsaved = true;
       updateApp();
+      // a Final flight's row: a type picked at an airport with no runway list settles straight away (else it waits for the runway)
+      if (!has && rowSettle.app === 'open' && !appRwyEl.classList.contains('show')) setTimeout(rowsSettle, 350);
     });
   });
 
