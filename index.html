@@ -320,6 +320,28 @@
   .fsw .chips button { flex: none; width: auto; padding: 5px 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); background: transparent;
                        border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
   .fsw .chips button.on { color: var(--text); background: var(--info-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent); }
+  /* Dec 15: Runway under Approach (once a type is picked). Equal buttons lined up on the right, under the types;
+     All is the switch's size, under the switch. All opens every runway, grouped by heading (reciprocal on the right). */
+  #appRow { flex-wrap: wrap; row-gap: 0; }
+  #appRow > .k { min-height: 50px; display: flex; align-items: center; }
+  #appRwy { display: none; flex: 0 0 100%; flex-direction: column; padding: 0 0 12px; margin-top: -2px; }
+  #appRwy.show { display: flex; }
+  #f.locked #appRwy { display: none !important; }
+  #f.locked.live #appRwy.show { display: flex !important; }
+  #f.locked.live .fsw.settled #appRwy { display: none !important; }
+  .arl { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .arl .lab { margin-right: auto; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .arl button, .arg button { flex: none; width: 48px; padding: 5px 0; font-size: 12.5px; font-weight: 600; line-height: normal; color: var(--muted);
+                             background: transparent; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+  .arl button.on, .arg button.on { color: var(--text); background: var(--info-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent); }
+  .arl button.all { width: 44px; margin-left: 6px; display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .arl button.all svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; transition: transform .2s; }
+  .arl button.all.on svg { transform: rotate(180deg); }
+  .arg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .arg .hd { display: flex; align-items: center; gap: 4px; }
+  .arg .hd:nth-child(even) { justify-content: flex-end; }
+  .arg .hd b { width: 24px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .arg button { width: 36px; }
   /* the switch: a soft rectangle; on = tinted blue with a blue outline and knob (like a selected button) */
   .fsw .sw { flex: none; display: block; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: visible; background: transparent; }
   .fsw .slider { display: block; width: 44px; height: 26px; border-radius: 8px; background: #232933; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -1014,7 +1036,7 @@
       <div class="info" id="nightInfo"></div>
       <div class="fr"><label for="actual">Actual Instrument</label><input type="text" class="time" name="actual" id="actual" inputmode="numeric" placeholder="0:00"><div class="hint"></div></div>
       <div class="fr fsw" id="landRow"><span class="k">Landing</span><span class="sv" id="landLabel"></span><div class="chips" id="landPick"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button></div><label class="sw"><input type="checkbox" id="land"><span class="slider"></span></label></div>
-      <div class="fr fsw" id="appRow"><span class="k">Approach</span><span class="sv" id="appLabel"></span><div class="chips" id="appTypes"><button type="button" data-v="ILS">ILS</button><button type="button" data-v="RNAV">RNAV</button><button type="button" data-v="VOR">VOR</button></div><label class="sw"><input type="checkbox" name="app" id="app"><span class="slider"></span></label></div>
+      <div class="fr fsw" id="appRow"><span class="k">Approach</span><span class="sv" id="appLabel"></span><div class="chips" id="appTypes"><button type="button" data-v="ILS">ILS</button><button type="button" data-v="RNAV">RNAV</button><button type="button" data-v="VOR">VOR</button></div><label class="sw"><input type="checkbox" name="app" id="app"><span class="slider"></span></label><div id="appRwy"></div></div>
       <div class="fr" id="tailRow"><label for="tail">Tail</label><input type="text" class="upper" name="tail" id="tail" placeholder="N" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
     </div>
   </div>
@@ -2246,15 +2268,51 @@
   });
 
   // ----- Approach Type: buttons show when the Approach switch is on. Tap one or more; tap again to unselect.
-  function appTypes() { return apptypeEl.value ? apptypeEl.value.split(', ') : []; }
+  //       Dec 15: each type can carry a runway ('ILS 28L', several joined: 'ILS 28L, RNAV 28R'). The Runway line under
+  //       the row follows the type tapped last (appActive). The number only shows when it's more than the approaches picked.
+  var APP_ORDER = ['ILS', 'RNAV', 'VOR'], appActive = '', appRwyAll = false, appRwyLegKey = null, appChanged = false;
+  var appRwyEl = byId('appRwy');
+  function appRwyNorm(x) { var m = /^0?([1-9]|[12]\d|3[0-6])([LCR]?)$/.exec(String(x || '').toUpperCase().trim()); return m ? m[1] + m[2] : ''; }
+  function appEntries(v) {                              // 'ILS 28L, RNAV' -> [{t:'ILS', r:'28L'}, {t:'RNAV', r:''}]
+    var out = [], cur = null;
+    String(v || '').toUpperCase().replace(/\bRWY\b/g, ' ').split(/[\s,]+/).forEach(function (w) {
+      if (APP_ORDER.indexOf(w) !== -1) {
+        cur = out.filter(function (e) { return e.t === w; })[0] || null;
+        if (!cur) { cur = { t: w, r: '' }; out.push(cur); }
+      } else if (cur && !cur.r && appRwyNorm(w)) cur.r = appRwyNorm(w);
+    });
+    return out;
+  }
+  function appFmt(list) {
+    return list.slice().sort(function (a, b) { return APP_ORDER.indexOf(a.t) - APP_ORDER.indexOf(b.t); })
+      .map(function (e) { return e.t + (e.r ? ' ' + e.r : ''); }).join(', ');
+  }
+  function appText(n, v) {                              // 'ILS 28L', 'ILS 28L ×2', 'ILS 28L, RNAV 28R', or a bare count with no type
+    var list = appEntries(v), c = parseInt(n, 10) || 0;
+    if (!list.length) return String(n || '1');
+    var t = list.map(function (e) { return e.t + (e.r ? ' ' + e.r : ''); }).join(', ');
+    if (c > list.length) t = list.length === 1 ? t + ' ×' + c : c + ' · ' + t;
+    return t;
+  }
+  function appTypes() { return appEntries(apptypeEl.value).map(function (e) { return e.t; }); }
+  function appCount() {
+    var c = parseInt((form.elements.appn && form.elements.appn.value) || '', 10) || 0;
+    return appEl.checked ? Math.max(c, appEntries(apptypeEl.value).length, 1) : c;
+  }
+  // a new set of approaches: the count follows the number picked unless a bigger number was typed (Other Time > Approaches)
+  function setAppEntries(list) {
+    var old = appEntries(apptypeEl.value).length, c = parseInt((form.elements.appn && form.elements.appn.value) || '', 10) || 0;
+    if (c <= Math.max(old, 1)) setVal('appn', list.length > 1 ? String(list.length) : '');
+    apptypeEl.value = appFmt(list);
+  }
   function updateApp() {
     appTypesEl.classList.toggle('show', appEl.checked);
-    var n = String((form.elements.appn && form.elements.appn.value) || '').trim();   // logged: "1 · ILS" (or None)
-    appLabel.textContent = !lockedLook() ? '' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
+    var n = String((form.elements.appn && form.elements.appn.value) || '').trim();   // logged: "ILS 28L" (or None)
+    appLabel.textContent = !lockedLook() ? '' : appEl.checked ? appText(n, apptypeEl.value) : 'None';
     appLabel.classList.toggle('z', lockedLook() && !appEl.checked);
     var st = rowState('app');
     if (st === 'settled' || st === 'ask') {
-      appLabel.textContent = st === 'ask' ? 'Update?' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
+      appLabel.textContent = st === 'ask' ? 'Update?' : appEl.checked ? appText(n, apptypeEl.value) : 'None';
       appLabel.classList.toggle('z', st === 'settled' && !appEl.checked);
     }
     rowLook(appRowEl, st);
@@ -2263,7 +2321,98 @@
       b.classList.toggle('on', sel.indexOf(b.getAttribute('data-v')) !== -1);
       b.disabled = lockedLook();
     });
+    renderAppRwy();
   }
+
+  // ----- the arrival airport's runways (server: getApproachRunways in Runways.gs). Kept on the phone so they show offline.
+  var AP_RWY = 'logbookApRwy', apRwy = { a: {}, k: {} }, apRwyAsked = {};
+  try { apRwy = JSON.parse(localStorage.getItem(AP_RWY) || 'null') || apRwy; apRwy.a = apRwy.a || {}; apRwy.k = apRwy.k || {}; } catch (e) {}
+  function apRwyStore() {
+    var ks = Object.keys(apRwy.k);
+    if (ks.length > 60) ks.slice(0, ks.length - 60).forEach(function (k) { delete apRwy.k[k]; });
+    try { localStorage.setItem(AP_RWY, JSON.stringify(apRwy)); } catch (e) {}
+  }
+  function appRwyWhere() {
+    var l = sched && sched.legs && sched.legs.length ? sched.legs[sched.i] : null;
+    var id = String((toEl && toEl.value) || (l && l.to) || '').toUpperCase().trim();
+    return { id: id, ms: l && !l.manual && l.to === id && l.endMs ? l.endMs : 0, key: l ? l.key : '' };
+  }
+  function appRwyData() {
+    var w = appRwyWhere();
+    if (!/^[A-Z0-9]{3,4}$/.test(w.id)) return null;
+    var k = w.id + '|' + (w.ms ? Math.round(w.ms / 600000) : 0);
+    if (!apRwyAsked[k] && navigator.onLine !== false && window.google && google.script && google.script.run) {
+      apRwyAsked[k] = 1;
+      google.script.run.withSuccessHandler(function (res) {
+        if (!res || !res.ok) return;
+        apRwy.a[w.id] = { p: res.pairs || [], u: res.used || [], t: Date.now() };
+        if (w.ms) apRwy.k[k] = res.likely || [];
+        apRwyStore(); renderAppRwy();
+      }).withFailureHandler(function () { delete apRwyAsked[k]; }).getApproachRunways({ id: w.id, ms: w.ms || null });
+    }
+    var a = apRwy.a[w.id], lk = apRwy.k[k] || [];
+    if (!a && !lk.length) return null;
+    var pairs = (a && a.p) || [], ends = [];
+    pairs.forEach(function (p) { String(p).split('/').forEach(function (x) { x = appRwyNorm(x); if (x && ends.indexOf(x) === -1) ends.push(x); }); });
+    var top = [];
+    lk.concat((a && a.u) || []).forEach(function (x) { x = appRwyNorm(x); if (x && top.indexOf(x) === -1 && (!ends.length || ends.indexOf(x) !== -1)) top.push(x); });
+    top = top.slice(0, 3);
+    if (!ends.length) ends = top.slice();
+    return { ends: ends, top: top, pairs: pairs };
+  }
+  var APP_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function appRwyBtn(r, cur, txt) { return '<button type="button" data-r="' + r + '"' + (r === cur ? ' class="on"' : '') + '>' + (txt || r) + '</button>'; }
+  function appRwyGrid(pairs, cur) {                       // one line per heading: '10  L C R' on the left, '28  L C R' on the right
+    var rows = {}, order = [];
+    pairs.forEach(function (p) {
+      var e = String(p).split('/').map(appRwyNorm).filter(Boolean);
+      if (e.length !== 2) return;
+      var n0 = parseInt(e[0], 10), n1 = parseInt(e[1], 10), lo = n0 <= n1 ? e[0] : e[1], hi = n0 <= n1 ? e[1] : e[0];
+      var key = parseInt(lo, 10) + '/' + parseInt(hi, 10);
+      if (!rows[key]) { rows[key] = { lo: parseInt(lo, 10), hi: parseInt(hi, 10), L: [], H: [] }; order.push(key); }
+      if (rows[key].L.indexOf(lo) === -1) rows[key].L.push(lo);
+      if (rows[key].H.indexOf(hi) === -1) rows[key].H.push(hi);
+    });
+    order.sort(function (a, b) { return rows[a].lo - rows[b].lo; });
+    var side = function (x) { return 'LCR'.indexOf(x.slice(-1)) === -1 ? 9 : 'LCR'.indexOf(x.slice(-1)); };
+    var cell = function (num, list) {
+      list.sort(function (a, b) { return side(a) - side(b); });
+      var plain = list.length === 1 && side(list[0]) === 9;
+      return '<div class="hd"><b>' + (plain ? '' : num) + '</b>' + list.map(function (x) { return appRwyBtn(x, cur, plain ? x : x.slice(-1)); }).join('') + '</div>';
+    };
+    return '<div class="arg">' + order.map(function (k) { return cell(rows[k].lo, rows[k].L) + cell(rows[k].hi, rows[k].H); }).join('') + '</div>';
+  }
+  function renderAppRwy() {
+    if (!appRwyEl) return;
+    var w = appRwyWhere(), lk = w.key + '|' + w.id;
+    if (lk !== appRwyLegKey) { appRwyLegKey = lk; appRwyAll = false; appActive = ''; }
+    var list = appEntries(apptypeEl.value);
+    var d = appEl.checked && list.length ? appRwyData() : null;
+    if (!d || !d.ends.length) { appRwyEl.classList.remove('show'); appRwyEl.innerHTML = ''; return; }
+    if (!list.some(function (e) { return e.t === appActive; })) appActive = list[list.length - 1].t;
+    var cur = list.filter(function (e) { return e.t === appActive; })[0].r, few = d.ends.length <= 4;
+    var top = few ? d.ends : (cur && d.top.indexOf(cur) === -1 ? [cur].concat(d.top) : d.top).slice(0, 3);
+    var open = !few && (appRwyAll || !top.length);
+    appRwyEl.innerHTML = '<div class="arl"><span class="lab">Runway</span>' + top.map(function (r) { return appRwyBtn(r, cur); }).join('') +
+      (few ? '' : '<button type="button" class="all' + (open ? ' on' : '') + '">All' + APP_CHEV + '</button>') + '</div>' +
+      (open ? appRwyGrid(d.pairs, cur) : '');
+    appRwyEl.classList.add('show');
+  }
+  appRwyEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b || b.disabled || lockedLook()) return;
+    if (b.classList.contains('all')) { appRwyAll = !b.classList.contains('on'); renderAppRwy(); return; }
+    var r = b.getAttribute('data-r'), list = appEntries(apptypeEl.value), cur = list.filter(function (x) { return x.t === appActive; })[0];
+    if (!cur || !r) return;
+    var fromGrid = !!b.closest('.arg');
+    cur.r = cur.r === r ? '' : r;
+    unsaved = true; apptypeEl.value = appFmt(list);
+    if (fromGrid && cur.r) appRwyAll = false;            // picked from All: it folds away and the runway shows on the line
+    updateApp();
+    var l = autoLeg();
+    if (l) queueLegSave(l, { apptype: apptypeEl.value, app: appCount() });
+  });
+  if (toEl) toEl.addEventListener('change', renderAppRwy);
   appEl.addEventListener('change', function () { if (!appEl.checked) apptypeEl.value = ''; updateApp(); });
   var landRowEl = document.getElementById('landRow'), appRowEl = document.getElementById('appRow');
   function rowLook(row, st) {
@@ -2300,10 +2449,14 @@
   appEl.addEventListener('change', function () { if (rowSettle.app === 'open' && !appEl.checked) setTimeout(rowsSettle, 350); });
   Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () {
-      var v = b.getAttribute('data-v'), order = ['ILS', 'RNAV', 'VOR'], sel = appTypes();
-      unsaved = true;
-      sel = sel.indexOf(v) === -1 ? sel.concat(v) : sel.filter(function (x) { return x !== v; });
-      apptypeEl.value = order.filter(function (x) { return sel.indexOf(x) !== -1; }).join(', ');
+      var v = b.getAttribute('data-v'), before = apptypeEl.value, list = appEntries(before), has = list.some(function (x) { return x.t === v; });
+      if (!has) { list.push({ t: v, r: '' }); appActive = v; }                              // new type: picked, and the runway line follows it
+      else if (appActive === v || list.length === 1) {                                     // the one the runway line follows: unpicked
+        list = list.filter(function (x) { return x.t !== v; }); appActive = list.length ? list[list.length - 1].t : '';
+      } else appActive = v;                                                                // another picked type: the runway line follows it
+      setAppEntries(list);
+      appChanged = apptypeEl.value !== before;
+      if (appChanged) unsaved = true;
       updateApp();
     });
   });
@@ -2472,7 +2625,7 @@
     if (el === appEl || n === 'appn') {
       var c = parseInt((form.elements.appn && form.elements.appn.value) || '', 10) || 0;
       if (el === appEl && !appEl.checked) { setVal('appn', ''); c = 0; }
-      return { app: c > 1 ? c : (appEl.checked ? 1 : c), apptype: appEl.checked ? apptypeEl.value : '' };
+      return { app: appEl.checked ? Math.max(c, appEntries(apptypeEl.value).length, 1) : c, apptype: appEl.checked ? apptypeEl.value : '' };
     }
     if (n === 'actual' || n === 'night' || n === 'total' || /^o\d+$/.test(n)) {
       if (!minutesOk(el.value) || (n === 'total' && !el.value)) return null;
@@ -2501,7 +2654,8 @@
   appTypesEl.addEventListener('click', function (e) {
     var l = autoLeg();
     if (!l || !e.target.closest('button')) return;
-    setTimeout(function () { if (autoLeg() === l) queueLegSave(l, { apptype: apptypeEl.value }); }, 0);
+    if (!appChanged) return;                            // tapping another picked type only moves the runway line
+    setTimeout(function () { if (autoLeg() === l) queueLegSave(l, { apptype: apptypeEl.value, app: appCount() }); }, 0);
   });
   // Enter / Done on the keyboard: the typed time saves as the box loses focus; in Edit This Flight it also closes the edit.
   document.addEventListener('submit', function (e) {
@@ -4522,7 +4676,7 @@
   function lbDetailHtml(f) {
     var t = function (s) { return lbMin(s) ? s : '0:00'; }, n = function (s) { return lbNum(s) ? String(s) : '0'; };
     var pic = lbMin(f.pic), sic = lbMin(f.sic), asPic = f.role === 'CA' || (pic && !sic);
-    var app = lbNum(f.app) ? (f.app + (f.at ? ' ' + f.at : '')) : '0';
+    var app = lbNum(f.app) ? appText(f.app, f.at) : '0';
     return '<div class="lbDi"><div class="lbG">' +
       lbKv('Total', t(f.tot), !f.min) + lbKv(asPic ? 'PIC' : 'SIC', t(asPic ? f.pic : f.sic), !(asPic ? pic : sic)) +
       lbKv('Night', t(f.night), !lbMin(f.night)) + lbKv('Actual Inst', t(f.act), !lbMin(f.act)) +
@@ -5742,7 +5896,7 @@
     window.appCall = callApi;
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
-                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'getLikelyRunways', 'logClientTiming', 'savePushToken',
+                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'getLikelyRunways', 'getApproachRunways', 'logClientTiming', 'savePushToken',
                      'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
