@@ -2929,23 +2929,19 @@
     if (o === null || i === null) return;
     var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
     var ids = [l.from, l.to], fresh = ids.every(function (id) { return tafCache[id] && now - tafCache[id].at < TAF_FRESH_MS; });
-    var val = document.createElement('div');
-    if (!fresh && !ids.every(function (id) { return tafCache[id]; })) {
-      var w = document.createElement('div'); w.className = 'taf msg';
-      w.textContent = !navigator.onLine ? 'Not Saved Before Going Offline' : tafCache.failed ? 'Not Available Right Now' : (infoOpen ? 'Loading...' : '');
-      val.appendChild(w);
-    } else if (ids.every(function (id) { var t = tafCache[id].taf; return t && tafAt(t, id === l.from ? depMs : arrMs).outside === 'after'; })) {
-      var n = document.createElement('div'); n.className = 'taf msg';      // a flight more than a day or so away
-      n.textContent = 'Not Issued Yet For This Flight'; val.appendChild(n);
-    } else {
+    // Dec 15: the row shows only once there's a TAF covering my arrival time (no Loading / Not Issued Yet rows); still fetched below
+    var ta = tafCache[l.to] && tafCache[l.to].taf, arrOk = !!ta && !tafAt(ta, arrMs).outside;
+    if (arrOk) {
+      var val = document.createElement('div');
       [[l.from, 'Departure', l.out, depMs], [l.to, 'Arrival', l.inn, arrMs]].forEach(function (a) {
-        val.insertAdjacentHTML('beforeend', tafAirportHtml(a[0], a[1], a[2], a[3]));
+        val.insertAdjacentHTML('beforeend', tafCache[a[0]] ? tafAirportHtml(a[0], a[1], a[2], a[3]) : '');
       });
+      infoRow('TAF', [val]);
+      if (ids.every(function (id) { return tafCache[id]; })) savedTag(Math.min(tafCache[l.from].at, tafCache[l.to].at));
+      else savedTag(tafCache[l.to].at);
+      var row = infoPanel.lastChild; row.classList.add('tafrow');
+      row.addEventListener('click', function () { tafFull = !tafFull; renderInfo(l); });
     }
-    infoRow('TAF', [val]);
-    if (ids.every(function (id) { return tafCache[id]; })) savedTag(Math.min(tafCache[l.from].at, tafCache[l.to].at));
-    var row = infoPanel.lastChild; row.classList.add('tafrow');
-    row.addEventListener('click', function () { tafFull = !tafFull; renderInfo(l); });
     if (fresh || !infoOpen || tafPending || !navigator.onLine || (tafCache.failed && now - tafCache.failed < 60000)) return;
     tafPending = true;
     google.script.run
@@ -3208,9 +3204,9 @@
     if (!past && info.arrLat !== undefined && info.arrLat !== null) weatherRow(l);
     if (!past) tafRow(l);
     if (!past) likelyRwyRow(l);
-    var tOut = info.transportOut;                          // the van back to the airport, on the first flight after a layover
+    var tOut = past ? null : info.transportOut;            // the van back to the airport, on the first flight after a layover
     if (tOut) infoRow('Transport', [tOut.transport || ''].concat(tOut.transportPhone ? [phoneLink(tOut.transportPhone)] : []));
-    var v = info.layover;
+    var v = past ? null : info.layover;                    // Dec 15: no Hotel / Transport / Layover on flights that have happened
     if (v) {
       if (v.hotel || v.hotelPhone) infoRow('Hotel', [v.hotel ? mapsLink(v.hotel, v.city || v.station) : ''].concat(v.hotelPhone ? [phoneLink(v.hotelPhone)] : []));
       if (v.transport || v.transportPhone) infoRow('Transport', [v.transport || ''].concat(v.transportPhone ? [phoneLink(v.transportPhone)] : []));
