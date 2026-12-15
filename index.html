@@ -599,7 +599,7 @@
            opacity: 0; transform: translateY(10px) scale(.9); pointer-events: none; transition: opacity .2s, transform .2s; }
   #toTop.show { opacity: 1; transform: none; pointer-events: auto; }
   #topFade { position: fixed; top: 0; left: 0; right: 0; height: 18px; z-index: 40; pointer-events: none; opacity: 0; transition: opacity .2s;
-             background: linear-gradient(#000, rgba(0, 0, 0, .55) 40%, rgba(0, 0, 0, 0)); }
+             background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 55%, transparent) 40%, color-mix(in srgb, var(--bg) 0%, transparent)); }
   #topFade.on { opacity: 1; }
   #toTop:active { transform: scale(.92); }
   #toTop svg { width: 24px; height: 24px; fill: var(--text); }
