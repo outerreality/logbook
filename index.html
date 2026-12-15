@@ -2941,6 +2941,10 @@
       else savedTag(tafCache[l.to].at);
       var row = infoPanel.lastChild; row.classList.add('tafrow');
       row.addEventListener('click', function () { tafFull = !tafFull; renderInfo(l); });
+    } else if (!tafCache[l.to] && infoOpen && navigator.onLine && !(tafCache.failed && now - tafCache.failed < 60000) && arrMs - now < 30 * 3600000) {
+      // nothing saved yet and it's still coming: Loading..., but only when the arrival is within reach of a TAF (30 h)
+      var ld = document.createElement('div'); ld.className = 'taf msg'; ld.textContent = 'Loading...';
+      infoRow('TAF', [ld]);
     }
     if (fresh || !infoOpen || tafPending || !navigator.onLine || (tafCache.failed && now - tafCache.failed < 60000)) return;
     tafPending = true;
