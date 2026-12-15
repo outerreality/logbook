@@ -944,6 +944,11 @@
   #f.autoEdit #cancelEdit { display: none !important; }
   #f.locked.live .fsw .sw { display: block !important; }
   #f.locked.live .fsw .chips.show { display: flex !important; }
+  /* Dec 15: settled Landing / Approach on a Final self-logged flight: value only; tap = Update?, tap again = the switch */
+  #f.locked.live .fsw.settled .sw, #f.locked.live .fsw.settled .chips { display: none !important; }
+  #f.live .fsw.settled { cursor: pointer; }
+  #f.live .fsw.ask .sv { color: var(--primary); }
+  .fr.hl { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
   .svk { display: inline-block; width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; opacity: 0; transition: opacity .3s; }
   .svk svg { display: block; width: 100%; height: 100%; fill: var(--ok); }
   .svk.show { opacity: 1; transition: opacity .12s; }
@@ -1111,6 +1116,15 @@
   var appEl = byId('app'), appTypesEl = byId('appTypes'), apptypeEl = byId('apptype'), appLabel = byId('appLabel');
   var liveAuto = false;                 // a flight that logs itself, shown logged: Landing, Approach and Actual stay live (AutoLog.gs)
   function lockedLook() { return formLocked && !liveAuto; }
+  // Dec 15: on a self-logged flight that's Final, Landing and Approach settle to their value (Day / Night / None, 1 · ILS / None).
+  // Tap a settled one: "Update?"; tap again: the switch comes back; using it settles it again. rowSettle[r]: 'ask' / 'open'.
+  var rowSettle = {}, rowAskTimer = null;
+  function rowState(r) {
+    if (!liveAuto || editing) return null;
+    var l = sched.legs.length ? sched.legs[sched.i] : null;
+    if (!l || !l.fin) return null;
+    return rowSettle[r] || 'settled';
+  }
   var landAuto = '', landChoice = '';   // landAuto: 'day'/'night' worked out from Block In; landChoice: picked by you or loaded
   var pending = null, totalManual = false, nightManual = false, calcToken = 0, calcTimer = null;
 
@@ -2210,6 +2224,9 @@
     var picking = on && !landAuto && !lockedLook() && (!timesComing() || landPickForced);   // the Day / Night buttons show instead
     landLabel.textContent = !on ? (lockedLook() ? 'None' : '') : picking ? '' : ({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || '';
     landLabel.classList.toggle('z', !on);
+    var st = rowState('land');
+    if (st === 'settled' || st === 'ask') landLabel.textContent = st === 'ask' ? 'Update?' : on ? (({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || 'Day') : 'None';
+    rowLook(landRowEl, st);
     // No Day/Night buttons while this flight's times are still to come from the schedule: the switch says "Landing"
     // and becomes Day or Night Landing by itself once the times post.
     landPickEl.classList.toggle('show', on && !landAuto && !lockedLook() && (!timesComing() || landPickForced));
@@ -2235,6 +2252,12 @@
     var n = String((form.elements.appn && form.elements.appn.value) || '').trim();   // logged: "1 · ILS" (or None)
     appLabel.textContent = !lockedLook() ? '' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
     appLabel.classList.toggle('z', lockedLook() && !appEl.checked);
+    var st = rowState('app');
+    if (st === 'settled' || st === 'ask') {
+      appLabel.textContent = st === 'ask' ? 'Update?' : appEl.checked ? (n || '1') + (apptypeEl.value ? ' \u00B7 ' + apptypeEl.value : '') : 'None';
+      appLabel.classList.toggle('z', st === 'settled' && !appEl.checked);
+    }
+    rowLook(appRowEl, st);
     var sel = appTypes();
     Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
       b.classList.toggle('on', sel.indexOf(b.getAttribute('data-v')) !== -1);
@@ -2242,6 +2265,39 @@
     });
   }
   appEl.addEventListener('change', function () { if (!appEl.checked) apptypeEl.value = ''; updateApp(); });
+  var landRowEl = document.getElementById('landRow'), appRowEl = document.getElementById('appRow');
+  function rowLook(row, st) {
+    if (!row) return;
+    row.classList.toggle('settled', st === 'settled' || st === 'ask');
+    row.classList.toggle('ask', st === 'ask');
+    row.classList.toggle('hl', st === 'ask' || st === 'open');
+  }
+  function rowsSettle() { rowSettle = {}; clearTimeout(rowAskTimer); updateLanding(); updateApp(); }
+  [['land', landRowEl], ['app', appRowEl]].forEach(function (p) {
+    p[1].addEventListener('click', function () {
+      var st = rowState(p[0]);
+      if (st === 'settled') {
+        rowSettle = {}; rowSettle[p[0]] = 'ask';
+        clearTimeout(rowAskTimer); rowAskTimer = setTimeout(rowsSettle, 4000);     // left alone: settles back
+      } else if (st === 'ask') { rowSettle[p[0]] = 'open'; clearTimeout(rowAskTimer); }
+      else return;
+      updateLanding(); updateApp();
+    });
+  });
+  // a tap anywhere else settles an open row back
+  document.addEventListener('pointerdown', function (e) {
+    if (!rowSettle.land && !rowSettle.app) return;
+    var row = rowSettle.land ? landRowEl : appRowEl;
+    if (!row.contains(e.target)) rowsSettle();
+  }, true);
+  // using the switch settles it (Approach turned on stays open for ILS / RNAV / VOR until you tap elsewhere)
+  landEl.addEventListener('change', function () {
+    if (rowSettle.land === 'open' && (!landEl.checked || landAuto)) setTimeout(rowsSettle, 350);
+  });
+  Array.prototype.forEach.call(landPickEl.querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { if (rowSettle.land === 'open') setTimeout(rowsSettle, 350); });
+  });
+  appEl.addEventListener('change', function () { if (rowSettle.app === 'open' && !appEl.checked) setTimeout(rowsSettle, 350); });
   Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () {
       var v = b.getAttribute('data-v'), order = ['ILS', 'RNAV', 'VOR'], sel = appTypes();
@@ -2272,6 +2328,7 @@
     else if (!show && tailRow.parentNode !== timesRows) timesRows.appendChild(tailRow);
     var tag = timesTagFor(l);
     timesTagEl.textContent = tag ? tag.t : ''; timesTagEl.className = 'ttag' + (tag ? ' ' + tag.c : '');
+    if (liveAuto) { updateLanding(); updateApp(); }      // Dec 15: Landing / Approach settle as soon as it turns Final
     // a flight still to come: its expected times show dimmed in the empty boxes
     var est = !!(l && !l.manual && !l.logged && !edit && !outEl.value && !inEl.value && l.out && l.inn);
     outEl.placeholder = est ? l.out : '00:00'; inEl.placeholder = est ? l.inn : '00:00';
@@ -2489,7 +2546,7 @@
   }
   var applyLeg1 = applyLeg;
   applyLeg = function () {
-    liveAuto = false; form.classList.remove('live'); clearMarks();
+    liveAuto = false; form.classList.remove('live'); clearMarks(); rowSettle = {}; clearTimeout(rowAskTimer);
     applyLeg1.apply(this, arguments);
     var l = sched.legs.length ? sched.legs[sched.i] : null;
     if (isAuto(l) && !l.logged && !l.skipped && !editing) {
