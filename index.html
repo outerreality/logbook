@@ -172,7 +172,57 @@
   #infoPanel .irow { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
   #infoPanel .irow:first-child { border-top: 0; }
   #infoPanel .ilab { flex: none; width: 84px; color: var(--muted); }
+  #infoPanel .rwl { display: flex; align-items: baseline; gap: 8px; }
+  #infoPanel .rwl .rwk { width: 58px; flex: none; color: var(--muted); font-size: 12.5px; }
+  #infoPanel .rwl b { font-weight: 600; }
+  #infoPanel .rwl .rws { font-size: 11px; font-weight: 600; color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+                         border-radius: 5px; padding: 0 4px; }
+  #infoPanel .ilab .isaved { display: block; font-size: 11px; line-height: 1.3; margin-top: 2px; color: var(--muted); opacity: .85; }
   #infoPanel .ival { flex: 1; min-width: 0; }
+
+  /* Captain ratings (Dec 14): one line when folded; tap for the rating strip and the Notes fold */
+  #infoPanel .cprow { flex-wrap: wrap; row-gap: 0; }
+  #infoPanel .cprow > .ilab, #infoPanel .cprow > .ival { cursor: pointer; }
+  #infoPanel .cphd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #infoPanel .cpn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #infoPanel .cphd .cpchev { flex: none; margin-left: auto; width: 18px; height: 18px; fill: var(--muted); margin-top: -2px; margin-bottom: -2px; transition: transform .28s, fill .2s; }
+  #infoPanel .cprow.open .cphd .cpchev { transform: rotate(180deg); fill: var(--primary); }
+  .cpg { --k: var(--muted); }
+  .cpg.good { --k: #5BC27A; } .cpg.but { --k: #E3B341; } .cpg.okay { --k: #8FA3BF; } .cpg.bad { --k: #F06A6A; }
+  .cpth { flex: none; width: 15px; height: 15px; fill: var(--k); }
+  .cpth.okay { transform: rotate(-90deg); } .cpth.bad { transform: scale(-1, -1); }
+  #infoPanel .cpchip { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; height: 19px; margin: -1px 0;
+                       padding: 0 8px 0 6px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 19px;
+                       color: var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); }
+  #infoPanel .cpchip .cpth { width: 14px; height: 14px; }
+  #infoPanel .cpp { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.3,.7,.2,1), opacity .24s; }
+  #infoPanel .cprow.open .cpp { grid-template-rows: 1fr; opacity: 1; }
+  #infoPanel .cpin { overflow: hidden; min-height: 0; }
+  #infoPanel .cpin > :first-child { margin-top: 10px; }
+  #infoPanel .cpstrip { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); }
+  #infoPanel .cpstrip button { flex: 1; width: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0;
+                               padding: 9px 2px 8px; border-radius: 0; background: transparent; color: var(--muted);
+                               font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  #infoPanel .cpstrip button + button { border-left: 1px solid var(--line); }
+  #infoPanel .cpstrip .cpth { width: 21px; height: 21px; fill: var(--muted); opacity: .8; transition: fill .2s; }
+  #infoPanel .cpstrip button.on { color: var(--k); background: color-mix(in srgb, var(--k) 13%, transparent); box-shadow: inset 0 -3px 0 var(--k); }
+  #infoPanel .cpstrip button.on .cpth { fill: var(--k); opacity: 1; }
+  #infoPanel .cpnf { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow: hidden; }
+  #infoPanel .cpnh { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0; padding: 10px 12px; border-radius: 0; background: transparent;
+                     color: var(--text); font-size: 14.5px; font-weight: 600; text-align: left; }
+  #infoPanel .cpnh .cpni { flex: none; width: 16px; height: 16px; fill: var(--muted); }
+  #infoPanel .cpnh .cpchev { flex: none; margin-left: auto; width: 18px; height: 18px; fill: var(--muted); transition: transform .28s, fill .2s; }
+  #infoPanel .cpnf.open .cpnh .cpchev { transform: rotate(180deg); fill: var(--primary); }
+  #infoPanel .cpnb { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.3,.7,.2,1); }
+  #infoPanel .cpnf.open .cpnb { grid-template-rows: 1fr; }
+  #infoPanel .cpnb > div { overflow: hidden; min-height: 0; }
+  #infoPanel .cpnb > div > div { border-top: 1px solid var(--line); padding: 8px 12px 10px; }
+  #infoPanel .cpnb textarea { display: block; width: 100%; box-sizing: border-box; min-height: 24px; margin: 0; padding: 2px 0; resize: none; overflow: hidden;
+                              border: 0; outline: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.45; }
+  #infoPanel .cpnb textarea::placeholder { color: var(--muted); opacity: .6; }
+  #infoPanel .cpst { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  #infoPanel .cpst.bad { color: var(--danger); }
+  .mc .fl .cpth { width: 14px; height: 14px; vertical-align: -2px; margin-left: 5px; }
   #infoPanel .late { color: var(--warn); }
   #infoPanel .early { color: var(--early); }
   #infoPanel .isub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
@@ -220,6 +270,8 @@
   .fc .fr input[type=text], .fc .fr input[type=date] { flex: none; width: 9.5em; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
         color: var(--text); font-size: 15.5px; font-weight: 600; text-align: right; box-shadow: none; }
   .fc .fr input[type=date] { width: 10.5em; }
+  /* Dec 14: times-card values (Night, Actual Instrument, Tail) and every Other Time value a bit larger; rows keep their height */
+  .fc.tc .fr input[type=text], #otherTime .fr input[type=text], .fc .fr input#tail { font-size: 20.5px; width: 7.4em; }
   .fc .fr input[type=date]::-webkit-calendar-picker-indicator { margin-left: 6px; }
   .fc input::placeholder { color: var(--muted); opacity: .6; font-weight: 500; }
   .fc input:focus { box-shadow: none; }
@@ -387,20 +439,20 @@
   .clk .ampm { font-size: .68em; font-weight: 600; letter-spacing: .03em; margin-left: .14em; opacity: .62; }
   /* split-flap flip when switching 24/12 hour (see flapClock). Each half carries its own perspective, centred on itself,
      and a distant one (320px), so digits never lean (a close one makes the outer digits look italic mid-flip). */
-  .clk.flapping { position: relative; display: inline-block; }
-  .clk.flapping > .cv { visibility: hidden; }
-  .clk .fl { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
-  .clk .fl.t { clip-path: inset(-2px -4px 50% -4px); }
-  .clk .fl.b { clip-path: inset(50% -4px -2px -4px); }
-  .clk .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
-  .clk .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
-  .clk .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
-  .clk .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
+  .clk.flapping, .ibt.flapping { position: relative; display: inline-block; }
+  .clk.flapping > .cv, .ibt.flapping > .cv { visibility: hidden; }
+  .clk .fl, .ibt > .fl { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
+  .clk .fl.t, .ibt > .fl.t { clip-path: inset(-2px -4px 50% -4px); }
+  .clk .fl.b, .ibt > .fl.b { clip-path: inset(50% -4px -2px -4px); }
+  .clk .fl.ot, .ibt > .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
+  .clk .fl.ob, .ibt > .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
+  .clk .fl.nt, .ibt > .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
+  .clk .fl.nb, .ibt > .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
   @keyframes flapOut { from { transform: perspective(320px) rotateX(0); filter: brightness(1); } to { transform: perspective(320px) rotateX(-90deg); filter: brightness(.45); } }
   @keyframes flapIn { from { transform: perspective(320px) rotateX(90deg); filter: brightness(.45); } to { transform: perspective(320px) rotateX(0); filter: brightness(1); } }
   @keyframes flapHide { from { visibility: visible; } to { visibility: hidden; } }
   @keyframes flapShow { from { visibility: hidden; } to { visibility: visible; } }
-  .mc .tm, #infoPanel .clk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .mc .tm, #infoPanel .clk, .ibt { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #legTitle .ap small em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
   #legTitle .ap + svg { vertical-align: .3em; translate: 0 .161em; }   /* centred on the airport codes (translate: no pixel snapping) */
 
@@ -440,6 +492,17 @@
   .nd .dside .dstat + .dstat { border-top: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line)); }
   .nd .dside .v { font-size: 19px; line-height: 1.15; }
   .nd .dside .l { font-size: 11.5px; }
+  /* Next flight fold (Dec 14) */
+  .dchev { position: absolute; left: 50%; bottom: 4px; margin-left: -22px; width: 44px; height: 24px; padding: 0; display: grid; place-items: center;
+           background: none; border: 0; z-index: 2; }
+  .dchev svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .8;
+               transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .dchev.up svg { transform: rotate(180deg); }
+  .dnx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2, .8, .2, 1); }
+  .dnx.open { grid-template-rows: 1fr; }
+  .dnxIn { min-height: 0; overflow: hidden; }
+  .dnx.open .dnxIn { border-top: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line)); }
+  .dash .dnx .mc.dcopy { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; padding-left: 16px; }
   .pk { margin-top: 12px; }
   .ph2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 6px; }
   .seg { display: flex; gap: 5px; margin-bottom: 10px; }
@@ -535,6 +598,9 @@
            box-shadow: 0 4px 14px rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center;
            opacity: 0; transform: translateY(10px) scale(.9); pointer-events: none; transition: opacity .2s, transform .2s; }
   #toTop.show { opacity: 1; transform: none; pointer-events: auto; }
+  #topFade { position: fixed; top: 0; left: 0; right: 0; height: 18px; z-index: 40; pointer-events: none; opacity: 0; transition: opacity .2s;
+             background: linear-gradient(#000, rgba(0, 0, 0, .55) 40%, rgba(0, 0, 0, 0)); }
+  #topFade.on { opacity: 1; }
   #toTop:active { transform: scale(.92); }
   #toTop svg { width: 24px; height: 24px; fill: var(--text); }
   /* cancelled (FlightAware): red edge and tint, red Cancelled pill; on the next flight a soft red glow instead of magenta */
@@ -569,6 +635,8 @@
   #ibPanel .ibh .st { margin-left: auto; white-space: nowrap; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--future); background: color-mix(in srgb, var(--future) 16%, transparent); }
   #ibPanel .ibh .st.ok { color: var(--ok); background: var(--ok-bg); } #ibPanel .ibh .st.am { color: var(--warn); background: var(--warn-bg); }
   #ibPanel .ibh .st.rd { color: var(--danger); background: var(--danger-bg); } #ibPanel .ibh .st.mu { color: var(--muted); background: var(--skip-bg); }
+  #ibPanel .ibh .st, #ibPanel .ibh .st.ok, #ibPanel .ibh .st.am, #ibPanel .ibh .st.rd, #ibPanel .ibh .st.mu {   /* hollow (Dec 14): set apart from the flight pills */
+    background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 70%, transparent); }
   #ibPanel .ibb { display: none; }
   #ibPanel.open .ibb { display: block; }
   #ibPanel.open .ibl.col { display: none; }
@@ -598,10 +666,10 @@
 
   /* ===== Logbook view (tap the dashboard's totals): folding Years and Months, a flight opens in place ===== */
   .ph.np { min-height: 40px; }                         /* Summary and Logbook: no back arrow (swipe left or right instead) */
-  .lbSeg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin: 0 0 12px; }
-  .lbSeg button { flex: 1; width: auto; padding: 8px 0; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent; border: 0; border-radius: 9px;
-                  transition: background-color .22s, color .22s, box-shadow .22s; }
-  .lbSeg button.on { background: var(--info-bg); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  /* Summary · Logbook strip (Dec 14): a .vrow like the others; the page you're on fills soft blue with a blue glyph */
+  .vrow.lbSeg { margin: 0 0 12px; }
+  .vrow button.on { background: var(--info-bg); }
+  .vrow button.on .ic { fill: var(--primary); }
   .lbSr { display: flex; align-items: center; gap: 8px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 0 2px 0 12px;
           transition: border-color .15s, box-shadow .15s; }
   .lbSr:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus); }
@@ -705,6 +773,14 @@
   #schedBar.savingU { --pc: var(--early); animation: edgeSave .9s ease-in-out infinite alternate; }
   #schedBar.savedOk { --pc: var(--ok); animation: edgeSaved 1.1s ease-out; }
   #schedBar.savedU { --pc: var(--early); animation: edgeSaved 1.1s ease-out; }
+  #schedBar.refPulse { animation: edgeSave .9s ease-in-out infinite alternate; }       /* pull to refresh (Dec 14); --pc set by script */
+  #schedBar.refDone { animation: edgeSaved 1.1s ease-out; }
+  .dash.refPulse { --pc: var(--primary); animation: dashSave .9s ease-in-out infinite alternate; }
+  .dash.refDone { --pc: var(--primary); animation: dashSaved 1.1s ease-out; }
+  @keyframes dashSave { from { border-top-color: color-mix(in srgb, var(--pc) 60%, var(--surface)); box-shadow: inset 0 8px 14px -10px transparent; }
+                        to { border-top-color: color-mix(in srgb, var(--pc) 70%, #fff); box-shadow: inset 0 22px 26px -16px color-mix(in srgb, var(--pc) 45%, transparent); } }
+  @keyframes dashSaved { 0%, 30% { border-top-color: color-mix(in srgb, var(--pc) 70%, #fff); box-shadow: inset 0 22px 26px -16px color-mix(in srgb, var(--pc) 45%, transparent); }
+                         100% { box-shadow: inset 0 8px 14px -10px transparent; } }
   @keyframes edgeSave { from { border-left-color: color-mix(in srgb, var(--pc) 55%, var(--surface)); box-shadow: inset 8px 0 14px -10px transparent; }
                         to { border-left-color: var(--pc); box-shadow: inset 22px 0 26px -16px color-mix(in srgb, var(--pc) 35%, transparent); } }
   @keyframes edgeSaved { 0%, 30% { border-left-color: var(--pc); box-shadow: inset 22px 0 26px -16px color-mix(in srgb, var(--pc) 35%, transparent); }
@@ -778,6 +854,28 @@
                              text-align: center; background: var(--warn); color: #101318; font-variant-numeric: tabular-nums; }
   #atisPanel .nbtn .ncount.zero { background: var(--line-strong); color: var(--text); }
   #atisPanel .nbar { display: flex; justify-content: flex-end; margin: 6px 2px 0; }
+  /* D-ATIS restyle (Dec 14): the D-ATIS · NOTAMs strip, Conditions as rows, card headers inside the cards */
+  #atisPanel .vrow.aseg { margin: 6px 0 10px; }
+  #atisPanel .aseg button { width: auto; height: auto; margin: 0; }
+  #atisPanel .aseg .ic { width: 16px; height: 16px; fill: var(--muted); color: var(--muted); }
+  #atisPanel .aseg button.on .ic { fill: var(--primary); color: var(--primary); }
+  #atisPanel .aseg .ncount { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11.5px; line-height: 18px;
+                             text-align: center; background: var(--warn); color: #101318; font-variant-numeric: tabular-nums; }
+  #atisPanel .aseg .ncount[hidden] { display: none; }
+  #atisPanel .aseg .ncount.zero { background: var(--line-strong); color: var(--text); }
+  #atisPanel .acc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; overflow: hidden; }
+  #atisPanel .ach { font-size: 12px; font-weight: 600; color: var(--muted); padding: 12px 16px 2px; }
+  #atisPanel .acc .aclouds, #atisPanel .acc .atext { background: transparent; border: 0; border-radius: 0; margin: 0; }
+  #atisPanel .acc .aclouds { padding: 4px 16px 10px; }
+  #atisPanel .acc .atext { padding: 4px 16px 13px; }
+  #atisPanel .crow { display: flex; align-items: center; min-height: 50px; padding: 0 16px; border-top: 1px solid var(--line); }
+  #atisPanel .crow:first-child { border-top: 0; }
+  #atisPanel .crow span { flex: 1; font-size: 15.5px; }
+  #atisPanel .crow b { font-size: 20.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #atisPanel .nlist { margin-top: 10px; }
+  #atisPanel .nlist > .ach + .nl, #atisPanel .nlist > .ach + .nnone { border-top: 0; }
+  #atisPanel .atext .xalt { color: #6CB6FF; }
+  #atisPanel .atext .xcl { color: var(--warn); }
   #atisPanel .acard.inR { animation: fromRight .22s cubic-bezier(.2, .8, .2, 1); }
   #atisPanel .acard.inL { animation: fromLeft .22s cubic-bezier(.2, .8, .2, 1); }
   #atisPanel .aletter.ntm { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
@@ -1076,6 +1174,7 @@
     google.script.run
       .withSuccessHandler(function (res) {
         if (res && res.airports) learnAirports(res.airports);
+      if (res && res.captains) learnCaptains(res.captains);
         show(res, 'Server');
       })
       .withFailureHandler(function (err) {
@@ -1278,6 +1377,7 @@
     legTitle.innerHTML = apHtml(l.from, bt.dep, gateBox(l, gi.gateOut)) + PLANE_SVG + apHtml(l.to, bt.arr, gateBox(l, gi.gateIn));
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status;
+    applyRefPulse();
     renderInfo(l);
     renderToLog();
     if (typeof renderIbPanel === 'function') renderIbPanel();
@@ -1288,6 +1388,38 @@
     nextLeg.disabled = navLocked() || sched.i >= sched.legs.length - 1;
     updateActionButtons();
     if (view === 'list') renderList(); else if (view === 'calendar') renderCal();
+  }
+  // Pull-to-refresh pulse (Dec 14): the flight card's coloured left edge (in its own colour) or the dashboard summary
+  // card's blue top edge pulses from the pull until the refreshed data is showing, then glows and fades (the Log Flight
+  // edge pulse, which auto-logging made rare). Re-applied when a refresh redraws the bar or the dashboard.
+  var refPulse = '', refPulseEl = null, refPulseTimer = null;
+  function refPulseTarget() { return view === 'full' ? schedBar : (view === 'list' ? listView.querySelector('.dash') : null); }
+  function applyRefPulse() {
+    if (!refPulse) return;
+    var el = refPulseTarget();
+    if (!el) return;
+    el.classList.add(refPulse); refPulseEl = el;
+  }
+  function startRefPulse() {
+    var el = refPulseTarget();
+    clearTimeout(refPulseTimer);
+    if (!el) { refPulse = ''; return; }
+    if (el === schedBar) {                       // the edge's own colour (green, magenta, amber, red...)
+      el.classList.remove('refPulse', 'refDone');
+      el.style.setProperty('--pc', getComputedStyle(el).borderLeftColor);
+    }
+    refPulse = 'refPulse'; el.classList.remove('refDone'); void el.offsetWidth; applyRefPulse();
+  }
+  function endRefPulse() {
+    if (refPulse !== 'refPulse') return;
+    var el = refPulseTarget() || refPulseEl;
+    refPulse = 'refDone';
+    if (el) { el.classList.remove('refPulse'); void el.offsetWidth; el.classList.add('refDone'); }
+    refPulseTimer = setTimeout(function () {
+      refPulse = '';
+      [schedBar, listView.querySelector('.dash')].forEach(function (x) { if (x) x.classList.remove('refPulse', 'refDone'); });
+      schedBar.style.removeProperty('--pc');            // so Log Flight / Update keep their own colours
+    }, 1150);
   }
   // The bar's top line: flight, date and the status tag (with its clock and pencil). Returns the status class.
   function renderLegTop(l) {
@@ -1301,6 +1433,9 @@
     var waiting = !l.logged && !l.skipped && !l.cx && !upcoming && !l.posted;   // landed, block times not posted yet
     if (l.cx) {}
     else if (upcoming) {   // a small calendar inside the tag
+      if (sched.legs.indexOf(l) === nextFlightIndex()) {   // Dec 14: the next flight's tag counts down instead ("In 3h 1m", "In Air")
+        legTop.children[2].textContent = nextCountdown(l); legTop.children[2].classList.add('pnx');
+      }
       legTop.children[2].insertAdjacentHTML('afterbegin', CAL_SVG);
       legTop.children[2].title = 'Upcoming Flight';
     } else if (waiting) {   // a small clock inside the tag instead of an extra line, so the bar never changes height
@@ -2563,18 +2698,22 @@
   }
   // Weather at the arrival airport at arrival time, looked up only while Flight Info is open (then remembered).
   function weatherRow(l) {
-    var info = l.info, wx = info.wx;
+    var info = l.info;
+    if (!info.wx && wxSaved[l.key]) { info.wx = wxSaved[l.key].wx; info.wxAt = wxSaved[l.key].at; }   // kept on the phone (Dec 14)
+    var wx = info.wx;
     var line = document.createElement('span'); line.className = 'wxline';   // one line; shrinks a little if needed
-    line.textContent = wx ? weatherText(wx) : (infoOpen ? 'Loading...' : '');
+    line.textContent = wx ? weatherText(wx) : (!navigator.onLine ? 'Not Saved Before Going Offline' : infoOpen ? 'Loading...' : '');
     infoRow('Weather', [line], wx ? weatherSub(wx) : 'At Arrival');
+    if (wx && !wx.none) savedTag(info.wxAt);
     fitLine(line);
     var row = infoPanel.lastChild, val = row.querySelector('.ival');
-    if (wx || !infoOpen || info.wxPending) return;
+    if (wx || !infoOpen || info.wxPending || !navigator.onLine) return;
     info.wxPending = true;
     google.script.run
       .withSuccessHandler(function (res) {
         info.wxPending = false;
         info.wx = res && res.ok ? res : { none: 'Not Available Right Now' };
+        if (res && res.ok) wxKeep(l, res);
         if (!res || !res.ok) setTimeout(function () { info.wx = null; }, 60000);   // try again later
         if (sched.legs[sched.i] === l) renderInfo(l);
       })
@@ -2696,6 +2835,84 @@
   // For a flight that hasn't arrived yet: the departure airport's TAF at the estimated departure time and the arrival
   // airport's at the estimated arrival time. Tap the row for both full TAFs (the groups for your times stay lit).
   var tafCache = {}, tafPending = false, tafFull = false, TAF_FRESH_MS = 15 * 60000;
+  // ---------- TAF and Weather kept on the phone (Dec 14) ----------
+  // Every TAF and arrival weather the app gets is saved (localStorage logbookTaf / logbookWx), so Info still shows the last
+  // set in airplane mode, with "Saved 2h 15m Ago" under the label while offline. With a signal, the app also fetches them
+  // in the background for flights departing in the next 24 hours, so they're there even if Info was never opened.
+  var TAF_KEY = 'logbookTaf', WX_KEY = 'logbookWx', wxSaved = {};
+  try {
+    var tk = JSON.parse(localStorage.getItem(TAF_KEY) || '{}') || {};
+    Object.keys(tk).forEach(function (id) {
+      var c = tk[id];
+      if (!c || !(c.at > Date.now() - 2 * 86400000)) return;
+      tafCache[id] = { at: c.at, src: c.src || null, taf: c.src ? parseTaf(c.src.raw, c.at, c.src.from, c.src.to) : null };
+    });
+    wxSaved = JSON.parse(localStorage.getItem(WX_KEY) || '{}') || {};
+  } catch (e) { wxSaved = {}; }
+  function tafStore() {
+    var o = {};
+    Object.keys(tafCache).forEach(function (id) { var c = tafCache[id]; if (id !== 'failed' && c && c.at > Date.now() - 2 * 86400000) o[id] = { at: c.at, src: c.src || null }; });
+    try { localStorage.setItem(TAF_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function wxKeep(l, res) {
+    l.info.wxAt = Date.now(); wxSaved[l.key] = { at: l.info.wxAt, wx: res };
+    Object.keys(wxSaved).forEach(function (k) { if (!(wxSaved[k].at > Date.now() - 2 * 86400000)) delete wxSaved[k]; });
+    try { localStorage.setItem(WX_KEY, JSON.stringify(wxSaved)); } catch (e) {}
+  }
+  function agoText(ms) {
+    var min = Math.max(1, Math.round((Date.now() - ms) / 60000)), h = Math.floor(min / 60);
+    return h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : (h ? h + 'h ' + (min % 60) + 'm' : min + 'm');
+  }
+  function savedTag(at) {                              // under the last Info row's label, only while offline
+    if (navigator.onLine || !at) return;
+    var lab = infoPanel.lastChild && infoPanel.lastChild.querySelector('.ilab');
+    if (lab) lab.insertAdjacentHTML('beforeend', '<span class="isaved">Saved ' + agoText(at) + ' Ago</span>');
+  }
+  // background fetch: TAFs and weather for flights departing in the next 24 hours (each a few at a time, quietly)
+  var wxAheadBusy = false;
+  function wxAhead() {
+    if (wxAheadBusy || !navigator.onLine || document.hidden || !sched.legs.length) return;
+    var now = Date.now(), legs = sched.legs.filter(function (l) {
+      if (!l || l.manual || !l.info || !l.from || !(l.endMs > now)) return false;
+      var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+      var dep = (o !== null && i !== null) ? l.endMs - ((i - o + 1440) % 1440) * 60000 : l.endMs;
+      return dep - now < 24 * 3600000;
+    });
+    if (!legs.length) return;
+    var ids = [];
+    legs.forEach(function (l) { [l.from, l.to].forEach(function (id) { if (ids.indexOf(id) < 0 && !(tafCache[id] && now - tafCache[id].at < TAF_FRESH_MS)) ids.push(id); }); });
+    var wxTodo = legs.filter(function (l) {
+      var s = wxSaved[l.key];
+      return l.info.arrLat !== undefined && l.info.arrLat !== null && !l.info.wxPending && !(s && now - s.at < 30 * 60000);
+    }).slice(0, 4);
+    if (!ids.length && !wxTodo.length) return;
+    wxAheadBusy = true;
+    var left = (ids.length ? 1 : 0) + wxTodo.length;
+    var done = function () { if (--left <= 0) { wxAheadBusy = false; var cur = sched.legs[sched.i]; if (view === 'full' && infoOpen && cur) renderInfo(cur); } };
+    if (ids.length) {
+      google.script.run.withSuccessHandler(function (res) {
+        if (res && res.ok) {
+          ids.forEach(function (id) { var t = res.tafs && res.tafs[id]; tafCache[id] = { at: Date.now(), taf: t ? parseTaf(t.raw, Date.now(), t.from, t.to) : null, src: t || null }; });
+          delete tafCache.failed; tafStore();
+        }
+        done();
+      }).withFailureHandler(done).getTafs(ids);
+    }
+    wxTodo.forEach(function (l) {
+      l.info.wxPending = true;
+      google.script.run.withSuccessHandler(function (res) {
+        l.info.wxPending = false;
+        if (res && res.ok) { l.info.wx = res; wxKeep(l, res); }
+        done();
+      }).withFailureHandler(function () { l.info.wxPending = false; done(); }).getArrivalWeather(l.info.arrLat, l.info.arrLon, l.endMs);
+    });
+  }
+  setInterval(wxAhead, 15 * 60000);
+  setTimeout(wxAhead, 8000);
+  window.addEventListener('online', function () { setTimeout(wxAhead, 3000); });
+  ['online', 'offline'].forEach(function (ev) {        // the Saved tag comes and goes with the signal
+    window.addEventListener(ev, function () { var cur = sched.legs[sched.i]; if (view === 'full' && infoOpen && cur) renderInfo(cur); });
+  });
   function tafRow(l) {
     if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
@@ -2705,7 +2922,7 @@
     var val = document.createElement('div');
     if (!fresh && !ids.every(function (id) { return tafCache[id]; })) {
       var w = document.createElement('div'); w.className = 'taf msg';
-      w.textContent = tafCache.failed ? 'Not Available Right Now' : (infoOpen ? 'Loading...' : '');
+      w.textContent = !navigator.onLine ? 'Not Saved Before Going Offline' : tafCache.failed ? 'Not Available Right Now' : (infoOpen ? 'Loading...' : '');
       val.appendChild(w);
     } else if (ids.every(function (id) { var t = tafCache[id].taf; return t && tafAt(t, id === l.from ? depMs : arrMs).outside === 'after'; })) {
       var n = document.createElement('div'); n.className = 'taf msg';      // a flight more than a day or so away
@@ -2716,9 +2933,10 @@
       });
     }
     infoRow('TAF', [val]);
+    if (ids.every(function (id) { return tafCache[id]; })) savedTag(Math.min(tafCache[l.from].at, tafCache[l.to].at));
     var row = infoPanel.lastChild; row.classList.add('tafrow');
     row.addEventListener('click', function () { tafFull = !tafFull; renderInfo(l); });
-    if (fresh || !infoOpen || tafPending || (tafCache.failed && now - tafCache.failed < 60000)) return;
+    if (fresh || !infoOpen || tafPending || !navigator.onLine || (tafCache.failed && now - tafCache.failed < 60000)) return;
     tafPending = true;
     google.script.run
       .withSuccessHandler(function (res) {
@@ -2728,13 +2946,57 @@
           delete tafCache.failed;
           ids.forEach(function (id) {
             var t = res.tafs && res.tafs[id];
-            tafCache[id] = { at: Date.now(), taf: t ? parseTaf(t.raw, Date.now(), t.from, t.to) : null };
+            tafCache[id] = { at: Date.now(), taf: t ? parseTaf(t.raw, Date.now(), t.from, t.to) : null, src: t || null };
           });
+          tafStore();
         }
         if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
       })
       .withFailureHandler(function () { tafPending = false; tafCache.failed = Date.now(); if (sched.legs[sched.i] === l && infoOpen) renderInfo(l); })
       .getTafs(ids);
+  }
+  // ---------- Likely RWY (Dec 14) ----------
+  // Takeoff runway(s) at the departure airport and landing runway(s) at the arrival airport, guessed by the server
+  // (Runways.gs: what the airport did in similar winds, else its usual flows and wind math; the D-ATIS within its hour)
+  // from the TAF wind at your times. Kept on the phone (logbookRwy) so it shows offline too.
+  var RWY_KEY = 'logbookRwy', rwyGuess = {}, rwyPending = {};
+  try { rwyGuess = JSON.parse(localStorage.getItem(RWY_KEY) || '{}') || {}; } catch (e) { rwyGuess = {}; }
+  function tafWindAt(id, ms) {
+    var c = tafCache[id], at = c && c.taf ? tafAt(c.taf, ms) : null;
+    if (!at || at.outside || !at.main) return null;
+    var m = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/.exec(at.main.kind === 'BASE' ? tafBody(at.main) : at.main.text);
+    return m ? { dir: m[1] === 'VRB' ? null : +m[1], spd: +m[2], gust: m[3] ? +m[3] : null } : null;
+  }
+  function likelyRwyRow(l) {
+    if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
+    var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    if (o === null || i === null) return;
+    var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
+    var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs);
+    var sig = JSON.stringify([wd, wa, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
+    if (g && (g.dep.text || g.land.text)) {
+      var line = function (k, v) {
+        if (!v.text) return null;
+        var d = document.createElement('div'); d.className = 'rwl';
+        d.innerHTML = '<span class="rwk">' + k + '</span><b>' + vEsc(v.text) + '</b>' + (v.src === 'ATIS' ? '<span class="rws">ATIS</span>' : '');
+        return d;
+      };
+      infoRow('Likely RWY', [line('Takeoff', g.dep), line('Landing', g.land)].filter(Boolean));
+      savedTag(g.at);
+    }
+    var stale = !g || g.sig !== sig || now - g.at > 30 * 60000;
+    if (!stale || !infoOpen || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && !g)) return;
+    rwyPending[l.key] = true;
+    google.script.run.withSuccessHandler(function (res) {
+      rwyPending[l.key] = false;
+      if (!res || !res.ok) return;
+      var pick = function (kind) { return res.items.filter(function (x) { return x.kind === kind; })[0] || { text: '', src: '' }; };
+      rwyGuess[l.key] = { at: Date.now(), sig: sig, dep: pick('dep'), land: pick('land') };
+      Object.keys(rwyGuess).forEach(function (k) { if (!(rwyGuess[k].at > Date.now() - 3 * 86400000)) delete rwyGuess[k]; });
+      try { localStorage.setItem(RWY_KEY, JSON.stringify(rwyGuess)); } catch (e) {}
+      if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
+    }).withFailureHandler(function () { rwyPending[l.key] = false; })
+      .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, key: l.key }] });
   }
   function tafAirportHtml(id, label, hhmm, ms) {
     var c = tafCache[id], taf = c && c.taf, h = ['<div class="tafh"><b>' + vEsc(id) + '</b><span>' + label + ' ' + vEsc(hhmm) + 'Z</span>'];
@@ -2822,19 +3084,20 @@
   // What counts as "a time" for the long-press: the time itself, a flight card's times line, or the gate + time
   // under an airport code on the flight bar.
   var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
-  function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .mc .tm, #legTitle .ap small')); }
+  function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .ibt, .mc .tm, #legTitle .ap small')); }
   (function () {
     var timer = null, x0 = 0, y0 = 0, fired = false;
     function cancel() { clearTimeout(timer); timer = null; }
     document.addEventListener('touchstart', function (e) {
       cancel();
       if (e.touches.length !== 1 || !isClockTarget(e.target) || dashEdit >= 0) return;
+      var isIb = !!e.target.closest('.ibt');            // inbound times: clock <-> time remaining (Dec 14)
       if (e.target.closest('#legTitle') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
       timer = setTimeout(function () {
         timer = null; fired = true; swipe = null; swallowClickUntil = Date.now() + 10000;   // until the finger lifts
         cancelTapFeedback();
-        toggleClock();
+        if (isIb) toggleIbRemain(); else toggleClock();
       }, 550);
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
@@ -2874,6 +3137,13 @@
   }
   var INFO_VALUES_FIRST = true;                        // Flight Info layout: true = "22B Departure", false = "Departure 22B"
   function renderInfo(l) {
+    var ae = document.activeElement;                   // typing captain notes: redraw once you're done (Dec 14)
+    if (ae && ae.tagName === 'TEXTAREA' && infoPanel.contains(ae)) {
+      var tr = ae.closest('.cprow');
+      if (tr && l && tr.dataset.leg === l.key) { capInfoLater = true; return; }
+      ae.blur();                                       // another flight: the note saves, then the new one draws
+    }
+    capInfoLater = false;
     infoPanel.innerHTML = '';
     infoPanel.classList.toggle('valuesFirst', INFO_VALUES_FIRST);
     var info = l && l.info;
@@ -2913,11 +3183,14 @@
     if (tl.length) infoRow('Terminals', tl);          // only when FlightAware has them
     var past = l.endMs <= Date.now();                 // after the flight: no meal or weather
     if (info.type) infoRow('Aircraft', [info.type]);
-    if (info.captain && l.pos !== 'CA') infoRow('Captain', [info.captain]);   // not shown when you're the captain
+    if (info.captain && l.pos !== 'CA') captainRow(l);   // not shown when you're the captain; ratings + notes (Dec 14)
     if (info.meal && !past) infoRow('Meal', [info.meal]);
     if (info.kept) infoRow('Schedule', ['No Longer On It'], ['Kept Until Logged Or Skipped']);   // a saved copy (see Reminders.gs)
     if (!past && info.arrLat !== undefined && info.arrLat !== null) weatherRow(l);
     if (!past) tafRow(l);
+    if (!past) likelyRwyRow(l);
+    var tOut = info.transportOut;                          // the van back to the airport, on the first flight after a layover
+    if (tOut) infoRow('Transport', [tOut.transport || ''].concat(tOut.transportPhone ? [phoneLink(tOut.transportPhone)] : []));
     var v = info.layover;
     if (v) {
       if (v.hotel || v.hotelPhone) infoRow('Hotel', [v.hotel ? mapsLink(v.hotel, v.city || v.station) : ''].concat(v.hotelPhone ? [phoneLink(v.hotelPhone)] : []));
@@ -2929,6 +3202,163 @@
       var n = document.createElement('div'); n.className = 'none'; n.textContent = 'No Flight Info For This Flight'; infoPanel.appendChild(n);
     }
   }
+
+
+  // ===================================================================================================================
+  // Captain ratings (Dec 14). One rating (Good / Good, But / Okay / Not Good) and notes per captain, kept in the sheet's
+  // hidden Captains tab (Views.gs). The list comes with the schedule and is kept on the phone; changes save at once
+  // (notes when the box loses focus) and wait on the phone without a signal.
+  // ===================================================================================================================
+  var CAP_KEY = 'logbookCaptains', CAP_Q_KEY = 'logbookCapSaves';
+  var CAP_RATINGS = [['good', 'Good'], ['but', 'Good, But'], ['okay', 'Okay'], ['bad', 'Not Good']];
+  var CAP_THUMB = 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
+  var CAP_CHEV = '<svg class="cpchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
+  var CAP_PEN = '<svg class="cpni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+  var caps = {}, capQ = {}, capBusy = {}, capOpenLeg = '', capNotesLeg = '', capInfoLater = false, capErr = {};
+  try { caps = JSON.parse(localStorage.getItem(CAP_KEY) || '{}') || {}; } catch (e) { caps = {}; }
+  try { capQ = JSON.parse(localStorage.getItem(CAP_Q_KEY) || '{}') || {}; } catch (e) { capQ = {}; }
+  function capKey(n) { return String(n || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  function capStore() { try { localStorage.setItem(CAP_KEY, JSON.stringify(caps)); localStorage.setItem(CAP_Q_KEY, JSON.stringify(capQ)); } catch (e) {} }
+  function capApplyQ(k) {                              // a change still waiting to save wins over what the sheet says
+    var q = capQ[k]; if (!q) return;
+    var c = caps[k] || (caps[k] = { n: q.n, r: '', t: '', at: 0 });
+    if ('r' in q) c.r = q.r; if ('t' in q) c.t = q.t; c.at = q.at;
+    if (!c.r && !String(c.t || '').trim()) delete caps[k];
+  }
+  function learnCaptains(m) {
+    if (!m || typeof m !== 'object') return;
+    caps = m; Object.keys(capQ).forEach(capApplyQ); capStore();
+  }
+  function capOf(name) { var k = capKey(name); return k && caps[k] ? caps[k] : null; }
+  function capRatable(name) { return !!capKey(name) && !/^not listed$/i.test(String(name).trim()); }
+  function capThumb(r, cls) { return '<svg class="cpth ' + r + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + CAP_THUMB + '"/></svg>'; }
+  function capLabel(r) { var x = CAP_RATINGS.filter(function (p) { return p[0] === r; })[0]; return x ? x[1] : ''; }
+  // the small thumb after the flight number on an upcoming card
+  function capCardThumb(l) {
+    var i = l && l.info;
+    if (!i || !i.captain || l.pos === 'CA' || l.cx || !(l.endMs > Date.now())) return '';
+    var c = capOf(i.captain);
+    return c && c.r ? '<span class="cpg ' + c.r + '">' + capThumb(c.r) + '</span>' : '';
+  }
+  function capStamp(c) {
+    if (!c || !c.at) return '';
+    var d = new Date(c.at);
+    return 'Edited ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate() +
+           (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '');
+  }
+  function captainRow(l) {
+    var name = l.info.captain;
+    if (!capRatable(name)) { infoRow('Captain', [name]); return; }
+    var k = capKey(name);
+    var c = caps[k] || null, r = c ? c.r : '', notes = c ? c.t || '' : '';
+    var open = capOpenLeg === l.key, nOpen = capNotesLeg === l.key;
+    var row = document.createElement('div');
+    row.className = 'irow cprow' + (open ? ' open' : ''); row.dataset.cap = k; row.dataset.leg = l.key; row.dataset.name = name; row.dataset.trip = l.trip || '';
+    row.innerHTML = '<div class="ilab">Captain</div><div class="ival"><div class="cphd"><span class="cpn">' + vEsc(name) + '</span>' +
+      (r ? '<span class="cpchip cpg ' + r + '">' + capThumb(r) + vEsc(capLabel(r)) + '</span>' : '') + CAP_CHEV + '</div></div>' +
+      '<div class="cpp"><div class="cpin"><div class="cpstrip">' +
+      CAP_RATINGS.map(function (p) { return '<button type="button" class="cpg ' + p[0] + (p[0] === r ? ' on' : '') + '" data-cr="' + p[0] + '">' + capThumb(p[0]) + p[1] + '</button>'; }).join('') +
+      '</div><div class="cpnf' + (nOpen ? ' open' : '') + '"><button type="button" class="cpnh" data-cn="tog">' + CAP_PEN +
+      '<span>' + (notes.trim() ? 'Notes' : 'Add Notes') + '</span>' + CAP_CHEV + '</button>' +
+      '<div class="cpnb"><div><div><textarea rows="1" placeholder="Notes About This Captain" spellcheck="true"></textarea>' +
+      '<span class="cpst' + (capErr[k] ? ' bad' : '') + '">' + vEsc(capErr[k] || capStamp(c)) + '</span></div></div></div></div></div></div>';
+    var ta = row.querySelector('textarea'); ta.value = notes;
+    infoPanel.appendChild(row);
+    if (nOpen) capGrow(ta);
+  }
+  function capGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(24, ta.scrollHeight) + 'px'; }
+  // Rows' own taps; their typing and taps don't count as changes to the flight form (drafts, Log Flight)
+  ['input', 'change', 'click'].forEach(function (ev) {
+    infoPanel.addEventListener(ev, function (e) {
+      var row = e.target.closest && e.target.closest('.cprow');
+      if (!row) return;
+      e.stopPropagation();
+      if (ev === 'input' && e.target.tagName === 'TEXTAREA') capGrow(e.target);
+      if (ev !== 'click') return;
+      var rb = e.target.closest('[data-cr]');
+      if (rb) {
+        var cur = (caps[row.dataset.cap] || {}).r || '', nr = rb.dataset.cr === cur ? '' : rb.dataset.cr;   // tap the chosen one again to clear it
+        capSave(row.dataset.name, { r: nr }, row.dataset.trip);
+        return;
+      }
+      if (e.target.closest('[data-cn]')) {
+        var nf = row.querySelector('.cpnf'), on = !nf.classList.contains('open');
+        nf.classList.toggle('open', on); capNotesLeg = on ? row.dataset.leg : '';
+        var ta = nf.querySelector('textarea');
+        if (on) { capGrow(ta); if (!ta.value.trim()) setTimeout(function () { ta.focus(); }, 60); }
+        else if (document.activeElement === ta) ta.blur();
+        return;
+      }
+      if (e.target.closest('.cpp')) return;
+      var open = !row.classList.contains('open');
+      row.classList.toggle('open', open); capOpenLeg = open ? row.dataset.leg : '';
+      if (open) { var t2 = row.querySelector('textarea'); if (row.querySelector('.cpnf.open')) capGrow(t2); }
+    }, true);
+  });
+  infoPanel.addEventListener('focusout', function (e) {   // notes save when the box loses focus
+    if (e.target.tagName !== 'TEXTAREA') return;
+    var row = e.target.closest('.cprow');
+    if (!row) return;
+    e.stopPropagation();
+    if (capInfoLater) setTimeout(function () { if (capInfoLater) renderInfo(sched.legs[sched.i]); }, 0);   // the redraw that waited
+    var c = caps[row.dataset.cap], was = c ? c.t || '' : '', now = e.target.value.replace(/\s+$/, '');
+    if (now === was.replace(/\s+$/, '')) return;
+    capSave(row.dataset.name, { t: now }, row.dataset.trip, true);
+  }, true);
+  function capSave(name, fields, trip, quiet) {
+    var k = capKey(name), q = capQ[k] || { n: name };
+    Object.keys(fields).forEach(function (f) { q[f] = fields[f]; });
+    q.n = name; q.at = Date.now(); if (trip) q.trip = trip; q.seq = (q.seq || 0) + 1;
+    capQ[k] = q; delete capErr[k]; capApplyQ(k); capStore();
+    capRedraw(k, quiet);
+    capFlush();
+  }
+  // redraw the open Info row (in place, so the folds stay put) and the dashboard thumbs
+  function capRedraw(k, quiet) {
+    var row = infoPanel.querySelector('.cprow[data-cap="' + k + '"]'), c = caps[k] || null, r = c ? c.r : '';
+    if (row) {
+      var hd = row.querySelector('.cphd'), chip = hd.querySelector('.cpchip');
+      if (chip) chip.remove();
+      if (r) hd.querySelector('.cpn').insertAdjacentHTML('afterend', '<span class="cpchip cpg ' + r + '">' + capThumb(r) + vEsc(capLabel(r)) + '</span>');
+      Array.prototype.forEach.call(row.querySelectorAll('[data-cr]'), function (b) { b.classList.toggle('on', b.dataset.cr === r); });
+      var notes = c ? c.t || '' : '';
+      row.querySelector('.cpnh span').textContent = notes.trim() ? 'Notes' : 'Add Notes';
+      var st = row.querySelector('.cpst');
+      st.textContent = capErr[k] || capStamp(c); st.classList.toggle('bad', !!capErr[k]);
+      var ta = row.querySelector('textarea');
+      if (document.activeElement !== ta && !quiet) ta.value = notes;
+    }
+    if (view === 'list') { try { renderList(); } catch (e) {} }
+  }
+  function capFlush() {
+    Object.keys(capQ).forEach(function (k) {
+      if (capBusy[k] || !navigator.onLine) return;
+      var q = capQ[k], seq = q.seq;
+      capBusy[k] = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          capBusy[k] = false;
+          var cur = capQ[k];
+          if (cur && cur.seq === seq) delete capQ[k];
+          if (res && res.ok) { if (res.cap) caps[k] = res.cap; else delete caps[k]; }
+          capApplyQ(k); capStore(); capRedraw(k, true);
+          if (capQ[k]) capFlush();
+        })
+        .withFailureHandler(function (err) {
+          capBusy[k] = false;
+          var msg = (err && err.message) || String(err || '');
+          if (/No Connection|Couldn.t Reach|Failed To Fetch|NetworkError|Busy/i.test(msg)) return;   // tries again when the signal is back
+          delete capQ[k]; capErr[k] = msg || 'Not Saved'; capStore(); capRedraw(k, true);
+        })
+        .setCaptain(q.n, 'r' in q ? q.r : null, 't' in q ? q.t : null, q.trip || '');
+    });
+  }
+  window.addEventListener('online', function () { setTimeout(capFlush, 900); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { var a = document.activeElement; if (a && a.tagName === 'TEXTAREA' && infoPanel.contains(a)) a.blur(); }
+    else capFlush();
+  });
+  setTimeout(capFlush, 2600);
 
   // ----- Skip This Flight / Unskip This Flight (the choice is saved, so the flight stays skipped next time)
   skipBtn.addEventListener('click', function () {
@@ -2982,6 +3412,7 @@
     var w = refreshWaiters; refreshWaiters = [];
     w.forEach(function (f) { try { f(); } catch (e) {} });
   }
+  var refreshFails = 0;
   function refreshSchedule(done, force) {
     if (typeof done === 'function') refreshWaiters.push(done);
     if (refreshBusy) return;                           // an answer is already on its way: it finishes these too
@@ -2995,12 +3426,17 @@
     google.script.run.withSuccessHandler(function (res) {
       refreshBusy = false;
       if (res && res.airports) learnAirports(res.airports);
+      if (res && res.captains) learnCaptains(res.captains);
       if (changesSince(seq)) {                          // read before your change was saved: ask again in a moment
         lastRefresh = 0; clearTimeout(refreshRetry); refreshRetry = setTimeout(function () { refreshSchedule(null, force); }, 3000); return;
       }
       if (res && res.legs && res.legs.length && !navLocked()) { mergeSchedule(res, false); saveSchedCopy(); }
       refreshDone();
-    }).withFailureHandler(function () { refreshBusy = false; lastRefresh = 0; refreshDone(); }).getScheduleLegs();   // no signal yet: try again next time
+      refreshFails = 0;
+    }).withFailureHandler(function () {                 // no signal yet (Dec 14): try again in 5, 10, then 20 seconds
+      refreshBusy = false; lastRefresh = 0; refreshDone();
+      if (refreshFails < 3) { var wait = 5000 * Math.pow(2, refreshFails++); clearTimeout(refreshRetry); refreshRetry = setTimeout(function () { refreshSchedule(null, true); }, wait); }
+    }).getScheduleLegs();
   }
   // A fresh schedule replaces the one shown, staying on the same flight.
   // fromSaved = the first fresh answer after the form opened with the saved copy (see the bottom of this script).
@@ -3060,7 +3496,9 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveSchedCopy(); });   // keeps Logged / Skipped changes too
   window.addEventListener('pagehide', saveSchedCopy);
   setInterval(function () { refreshSchedule(); }, 5 * 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshSchedule(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshFails = 0; refreshSchedule(); } });
+  // Back online (Dec 14): re-read the schedule right away, whether the app was open or just opened (airplane mode off)
+  window.addEventListener('online', function () { refreshFails = 0; setTimeout(function () { refreshSchedule(null, true); }, 1500); });
 
 
   // ===================================================================================================================
@@ -3279,11 +3717,20 @@
   }
   // keep the countdown current while the list is showing; when the next flight lands, the marker moves on
   setInterval(function () {
+    if (view === 'full') {                                   // the flight card's countdown tag (Dec 14)
+      var pl = legTop.querySelector('.pill.pnx'), cur = sched.legs[sched.i];
+      if (pl && cur) {
+        if (sched.i !== nextFlightIndex() || !(cur.endMs > Date.now())) renderLegTop(cur);
+        else [].forEach.call(pl.childNodes, function (n) { if (n.nodeType === 3) n.textContent = nextCountdown(cur); });
+      }
+      return;
+    }
     if (view !== 'list' && view !== 'calendar') return;
     var card = document.querySelector('.mc.nextUp');
     if (!card || +card.dataset.k !== nextFlightIndex()) { if (view === 'list') renderList(); else renderCal(); return; }
     var nx = card.querySelector('.nx'), l = sched.legs[+card.dataset.k];
     if (nx && l) nx.textContent = nextCountdown(l);
+    if (view === 'list') refreshDashNext();
   }, 30000);
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
@@ -3297,7 +3744,7 @@
     return '<button type="button" class="mc ' + st.c + (k === sched.i ? ' here' : '') + (next ? ' nextUp' : '') + (ibh ? ' ibw' : '') + '" data-k="' + k + '">' +
       '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
       (next && !l.cx ? '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' : '') + '</span><span class="tm">' + times + '</span></span>' +
-      '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span>' + ibh + '</button>';
+      '<span class="side"><span class="fl">' + vEsc(l.flt) + capCardThumb(l) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span>' + ibh + '</button>';
   }
 
   // ===================================================================================================================
@@ -3399,6 +3846,30 @@
   }
   function agoTxt(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'Updated Just Now' : 'Updated ' + m + ' Min Ago'; }
   function turnCls(min) { return min < 45 ? 'rd' : (min < 60 ? 'am' : ''); }
+  // Time remaining instead of clock times for the inbound (hold any inbound time; saved on this phone)
+  var IB_REM_KEY = 'logbookIbRemain', ibRemain = false;
+  try { ibRemain = localStorage.getItem(IB_REM_KEY) === '1'; } catch (e) {}
+  function ibLeft(ms, now) { var m = Math.ceil((ms - now) / 60000); return m < 1 ? '&lt;1m' : durTxt(m); }   // rounds up: never "0m"
+  function toggleIbRemain() {
+    var before = Array.prototype.map.call(document.querySelectorAll('.ibt'), function (el) { return el.innerHTML; });
+    ibRemain = !ibRemain;
+    try { localStorage.setItem(IB_REM_KEY, ibRemain ? '1' : '0'); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+    ibRefresh();
+    var vh = window.innerHeight, n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.ibt'), function (el, i) {
+      var old = before[i], now = el.innerHTML, r = el.getBoundingClientRect();
+      if (old === undefined || old === now || !r.width || r.bottom < 0 || r.top > vh) return;
+      flapTo(el, old, now, Math.min(n++, 10) * 30);
+    });
+  }
+  function flapTo(el, old, now, delay) {               // the same split-flap as the 24/12-hour switch, for any text
+    var half = function (cls, html) { return '<span class="fl ' + cls + '" aria-hidden="true">' + html + '</span>'; };
+    el.innerHTML = '<span class="cv">' + now + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
+    el.style.setProperty('--fd', delay + 'ms');
+    el.classList.add('flapping');
+    el._flap = setTimeout(function () { el.classList.remove('flapping'); el.innerHTML = now; }, delay + FLAP_MS + 40);
+  }
   // Everything shown for the inbound, worked out for right now. null = show nothing.
   function ibModel(k, now) {
     var l = sched.legs[k];
@@ -3427,29 +3898,33 @@
     var gate = (d.my && d.my.gO) || ib.gI || '';
     var m = { ident: ib.ident, from: ib.from, to: ib.to, turn: turn, tc: turnCls(turn), tail: ib.tail, at: Math.max(ib.at || 0, lv ? lv.at : 0), lim: d.lim };
     var lt = function (t, late) { return late > 5 ? '<span class="lt">' + t + '</span>' : t; };
+    // Every inbound time is an .ibt: hold one to switch between clock times and time remaining (Dec 14). Only times
+    // still to come count down; the word before gets "In" ("Lands In 1h 12m").
+    var ibT = function (ms, tz) { return '<span class="ibt">' + (ibRemain && ms > now ? ibLeft(ms, now) : hhmm(ms, tz)) + '</span>'; };
+    var inW = function (ms) { return ibRemain && ms > now ? ' In ' : ' '; };
     if (ib.cancelled || ib.diverted) {
       m.st = ib.cancelled ? 'Cancelled' : 'Diverted'; m.sc = 'rd'; m.bar = null; m.tc = 'rd'; m.noTurn = true;
       m.line = 'Inbound <b>' + id + '</b> · <span class="rd">' + m.st + '</span>';
     } else if (ib.aIn) {
       m.st = 'At Gate'; m.sc = 'ok'; m.bar = 1;
-      m.line = 'Inbound <b>' + id + '</b> · At Gate' + (gate ? ' ' + vEsc(gate) : ' ' + hhmm(inT, tTz));
+      m.line = 'Inbound <b>' + id + '</b> · At Gate' + (gate ? ' ' + vEsc(gate) : ' ' + ibT(inT, tTz));
     } else if (ib.aOn) {
       m.st = 'Landed'; m.sc = 'ok'; m.bar = 1;
-      m.line = 'Inbound <b>' + id + '</b> · Landed · At Gate ' + lt(hhmm(inT, tTz), lateIn);
+      m.line = 'Inbound <b>' + id + '</b> · Landed · At Gate' + inW(inT) + lt(ibT(inT, tTz), lateIn);
     } else if (ib.aOff) {
       m.st = 'In Air'; m.sc = ''; m.bar = Math.max(0, Math.min(1, (now - ib.aOff) / Math.max(onT - ib.aOff, 60000)));
-      m.line = 'Inbound <b>' + id + '</b> · Lands ' + lt(hhmm(onT, tTz), lateIn);
+      m.line = 'Inbound <b>' + id + '</b> · Lands' + inW(onT) + lt(ibT(onT, tTz), lateIn);
     } else if (ib.aOut) {
       m.st = 'Taxiing'; m.sc = ''; m.bar = 0;
-      m.line = 'Inbound <b>' + id + '</b> · Taxiing · Lands ' + lt(hhmm(onT, tTz), lateIn);
+      m.line = 'Inbound <b>' + id + '</b> · Taxiing · Lands' + inW(onT) + lt(ibT(onT, tTz), lateIn);
     } else {
       m.st = 'Not Departed'; m.sc = lateOut > 5 ? 'am' : 'mu'; m.bar = 0;
-      m.line = 'Inbound <b>' + id + '</b> · Out ' + lt(hhmm(outT, fTz), lateOut);
+      m.line = 'Inbound <b>' + id + '</b> · Out' + inW(outT) + lt(ibT(outT, fTz), lateOut);
     }
-    if (ib.aOff) m.c1 = ['Off', hhmm(ib.aOff, fTz)];
-    else if (outT) { m.c1 = ['Out', hhmm(outT, fTz)]; m.c1lt = !ib.aOut && lateOut > 5; }
-    else m.c1 = ['Off', offT ? hhmm(offT, fTz) : '\u2013'];
-    m.c2 = ['At Gate', hhmm(inT, tTz)]; m.c2lt = lateIn > 5;
+    if (ib.aOff) m.c1 = ['Off', ibT(ib.aOff, fTz)];
+    else if (outT) { m.c1 = ['Out' + inW(outT).replace(/ $/, ''), ibT(outT, fTz)]; m.c1lt = !ib.aOut && lateOut > 5; }
+    else m.c1 = ['Off', offT ? ibT(offT, fTz) : '\u2013'];
+    m.c2 = ['At Gate' + inW(inT).replace(/ $/, ''), ibT(inT, tTz)]; m.c2lt = lateIn > 5;
     var late = ib.aOff || ib.aOut ? lateIn : lateOut;
     m.foot = [late > 0 ? late + ' Late' : (late < 0 ? (-late) + ' Early' : 'On Time')];
     if (ib.tail) m.foot.push(vEsc(ib.tail));
@@ -3510,6 +3985,7 @@
         card.classList.toggle('ibw', !!html);
         if (html) card.insertAdjacentHTML('beforeend', html);
       }
+      refreshDashNext();
     }
   }
   setInterval(function () { if (!document.hidden) { askInbound(false); ibRefresh(); } }, 30000);
@@ -3563,7 +4039,8 @@
         return '<div class="dstat' + (i === 0 ? ' big' : '') + '"><div class="v">' + (vEsc(dashValue(sl.row, sl.p)) || '\u00A0') + '</div><div class="l">' +
                (vEsc(dashLabel(sl)) || '\u00A0') + '</div></div>';
       });
-      return '<div class="dstats nd">' + st[0] + '<div class="dside">' + st.slice(1).join('') + '</div></div>';
+      var nk = nextFlightIndex(), chev = nk >= 0 ? '<button type="button" class="dchev' + (dashNextOpen ? ' up' : '') + '" data-act="dnext" aria-label="Next Flight">' + DCHEV_SVG + '</button>' : '';
+      return '<div class="dstats nd">' + st[0].replace(/<\/div>$/, chev + '</div>') + '<div class="dside">' + st.slice(1).join('') + '</div></div>' + dashNextHtml(nk);
     }
     var cur = slots[dashEdit], h = ['<div class="slots">'];
     slots.forEach(function (sl, i) {
@@ -3594,6 +4071,28 @@
     }
     h.push('<button type="button" class="dashDone" data-act="dashdone">Done</button></div>');
     return h.join('');
+  }
+  // Next flight in the summary card (Dec 14): a small chevron under the big total unfolds a copy of the next flight's
+  // card (no Upcoming tag) inside the summary card; folded or not is remembered on this phone. A tap on it opens the flight.
+  var DNEXT_KEY = 'logbookDashNext', dashNextOpen = false;
+  try { dashNextOpen = localStorage.getItem(DNEXT_KEY) === '1'; } catch (e) {}
+  var DCHEV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function dashNextHtml(nk) {
+    var card = nk >= 0 ? cardHtml(sched.legs[nk], nk).replace(/<span class="pill[^"]*">[^<]*<\/span>/, '').replace(/\bnextUp\b/, 'dcopy') : '';
+    return '<div class="dnx' + (dashNextOpen && card ? ' open' : '') + '"><div class="dnxIn">' + card + '</div></div>';
+  }
+  function refreshDashNext() {                       // countdown and inbound kept current, like the card below
+    var d = listView.querySelector('.dash .dnx .dnxIn');
+    if (!d || dashEdit >= 0) return;
+    var nk = nextFlightIndex();
+    d.innerHTML = nk >= 0 ? cardHtml(sched.legs[nk], nk).replace(/<span class="pill[^"]*">[^<]*<\/span>/, '').replace(/\bnextUp\b/, 'dcopy') : '';
+  }
+  function toggleDashNext() {
+    dashNextOpen = !dashNextOpen;
+    try { localStorage.setItem(DNEXT_KEY, dashNextOpen ? '1' : '0'); } catch (e) {}
+    var d = listView.querySelector('.dash'), x = d && d.querySelector('.dnx'), c = d && d.querySelector('.dchev');
+    if (x) x.classList.toggle('open', dashNextOpen && !!x.querySelector('.mc'));
+    if (c) c.classList.toggle('up', dashNextOpen);
   }
   function renderDash() {
     var d = listView.querySelector('.dash');
@@ -3650,9 +4149,12 @@
     if (typeof window.appListFooter === 'function') h.push(window.appListFooter());   // the phone app adds its notifications row
     listView.innerHTML = h.join('');
     fitDash(listView.querySelector('.dash'));
+    applyRefPulse();
   }
   listView.addEventListener('click', function (e) {
     var b = e.target.closest('button'), dash = e.target.closest('.dash');
+    if (dash && b && b.dataset.act === 'dnext') { toggleDashNext(); return; }
+    if (dash && b && b.dataset.k !== undefined && dashEdit < 0) { openLeg(+b.dataset.k); return; }
     if (dash) {
       var slots = dashSlots();
       if (dashEdit < 0) { showView('logbook', true); return; }           // a tap: the Logbook (choosing starts with a long-press, below)
@@ -3691,6 +4193,11 @@
   function syncTopBtn() { topBtn.classList.toggle('show', view === 'list' && window.scrollY > 700); }
   window.addEventListener('scroll', syncTopBtn, { passive: true });
   topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  // Top fade (Dec 14): a soft 18 px fade from the phone's black camera bar into the page, only once you've scrolled
+  var topFade = document.createElement('div');
+  topFade.id = 'topFade'; document.body.appendChild(topFade);
+  function syncTopFade() { topFade.classList.toggle('on', window.scrollY > 2); }
+  window.addEventListener('scroll', syncTopFade, { passive: true });
 
   // Long-press the dashboard (about half a second) to choose its numbers, so a stray tap never opens it.
   (function () {
@@ -3721,8 +4228,7 @@
   // up-and-down movement is just scrolling):
   //   List:     right opens To Log; left closes To Log, or, when To Log is closed, opens your oldest flight still to
   //             log (or, with nothing to log, your next upcoming flight).
-  //   Calendar: right goes back to the list (the same as the Back arrow, so the Back gesture still agrees).
-  //   Summary and Logbook (no back arrow): left or right goes back to the list.
+  //   Calendar, Summary and Logbook (no back arrows): left or right goes back to the list.
   (function () {
     var EDGE = 24, start = null;
     function swipeView() { return view === 'list' || view === 'calendar' || view === 'summary' || view === 'logbook'; }
@@ -3739,11 +4245,7 @@
       var t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y, quick = Date.now() - start.at < 800;
       start = null;
       if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      if (view === 'calendar') {
-        if (dx > 0) { buzz(); goBack('list'); }
-        return;
-      }
-      if (view === 'summary' || view === 'logbook') { buzz(); goBack('list'); return; }   // either way: the dashboard
+      if (view === 'calendar' || view === 'summary' || view === 'logbook') { buzz(); goBack('list'); return; }   // either way: the dashboard
       var k = listSwipeLeg();                                   // either way: the oldest unlogged flight, else the next flight
       if (k >= 1) { buzz(); openLeg(k); }
     }, { passive: true });
@@ -3872,9 +4374,14 @@
   }
 
   // ----- drawing
+  // Summary · Logbook (Dec 14): the same strip as Next Flight · Calendar and More · Info; the page you're on fills soft blue
+  var SEG_ICONS = {
+    summary: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h3v-7H5v7zm5.5 0h3V5h-3v14zM16 19h3v-10h-3v10z"/></svg>',
+    logbook: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-1.1-.35-2.3-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>'
+  };
   function lbSegHtml(on) {
-    return '<div class="lbSeg"><button type="button" data-seg="summary"' + (on === 'summary' ? ' class="on"' : '') + '>Summary</button>' +
-           '<button type="button" data-seg="logbook"' + (on === 'logbook' ? ' class="on"' : '') + '>Logbook</button></div>';
+    return '<div class="vrow lbSeg"><button type="button" data-seg="summary"' + (on === 'summary' ? ' class="on"' : '') + '>' + SEG_ICONS.summary + 'Summary</button>' +
+           '<button type="button" data-seg="logbook"' + (on === 'logbook' ? ' class="on"' : '') + '>' + SEG_ICONS.logbook + 'Logbook</button></div>';
   }
   function renderLogbook() {
     if (!byId('lbList')) {
@@ -4153,7 +4660,7 @@
     var range = legMonths(), y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7);
     var byDay = {};
     sched.legs.forEach(function (l, k) { if (!l.manual) (byDay[l.ldate] = byDay[l.ldate] || []).push(k); });
-    var h = ['<div class="ph"><button type="button" data-act="back" aria-label="Back">' + BACK_SVG + '</button><h2>Calendar</h2></div>'];
+    var h = ['<div class="ph np"><h2>Calendar</h2></div>'];      // no back arrow (Dec 14): swipe left or right, or Android's Back
     h.push('<div class="mh"><button type="button" data-act="prev"' + (calMonth <= range.min ? ' disabled' : '') + '>&#9664;</button><b>' +
            MONTH_NAMES[m - 1] + ' ' + y + '</b><button type="button" data-act="next"' + (calMonth >= range.max ? ' disabled' : '') + '>&#9654;</button></div>');
     h.push('<div class="cg">');
@@ -4268,6 +4775,7 @@
       .withSuccessHandler(function (res) {
         refreshCopySoon(1500);
         if (res && res.airports) learnAirports(res.airports);
+      if (res && res.captains) learnCaptains(res.captains);
         if (changesSince(seq)) { setTimeout(loadSchedule, 3000); return; }   // read before a change you just made: ask again
         refreshBusy = false;
         if (!res || res.notConfigured) { refreshDone(); return; }      // no schedule link set up: nothing changes
@@ -4354,9 +4862,11 @@
       icon.style.transform = ''; ptr.classList.remove('ready'); ptr.classList.add('spin');
       place(TRIGGER * 0.75, true);
       var t0 = Date.now(), waits = 1, ended = false;
+      startRefPulse();
       function end() {
         if (ended) return; ended = true;
         setTimeout(function () { busy = false; hide(); }, Math.max(0, 600 - (Date.now() - t0)));   // a short spin at least
+        setTimeout(endRefPulse, Math.max(0, 900 - (Date.now() - t0)));                           // at least one full pulse
       }
       function one() { if (--waits <= 0) end(); }
       waits++; refreshSchedule(one, true);
@@ -4547,8 +5057,6 @@
     var rwys = landing ? a.land : a.dep;
     if (!rwys.length) rwys = landing ? a.dep : a.land;                 // one list for both
     var rwy = rwys[0] || '', h = [];
-    h.push('<div class="ahead"><span class="aletter">' + vEsc(a.letter || '?') + '</span><div><div class="atitle">Information ' + vEsc(a.letter || '') +
-           '</div><div class="asub">' + vEsc(a.time) + (a.time ? ' · ' : '') + 'D-ATIS</div></div></div>');
     if (rwy) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (landing ? 'Landing' : 'Departing') + '</span> <b>Runway ' + vEsc(rwy) + '</b>' +
              (rwys.length > 1 ? '<span class="aalso">Also ' + rwys.slice(1).map(vEsc).join(', ') + '</span>' : '') + '</div>' + runwaySvg(a, rwy, landing) + '</div>');
@@ -4559,21 +5067,19 @@
       h.push('<div class="amsg">Runway In Use Not Found In This ATIS</div>');
     }
     h.push(tilesHtml(a));
-    h.push('<div class="asec">Clouds</div><div class="aclouds">' + cloudsHtml(a) + '</div>');
-    h.push('<div class="asec">Full ATIS</div><div class="atext">' + vEsc(a.text) + '</div>');
+    h.push('<div class="acc"><div class="ach">Clouds</div><div class="aclouds">' + cloudsHtml(a) + '</div></div>');
+    h.push('<div class="acc"><div class="ach">Full ATIS</div><div class="atext">' + atisColorText(a.text) + '</div></div>');
     return h.join('');
   }
   function metarHtml(id, a, landing, metar) {
     var fav = favoredRunway(metar.runways, a.wind), h = [];
-    h.push('<div class="ahead"><span class="aletter metar">WX</span><div><div class="atitle">METAR</div><div class="asub">' + vEsc(a.time) +
-           (a.time ? ' \u00B7 ' : '') + 'No D-ATIS At ' + vEsc(id) + '</div></div></div>');
     if (fav) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind') + '</span> <b>Runway ' + vEsc(fav.name) + '</b>' +
              '<span class="aalso">Not From ATC</span></div>' + runwaySvg(a, fav.name, landing, fav.hdg) + '</div>');
     }
     h.push(tilesHtml(a));
-    h.push('<div class="asec">Clouds</div><div class="aclouds">' + cloudsHtml(a) + '</div>');
-    h.push('<div class="asec">Full METAR</div><div class="atext">' + vEsc(a.text) + '</div>');
+    h.push('<div class="acc"><div class="ach">Clouds</div><div class="aclouds">' + cloudsHtml(a) + '</div></div>');
+    h.push('<div class="acc"><div class="ach">Full METAR</div><div class="atext">' + atisColorText(a.text) + '</div></div>');
     return h.join('');
   }
   function tilesHtml(a) {
@@ -4581,7 +5087,17 @@
                (a.wind.spd ? ' ' + a.wind.spd + (a.wind.gust ? 'G' + a.wind.gust : '') + ' KT' : ''));
     var tiles = [['Wind', wind], ['Visibility', a.visText ? (a.vis >= 10 ? '10+' : a.visText) + ' SM' : '\u2014'],
                  ['Temp / Dew', a.temp !== undefined ? a.temp + '\u00B0 / ' + a.dew + '\u00B0' : '\u2014'], ['Altimeter', a.alt || '\u2014']];
-    return '<div class="atiles">' + tiles.map(function (x) { return '<div><span>' + x[0] + '</span><b>' + vEsc(x[1]) + '</b></div>'; }).join('') + '</div>';
+    // Dec 14: one card of rows, like the flight card's times (label left, value right)
+    return '<div class="acc acond">' + tiles.map(function (x) { return '<div class="crow"><span>' + x[0] + '</span><b>' + vEsc(x[1]) + '</b></div>'; }).join('') + '</div>';
+  }
+  // Full ATIS / METAR text (Dec 14): the altimeter (A3008, not the spelled-out words) in the headwind blue and the
+  // ceiling (the lowest BKN, OVC or VV layer, or a spelled-out "CEILING 1200 BROKEN") in the Clouds card's amber.
+  function atisColorText(text) {
+    var t = vEsc(text || ''), best = null, re = /\b(BKN|OVC|VV)(\d{3})(CB|TCU)?\b/g, m;
+    while ((m = re.exec(t))) if (!best || +m[2] < +best[2]) best = m;
+    if (best) t = t.slice(0, best.index) + '<span class="xcl">' + best[0] + '</span>' + t.slice(best.index + best[0].length);
+    else t = t.replace(/\b(CEILING|CIG)\s+\d[\d,]*(\s+(BROKEN|OVERCAST|OBSCURED))?\b/, '<span class="xcl">$&</span>');
+    return t.replace(/\bA\d{4}\b/, '<span class="xalt">$&</span>');
   }
   // flight category of what the ATIS or METAR reports: 'VFR' ... 'LIFR'
   function atisCat(a) {
@@ -4668,10 +5184,9 @@
     if (!inUse.length) inUse = landing ? parsed.dep : parsed.land;
     if (!pick && c.metar) { var fv = favoredRunway(c.metar.runways, parsed.wind); inUse = fv ? [fv.name] : []; }
     o.rwys = inUse.slice();
-    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    o.metar = !pick;
+    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
     o.slide = '';
-    var head = atisPanel.querySelector('.ahead');
-    if (head) head.insertAdjacentHTML('beforeend', notamBtnHtml());
     updateNotamBtn();
     var role = legTitle.querySelector('.ap.atisSel .aRole'), cat = atisCat(parsed);       // the category beside Departure/Arrival
     o.cat = cat;                                                                         // (kept, for redrawing the bar)
@@ -4699,7 +5214,7 @@
           var ids = Object.keys(notamCache).sort(function (a, b) { return notamCache[b].at - notamCache[a].at; });
           ids.slice(6).forEach(function (k) { delete notamCache[k]; });          // keep the last 6 airports on the phone
           try { localStorage.setItem(NOTAM_KEY, JSON.stringify(notamCache)); } catch (e) {}
-        } else if (!notamCache[id]) notamCache[id] = { at: 0, fail: true };
+        } else if (!notamCache[id] || notamCache[id].fail) notamCache[id] = { at: 0, fail: true, busy: !!(res && res.busy) };
         done();
       })
       .withFailureHandler(function () { if (!notamCache[id]) notamCache[id] = { at: 0, fail: true }; done(); })
@@ -4873,10 +5388,18 @@
     (extra || []).forEach(function (r) { if (/[LRC]$/.test(r) || !ends.some(function (e) { return e.replace(/[LRC]$/, '') === rwyNorm(r); })) add(r); });
     return ends.sort(function (a, b) { return rwySortKey([a]) < rwySortKey([b]) ? -1 : 1; });
   }
-  function notamBtnHtml() { return '<button type="button" class="nbtn" data-nt="open">NOTAMs<span class="ncount" hidden></span></button>'; }
-  function notamBarHtml() { return '<div class="nbar">' + notamBtnHtml() + '</div>'; }
+  // D-ATIS · NOTAMs (Dec 14): the strip at the top of both pages (like Summary · Logbook); the page you're on fills soft blue.
+  // At an airport with no D-ATIS the left half says METAR.
+  var RADIO_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6l-4.6 13.2h2.1l.95-2.9h3.1l.95 2.9h2.1zm-1 8.2 1-3.1 1 3.1z"/><circle cx="12" cy="7" r="1.9"/>' +
+                  '<path d="M8.2 3.4a5.4 5.4 0 0 0 0 7.2M15.8 3.4a5.4 5.4 0 0 1 0 7.2M5.4 1.4a9 9 0 0 0 0 11.2M18.6 1.4a9 9 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  function atisStripHtml(page, metar) {
+    var nt = NOTAM_SVG.replace('<svg ', '<svg class="ic" ');
+    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + (metar ? 'METAR' : 'D-ATIS') + '</button>' +
+           '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + 'NOTAMs<span class="ncount" hidden></span></button></div>';
+  }
+  function notamBarHtml() { return atisStripHtml('atis', false); }
   function updateNotamBtn() {
-    var b = atisPanel.querySelector('.nbtn[data-nt="open"] .ncount');
+    var b = atisPanel.querySelector('.aseg .ncount');
     if (!b || !atisOpen) return;
     var v = notamView(atisOpen);
     if (!v) { b.hidden = true; return; }
@@ -4888,14 +5411,12 @@
     if (!o) return;
     var c = notamCache[o.id], v = notamView(o), w = notamWindow(o), h = [];
     var z = function (ms) { var d = new Date(ms); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); };
-    h.push('<div class="ahead"><span class="aletter ntm">' + NOTAM_SVG + '</span><div><div class="atitle">NOTAMs</div><div class="asub">' +
-           (o.which === 0 ? 'Departure' : 'Arrival') + ' · ' + z(w[0]) + '–' + z(w[1]) + 'Z</div></div>' +
-           '<button type="button" class="nbtn" data-nt="back">D-ATIS</button></div>');
+    h.push(atisStripHtml('notams', o.metar));
     if (!v) {
-      h.push('<div class="amsg">' + (c && c.fail ? 'NOTAMs Not Available Right Now' : 'Loading NOTAMs…') + '</div>');
+      h.push('<div class="amsg">' + (c && c.fail ? (c.busy ? 'NOTAMs On The Way · Try Again In A Few Minutes' : 'NOTAMs Not Available Right Now') : 'Loading NOTAMs…') + '</div>');
     } else {
       var sec = function (title, list, hotFn) {
-        h.push('<div class="asec">' + title + '</div><div class="nlist">');
+        h.push('<div class="nlist"><div class="ach">' + title + '</div>');
         if (!list.length) h.push('<div class="nnone">None For This Window</div>');
         list.forEach(function (m) { h.push(notamLineHtml(m, v.w, hotFn ? hotFn(m) : false)); });
         h.push('</div>');
@@ -4904,7 +5425,7 @@
       var rwySec = function (title, list) {
         var hot = list.filter(notamHot).sort(function (a, b) { return notamHotRank(a) - notamHotRank(b); });
         var rest = list.filter(function (m) { return !notamHot(m); });
-        h.push((title ? '<div class="asec">' + title + '</div>' : '') + '<div class="nlist">');
+        h.push('<div class="nlist">' + (title ? '<div class="ach">' + title + '</div>' : ''));
         if (!list.length) h.push('<div class="nnone">None For This Window</div>');
         hot.forEach(function (m) { h.push(notamLineHtml(m, v.w, true)); });
         h.push(notamGroupsHtml(rest, v.w));
@@ -4952,6 +5473,7 @@
     }
     atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + h.join('') + '</div>';
     o.slide = '';
+    updateNotamBtn();
   }
   function notamWhyPlural(k) {
     return { Taxiway: 'Taxiways', Obstacle: 'Obstacles', Military: 'Military', Airspace: 'Airspace', 'Minor Runway': 'Signs And Markings',
@@ -5093,8 +5615,8 @@
     window.appCall = callApi;
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
-                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'logClientTiming', 'savePushToken',
-                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields'];
+                     'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'getLikelyRunways', 'logClientTiming', 'savePushToken',
+                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
