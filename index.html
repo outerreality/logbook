@@ -922,11 +922,14 @@
   #atisPanel .npick button { width: auto; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 0; font-size: 15px; font-weight: 600; color: var(--muted);
                              font-variant-numeric: tabular-nums; transition: background .2s, color .2s; }
   #atisPanel .npick button.on { color: var(--text); background: linear-gradient(var(--info-bg), var(--info-bg)), var(--surface); }
-  #atisPanel .npick .natis { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14.5px; color: var(--text); }
+  #atisPanel .npick .natis { grid-column: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+                             height: auto; min-height: 56px; padding: 7px 8px; font-size: 14.5px; color: var(--text); }
+  #atisPanel .npick .natis .nsl { display: flex; align-items: center; gap: 5px; }
+  #atisPanel .npick .natis .nsr { font-size: 13px; font-weight: 500; color: var(--muted); line-height: 1.25; }
+  #atisPanel .npick .natis.on .nsr { color: var(--text); }
+  #atisPanel .npick .natis:disabled { opacity: .55; }
   #atisPanel .npick .natis .ic { width: 16px; height: 16px; fill: var(--muted); }
   #atisPanel .npick .natis.on .ic { fill: var(--primary); }
-  #atisPanel .npick .natis span { font-weight: 500; color: var(--muted); }
-  #atisPanel .npick .natis.on span { color: var(--text); }
   #atisPanel .npick button:disabled { opacity: 1; color: var(--muted); }
   #atisPanel .npick button:disabled .ic { opacity: .5; }
   #atisPanel .nhid { padding: 9px 12px; border-top: 1px solid var(--line); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); word-break: break-word; }
@@ -2978,9 +2981,7 @@
     if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
     if (o === null || i === null) return;
-    var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
-    var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs);
-    var sig = JSON.stringify([wd, wa, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
+    var g = rwyGuess[l.key];
     if (g && (g.dep.text || g.land.text)) {
       var line = function (k, v) {
         if (!v.text) return null;
@@ -2991,8 +2992,18 @@
       infoRow('Likely RWY', [line('Takeoff', g.dep), line('Landing', g.land)].filter(Boolean));
       savedTag(g.at);
     }
+    if (infoOpen) likelyRwyFetch(l);
+  }
+  // asks the server for a fresh guess when the TAF wind changed or it's 30 min old (from Info, and from NOTAMs since Dec 15)
+  function likelyRwyFetch(l) {
+    if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
+    var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    if (o === null || i === null) return;
+    var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
+    var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs);
+    var sig = JSON.stringify([wd, wa, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
     var stale = !g || g.sig !== sig || now - g.at > 30 * 60000;
-    if (!stale || !infoOpen || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && !g)) return;
+    if (!stale || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && !g)) return;
     rwyPending[l.key] = true;
     google.script.run.withSuccessHandler(function (res) {
       rwyPending[l.key] = false;
@@ -3002,6 +3013,7 @@
       Object.keys(rwyGuess).forEach(function (k) { if (!(rwyGuess[k].at > Date.now() - 3 * 86400000)) delete rwyGuess[k]; });
       try { localStorage.setItem(RWY_KEY, JSON.stringify(rwyGuess)); } catch (e) {}
       if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
+      if (atisOpen && atisOpen.l === l) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); }
     }).withFailureHandler(function () { rwyPending[l.key] = false; })
       .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, key: l.key }] });
   }
@@ -5129,6 +5141,29 @@
     window.scrollTo(0, 0);
     loadAtis(id, function () { if (atisOpen && atisOpen.id === id && atisOpen.mode === 'atis') renderAtis(); });
     loadNotams(id, function () { if (atisOpen && atisOpen.id === id) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); } });
+    notamLikelyRwy(l);
+  }
+  // Dec 15: the NOTAMs follow the Likely RWY between the D-ATIS's hour and the end of the TAF, so make sure it's there
+  function notamLikelyRwy(l) {
+    var ids = [l.from, l.to].filter(function (x) { return x && !tafCache[x]; });
+    if (!ids.length || !navigator.onLine) { likelyRwyFetch(l); return; }
+    google.script.run.withSuccessHandler(function (res) {
+      if (res && res.ok) {
+        ids.forEach(function (x) { var t = res.tafs && res.tafs[x]; tafCache[x] = { at: Date.now(), taf: t ? parseTaf(t.raw, Date.now(), t.from, t.to) : null, src: t || null }; });
+        tafStore();
+      }
+      likelyRwyFetch(l);
+    }).withFailureHandler(function () { likelyRwyFetch(l); }).getTafs(ids);
+  }
+  // "28L/R, 1L or 10L/R" -> ['28L', '28R', '1L', '10L', '10R'] (every option)
+  function likelyRwyList(text) {
+    var out = [];
+    String(text || '').split(/\s*(?:,|\bor\b)\s*/).forEach(function (p) {
+      var m = /^(\d{1,2})([LCR](?:\/[LCR])*)?$/.exec(p.trim());
+      if (!m) return;
+      (m[2] ? m[2].split('/') : ['']).forEach(function (s) { if (out.indexOf(m[1] + s) < 0) out.push(m[1] + s); });
+    });
+    return out;
   }
   // The airport code moves to the middle of the bar (scaled up), with Departure / Arrival and the category pill under it.
   function markAtisAp(ap) {
@@ -5351,12 +5386,22 @@
     if (!d) return null;
     var w = notamWindow(o), now = Date.now();
     var near = w[0] - now < 3 * 3600000 && w[1] > now - 3600000;
-    // atisRwys: what the D-ATIS (or METAR favoured runway) says right now. Dec 15: followed on its own at any time, near or far.
-    // Picks: 'all' = all runways in order (D-ATIS button tapped off); a list = runways picked by hand; 'atis' (older saves) = follow.
+    // Which runways the list follows on its own (Dec 15): the D-ATIS within an hour of your time at this airport (the same hour
+    // Likely RWY uses); further out the Likely RWY guess (every option of an "A or B"); beyond the TAF (no guess) the D-ATIS.
+    // atisRwys: the D-ATIS (or METAR favoured runway) right now. Picks: null = automatic; 'datis' / 'likely' = that one, tapped;
+    // 'all' = all runways in order; a list = picked by hand. ('atis' from older saves = automatic.)
     var atisRwys = o.rwys || [], pick = rwyPickGet(o);
     if (pick === 'atis') pick = null;
-    var follow = !!atisRwys.length && pick === null, fromAtis = follow ? atisRwys : [];
-    var inUse = pick === 'all' ? [] : pick !== null ? pick : fromAtis;
+    var g = rwyGuess[o.l.key], gv = g && (o.which === 0 ? g.dep : g.land);
+    var likelyRwys = gv && gv.src !== 'ATIS' ? likelyRwyList(gv.text) : [];
+    var at = o.which === 0 ? legDepMs(o.l) : o.l.endMs, atisHour = at - now <= 3600000;
+    var auto = atisHour || !likelyRwys.length ? 'atis' : 'likely';
+    if (auto === 'atis' && !atisRwys.length && likelyRwys.length) auto = 'likely';
+    var src = pick === null ? auto : pick === 'datis' ? 'atis' : pick === 'likely' ? 'likely' : null;
+    if (src === 'likely' && !likelyRwys.length) src = 'atis';
+    var srcRwys = src === 'atis' ? atisRwys : src === 'likely' ? likelyRwys : [];
+    var follow = srcRwys.length ? src : null, fromAtis = follow === 'atis' ? atisRwys : [];
+    var inUse = pick === 'all' ? [] : Array.isArray(pick) ? pick : srcRwys;
     var items = d.items.filter(function (n) {
       if (!notamActive(n, w)) return false;
       if (n.k === 'sid') return o.which === 0;
@@ -5375,7 +5420,8 @@
     var procsLo = procsAll.filter(function (m) { return m.list[0].lo; });          // takeoff minimums, obstacle departures: folded
     var ad = notamMerge(items.filter(function (n) { return n.k === 'ad'; }));
     var hidden = d.hidden.filter(function (n) { return notamActive(n, w); });
-    return { w: w, inUse: inUse, picked: pick !== null && pick !== 'all', fromAtis: fromAtis, atisRwys: atisRwys, follow: follow, near: near, runways: notamRunwayEnds(d, items, atisRwys),
+    return { w: w, inUse: inUse, picked: Array.isArray(pick), fromAtis: fromAtis, atisRwys: atisRwys, likelyRwys: likelyRwys, follow: follow, auto: auto, near: near,
+             runways: notamRunwayEnds(d, items, atisRwys.concat(likelyRwys)),
              mine: mine, other: other, procs: procs, procsLo: procsLo, ad: ad, hidden: hidden,
              count: (inUse.length ? mine.length : mine.length + other.length) + ad.length + procs.length, at: c.at };
   }
@@ -5403,6 +5449,8 @@
   // At an airport with no D-ATIS the left half says METAR.
   var RADIO_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6l-4.6 13.2h2.1l.95-2.9h3.1l.95 2.9h2.1zm-1 8.2 1-3.1 1 3.1z"/><circle cx="12" cy="7" r="1.9"/>' +
                   '<path d="M8.2 3.4a5.4 5.4 0 0 0 0 7.2M15.8 3.4a5.4 5.4 0 0 1 0 7.2M5.4 1.4a9 9 0 0 0 0 11.2M18.6 1.4a9 9 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  var SOCK_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2.5" width="2" height="19" rx="1"/>' +
+                 '<path d="M6 4.2 10 4.9v6.4l-4 .7zM11.6 5.2l3.6.6v4.9l-3.6.6zM16.8 6.1 20.5 6.7v2.9l-3.7.6z"/></svg>';
   function atisStripHtml(page, metar) {
     var nt = NOTAM_SVG.replace('<svg ', '<svg class="ic" ');
     return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + (metar ? 'METAR' : 'D-ATIS') + '</button>' +
@@ -5442,16 +5490,20 @@
         h.push(notamGroupsHtml(rest, v.w));
         h.push('</div>');
       };
-      var title = v.inUse.length ? (v.picked ? 'Runways Selected' : 'Runways In Use') + ' \u00B7 ' + v.inUse.map(vEsc).join(', ') : (v.picked ? 'Runways \u00B7 None Selected' : 'Runways');
+      var title = v.inUse.length ? (v.picked ? 'Runways Selected' : v.follow === 'likely' ? 'Likely Runways' : 'Runways In Use') + ' \u00B7 ' + v.inUse.map(vEsc).join(', ') : (v.picked ? 'Runways \u00B7 None Selected' : 'Runways');
       h.push('<button type="button" class="nfold npickh' + (o.pickOpen ? ' open' : '') + '" data-nt="pick">' + title + CHEV_SVG + '</button>');
       if (o.pickOpen) {
         // D-ATIS first: on (blue) while the list follows the D-ATIS; tap it to go back to the runways it picked
         // one box like the other strips (Dec 15): D-ATIS across the top, then the runway ends 4 to a row; picked ones fill soft blue
         var fill = (4 - v.runways.length % 4) % 4, pad = '';
         for (var fi = 0; fi < fill; fi++) pad += '<span></span>';
-        h.push('<div class="npick"><button type="button" class="natis' + (v.follow ? ' on' : '') + '" data-nt="atisrwy"' + (v.atisRwys.length ? '' : ' disabled') + '>' +
-               RADIO_SVG + (o.metar ? 'METAR' : 'D-ATIS') +
-               '<span>' + (v.atisRwys.length ? ' \u00B7 ' + v.atisRwys.map(vEsc).join(', ') : ' \u00B7 Not Available') + '</span></button>' +
+        // Dec 15: split in two, D-ATIS | Likely; the one the list follows fills soft blue
+        var srcBtn = function (key, act, svg, name, list) {
+          return '<button type="button" class="natis' + (v.follow === key ? ' on' : '') + '" data-nt="' + act + '"' + (list.length ? '' : ' disabled') + '>' +
+                 '<span class="nsl">' + svg + name + '</span><span class="nsr">' + (list.length ? list.map(vEsc).join(', ') : 'Not Available') + '</span></button>';
+        };
+        h.push('<div class="npick">' + srcBtn('atis', 'atisrwy', RADIO_SVG, o.metar ? 'METAR' : 'D-ATIS', v.atisRwys) +
+               srcBtn('likely', 'likelyrwy', SOCK_SVG, 'Likely', v.likelyRwys) +
                v.runways.map(function (r) {
           return '<button type="button" class="' + (rwyInUse(r, v.inUse) ? 'on' : '') + '" data-rw="' + vEsc(r) + '">' + vEsc(r) + '</button>';
         }).join('') + pad + '</div>');
@@ -5512,9 +5564,9 @@
     else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); }
     else if (act === 'fold') b.classList.toggle('open');
     else if (act === 'pick') { atisOpen.pickOpen = !atisOpen.pickOpen; renderNotams(); }
-    else if (act === 'atisrwy') {                          // follow the D-ATIS (the default); tapped again = all runways
-      var av = notamView(atisOpen);
-      rwyPickSet(atisOpen, av && av.follow ? 'all' : null);
+    else if (act === 'atisrwy' || act === 'likelyrwy') {   // follow that one; tapped again = all runways
+      var av = notamView(atisOpen), want = act === 'atisrwy' ? 'atis' : 'likely';
+      if (av) rwyPickSet(atisOpen, av.follow === want ? 'all' : av.auto === want ? null : (want === 'atis' ? 'datis' : 'likely'));
       renderNotams();
     }
     else if (b.classList.contains('nl')) b.classList.toggle('open');
@@ -5554,7 +5606,7 @@
     document.addEventListener('pointerdown', function (e) {
       cancel();
       var b = e.target.closest && e.target.closest('button');
-      if (!b || b.disabled || b.closest('#legInfo')) return;
+      if (!b || b.disabled || b.closest('#legInfo') || b.classList.contains('nfold')) return;   // NOTAMs fold headers: chevron only (Dec 15)
       cur = b; sx = e.clientX; sy = e.clientY;
       timer = setTimeout(function () { timer = null; if (cur === b) show(b); }, PRESS_DELAY);
     }, true);
