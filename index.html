@@ -5351,11 +5351,12 @@
     if (!d) return null;
     var w = notamWindow(o), now = Date.now();
     var near = w[0] - now < 3 * 3600000 && w[1] > now - 3600000;
-    // atisRwys: what the D-ATIS says right now (always offered in the picker); fromAtis: followed on its own only near the flight.
-    // A pick of 'atis' = follow the D-ATIS even further out (tapped in the picker).
-    var atisRwys = o.rwys || [], pick = rwyPickGet(o), fromAtis = near ? atisRwys : [];
-    var follow = !!atisRwys.length && (pick === 'atis' || (pick === null && near));
-    var inUse = pick === 'atis' ? atisRwys : pick !== null ? pick : fromAtis;
+    // atisRwys: what the D-ATIS (or METAR favoured runway) says right now. Dec 15: followed on its own at any time, near or far.
+    // Picks: 'all' = all runways in order (D-ATIS button tapped off); a list = runways picked by hand; 'atis' (older saves) = follow.
+    var atisRwys = o.rwys || [], pick = rwyPickGet(o);
+    if (pick === 'atis') pick = null;
+    var follow = !!atisRwys.length && pick === null, fromAtis = follow ? atisRwys : [];
+    var inUse = pick === 'all' ? [] : pick !== null ? pick : fromAtis;
     var items = d.items.filter(function (n) {
       if (!notamActive(n, w)) return false;
       if (n.k === 'sid') return o.which === 0;
@@ -5374,7 +5375,7 @@
     var procsLo = procsAll.filter(function (m) { return m.list[0].lo; });          // takeoff minimums, obstacle departures: folded
     var ad = notamMerge(items.filter(function (n) { return n.k === 'ad'; }));
     var hidden = d.hidden.filter(function (n) { return notamActive(n, w); });
-    return { w: w, inUse: inUse, picked: pick !== null && pick !== 'atis', fromAtis: fromAtis, atisRwys: atisRwys, follow: follow, near: near, runways: notamRunwayEnds(d, items, fromAtis),
+    return { w: w, inUse: inUse, picked: pick !== null && pick !== 'all', fromAtis: fromAtis, atisRwys: atisRwys, follow: follow, near: near, runways: notamRunwayEnds(d, items, atisRwys),
              mine: mine, other: other, procs: procs, procsLo: procsLo, ad: ad, hidden: hidden,
              count: (inUse.length ? mine.length : mine.length + other.length) + ad.length + procs.length, at: c.at };
   }
@@ -5511,10 +5512,9 @@
     else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); }
     else if (act === 'fold') b.classList.toggle('open');
     else if (act === 'pick') { atisOpen.pickOpen = !atisOpen.pickOpen; renderNotams(); }
-    else if (act === 'atisrwy') {                          // follow the D-ATIS; tapped again while far out = back to all runways
+    else if (act === 'atisrwy') {                          // follow the D-ATIS (the default); tapped again = all runways
       var av = notamView(atisOpen);
-      if (av && av.follow && !av.near) rwyPickSet(atisOpen, null);
-      else rwyPickSet(atisOpen, av && av.near ? null : 'atis');
+      rwyPickSet(atisOpen, av && av.follow ? 'all' : null);
       renderNotams();
     }
     else if (b.classList.contains('nl')) b.classList.toggle('open');
