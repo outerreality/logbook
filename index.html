@@ -602,6 +602,12 @@
   .trip.shut .topen, .trip:not(.shut) .tshut { display: none; }
   .tshut { padding-top: 14px; }
   .tshut .mc .tm { color: var(--muted); }
+  /* Dec 15 night: folded trip cards are barber-pole striped (~28 stripes, 45°): the card's tint at 50% toward the app background, alternating with the background */
+  .trip .tshut .mc { --sa: var(--surface); --sb: color-mix(in srgb, var(--sa) 50%, var(--bg));
+    background: repeating-linear-gradient(45deg, var(--sb) 0 9.5px, var(--bg) 9.5px 19px); }
+  .trip .tshut .mc.fut { --sa: color-mix(in srgb, var(--future) 7%, var(--surface)); }
+  .trip .tshut .mc.lg { --sa: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
+  .trip .tshut .mc.nl { --sa: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
   .lay { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   .lay svg { width: 13px; height: 13px; fill: var(--muted); opacity: .8; }
   .lay + .dayh { margin-top: 9px; }
