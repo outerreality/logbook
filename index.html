@@ -5825,8 +5825,10 @@
     if (!b || !atisOpen) return;
     var v = notamView(atisOpen);
     if (!v) { b.hidden = true; return; }
-    var n = v.inUse.length ? v.mine.length + v.ad.length : v.count;       // the badge counts what's most relevant
-    b.hidden = false; b.textContent = n; b.classList.toggle('zero', !n);
+    // Dec 15 night: the badge counts only the critical (amber) NOTAMs the page shows: amber runway items for the runways listed
+    // (in use / picked; all runways when none are known) + closed airport items. None = no badge.
+    var n = (v.inUse.length ? v.mine : v.other).filter(notamHot).length + v.ad.filter(function (m) { return /Closed/.test(m.t); }).length;
+    b.hidden = !n; b.textContent = n || ''; b.classList.remove('zero');
   }
   function renderNotams() {
     var o = atisOpen;
