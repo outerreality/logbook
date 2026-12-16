@@ -4501,7 +4501,7 @@
       if (l.manual) continue;
       var g = groups[k], shut = g ? tripShut(g) : false;
       if (g && k === g.ks[g.ks.length - 1]) {             // the trip's latest leg: open the trip
-        if (shut) nowCheck(l.endMs);
+        if (shut || l.endMs <= now) nowCheck(l.endMs);   // a trip that's all in the past (folded or open) goes below Today, label and all
         h.push('<div class="trip' + (shut ? ' shut' : '') + '" data-trip="' + vEsc(g.key) + '"><div class="topen">' +
                '<button type="button" class="tripl" data-trip="' + vEsc(g.key) + '"><span class="n">Trip ' + vEsc(g.t) + '</span><span>\u00B7</span><span>' +
                tripRange(g) + ' \u00B7 ' + g.ks.length + (g.ks.length === 1 ? ' Leg' : ' Legs') + '</span>' + TRIP_CHEV + '</button><div class="tbody">');
