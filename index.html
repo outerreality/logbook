@@ -636,7 +636,12 @@
   .mc.nextUp { border-left-color: var(--future); background: color-mix(in srgb, var(--future) 12%, var(--surface));
                box-shadow: 0 0 18px -4px color-mix(in srgb, var(--future) 60%, transparent); }
   .mc .nx { color: var(--future); font-weight: 600; }
-  .mc .rt .nx { font-size: 14px; margin-left: 10px; letter-spacing: 0; white-space: nowrap; }   /* next to the airport codes, so the times line never wraps */
+  .mc .rt .nx { font-size: 14px; margin-left: 10px; letter-spacing: 0; white-space: nowrap; }
+  /* Dec 15 night: your flight's delay (FlightAware), an amber outlined tag after the countdown; the departure time goes amber */
+  .dly { display: inline-block; font-size: 12px; font-weight: 600; margin-left: 7px; padding: 0 6px; line-height: 18px; border-radius: 9px; letter-spacing: 0;
+         white-space: nowrap; color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); vertical-align: 2px; }
+  #legTop .dly { align-self: center; vertical-align: 0; margin-left: 0; }
+  .mc .tm .dlt { color: var(--warn); }   /* next to the airport codes, so the times line never wraps */
   /* Back To Top (dashboard): a small round button, bottom right, fades in once you're a ways down */
   #toTop { position: fixed; left: calc(50% - 22px); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: 44px; height: 44px; padding: 0;
            border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
@@ -1443,6 +1448,7 @@
     legTitle.className = '';
     var bt = barTimes(l);
     var gi = l.info || {};
+    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late' });   // your flight is late (FlightAware)
     legTitle.innerHTML = apHtml(l.from, bt.dep, gateBox(l, gi.gateOut)) + PLANE_SVG + apHtml(l.to, bt.arr, gateBox(l, gi.gateIn));
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status;
@@ -1504,6 +1510,7 @@
     else if (upcoming) {   // a small calendar inside the tag
       if (sched.legs.indexOf(l) === nextFlightIndex()) {   // Dec 14: the next flight's tag counts down instead ("In 3h 1m", "In Air")
         legTop.children[2].textContent = nextCountdown(l); legTop.children[2].classList.add('pnx');
+        legTop.children[2].insertAdjacentHTML('afterend', delayChip(l));
       }
       legTop.children[2].insertAdjacentHTML('afterbegin', CAL_SVG);
       legTop.children[2].title = 'Upcoming Flight';
@@ -3965,9 +3972,21 @@
     return best;
   }
   // "In 1d 16h", "In 3h 12m", "In 42m", or "In Air" once it's past the departure time
+  // Dec 15 night: your own flight's delay from FlightAware (estimated gate-out vs scheduled; refreshed with each "my flight"
+  // call, from 4 hours before departure). 5 minutes or more counts; early is ignored. 0 = none.
+  var DELAY_MIN = 5;
+  function myDelay(l) {
+    var d = l && ibData && ibData[l.key], my = d && d.my;
+    if (!my || !my.sOut || !my.eOut || my.aOut || my.cancelled || l.cx) return 0;
+    var m = Math.round((my.eOut - my.sOut) / 60000);
+    return m >= DELAY_MIN ? m : 0;
+  }
+  function delayTxt(m) { return '+' + (m >= 60 ? Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2) : m + 'm'); }   // +45m, +1:15 (fits beside the countdown)
+  function delayChip(l) { var m = myDelay(l); return m ? '<span class="dly">' + delayTxt(m) + '</span>' : ''; }
   function nextCountdown(l) {
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
     var depMs = (o !== null && i !== null) ? l.endMs - ((i - o + 1440) % 1440) * 60000 : l.endMs;
+    if (myDelay(l)) depMs = ibData[l.key].my.eOut;                // delayed: count down to the new estimated departure
     var min = Math.ceil((depMs - Date.now()) / 60000);
     if (min <= 0) return 'In Air';
     var h = Math.floor(min / 60), m = min % 60;
@@ -3994,15 +4013,15 @@
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
     var gi = l.info || {};
-    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + bt.dep.t + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
+    var next = k === nextFlightIndex(), late = next && !l.cx ? myDelay(l) : 0;
+    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + bt.dep.t + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
     var marks = '';
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
-    var next = k === nextFlightIndex();
     var ibh = next && !l.cx ? ibCardHtml(k) : '';
     return '<button type="button" class="mc ' + st.c + (k === sched.i ? ' here' : '') + (next ? ' nextUp' : '') + (ibh ? ' ibw' : '') + '" data-k="' + k + '">' +
       '<span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
-      (next && !l.cx ? '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' : '') + '</span><span class="tm">' + times + '</span></span>' +
+      (next && !l.cx ? '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' + delayChip(l) : '') + '</span><span class="tm">' + times + '</span></span>' +
       '<span class="side"><span class="fl">' + vEsc(l.flt) + capCardThumb(l) + '</span><span class="pill ' + st.p + '">' + marks + st.t + '</span></span>' + ibh + '</button>';
   }
 
@@ -4235,10 +4254,17 @@
   // repaint what's showing (no server call)
   function ibRefresh() {
     if (view === 'full') {
+      var cur = sched.legs[sched.i];
+      if (cur && sched.i === nextFlightIndex() && legTop.querySelector('.pill.pnx')) renderLegTop(cur);   // delay tag + countdown
       renderIbPanel();
     } else if (view === 'list') {
       var card = document.querySelector('.mc.nextUp');
+      if (card && dashEdit < 0) {                                   // the delay tag changed (or came / went): redraw the list
+        var dl0 = card.querySelector('.dly'), dm = myDelay(sched.legs[+card.dataset.k]);
+        if ((dl0 ? dl0.textContent : '') !== (dm ? delayTxt(dm) : '')) { renderList(); return; }
+      }
       if (card) {
+        var nx0 = card.querySelector('.nx'); if (nx0) nx0.textContent = nextCountdown(sched.legs[+card.dataset.k]);
         var old = card.querySelector('.ib'), html = ibCardHtml(+card.dataset.k);
         if (old) old.remove();
         card.classList.toggle('ibw', !!html);
