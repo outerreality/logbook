@@ -524,6 +524,24 @@
   .dnx.open { grid-template-rows: 1fr; }
   .dnxIn { min-height: 0; overflow: hidden; }
   .dnx.open .dnxIn { border-top: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line)); }
+  /* Dec 15 night: the brief (dropdown within 4 h of departure); dividers in the summary card's blue */
+  .dash .dnx .mc.dcopy.brief .ib, .bsec, .ballok { border-top: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line)); }
+  .bsec { flex-basis: 100%; width: 100%; position: relative; margin-top: 9px; padding-top: 8px; text-align: left; }
+  .bsec .bk { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 16px; }
+  .bsec .bt { display: block; font-size: 14px; font-weight: 600; color: var(--text); margin-top: 3px; line-height: 19px; }
+  .bsec .bt .dlt { color: var(--warn); }
+  .bsec .bw { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
+  .bsec .bw b { color: var(--text); font-weight: 600; }
+  .bsec .bw.bc { margin-top: 0; }
+  .bsec .bw .cpg svg { width: 12px; height: 12px; fill: var(--k); vertical-align: -1px; }
+  .bsec .fcat { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 999px; line-height: 15px; margin-right: 2px; }
+  .bsec .fcat.vfr { color: #63C774; background: rgba(99, 199, 116, .15); } .bsec .fcat.mvfr { color: #6CB6FF; background: rgba(108, 182, 255, .15); }
+  .bsec .fcat.ifr { color: #FF6B6B; background: rgba(255, 107, 107, .15); } .bsec .fcat.lifr { color: #E06BD0; background: rgba(224, 107, 208, .16); }
+  .bsec .tp { position: absolute; right: 0; top: 8px; }
+  .bsec .tp.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
+  .bsec .tp .go { width: 9px; height: 9px; fill: currentColor; margin-left: 3px; vertical-align: 0; }
+  .ballok { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ok); font-size: 12.5px; font-weight: 600; margin-top: 9px; padding-top: 8px; }
+  .ballok svg { width: 13px; height: 13px; fill: currentColor; }
   .dash .dnx .mc.dcopy { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; padding-left: 16px; }
   .pk { margin-top: 12px; }
   .ph2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 6px; }
@@ -3151,6 +3169,7 @@
         if (res && res.ok) {
           ids.forEach(function (id) { var t = res.tafs && res.tafs[id]; tafCache[id] = { at: Date.now(), taf: t ? parseTaf(t.raw, Date.now(), t.from, t.to) : null, src: t || null }; });
           delete tafCache.failed; tafStore();
+          if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();   // the brief's weather
         }
         done();
       }).withFailureHandler(done).getTafs(ids);
@@ -3261,6 +3280,7 @@
       try { localStorage.setItem(RWY_KEY, JSON.stringify(rwyGuess)); } catch (e) {}
       if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
       if (atisOpen && atisOpen.l === l) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); }
+      if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();      // the brief's runways
     }).withFailureHandler(function () { rwyPending[l.key] = false; })
       .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, key: l.key }] });
   }
@@ -4362,15 +4382,111 @@
   var DNEXT_KEY = 'logbookDashNext', dashNextOpen = false;
   try { dashNextOpen = localStorage.getItem(DNEXT_KEY) === '1'; } catch (e) {}
   var DCHEV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  // ----- Briefing at a glance (Dec 15 night). From 4 hours before departure the dropdown's small flight card becomes the
+  //       brief: Departure and Arrival (gate, time, flight category, runway, wind, critical NOTAMs; tap NOTAMs to open them),
+  //       the inbound line as before, captain and layover / next leg, and All Normal when nothing is flagged. It opens by itself
+  //       once per flight at the 4-hour mark; closed after that, it stays closed until the next flight.
+  var BRIEF_MS = 4 * 3600000, BRIEF_KEY = 'logbookBriefOpened', briefOpened = {}, briefAsked = {};
+  try { briefOpened = JSON.parse(localStorage.getItem(BRIEF_KEY) || '{}') || {}; } catch (e) { briefOpened = {}; }
+  function briefOn(l) { return !!l && !l.manual && !l.cx && l.endMs > Date.now() && legDepMs(l) - Date.now() <= BRIEF_MS; }
+  function briefAutoOpen(l) {                          // once per flight, at the 4-hour mark
+    if (!briefOn(l) || briefOpened[l.key]) return;
+    briefOpened[l.key] = Date.now();
+    Object.keys(briefOpened).forEach(function (k) { if (!(briefOpened[k] > Date.now() - 3 * 86400000)) delete briefOpened[k]; });
+    try { localStorage.setItem(BRIEF_KEY, JSON.stringify(briefOpened)); } catch (e) {}
+    if (!dashNextOpen) { dashNextOpen = true; try { localStorage.setItem(DNEXT_KEY, '1'); } catch (e) {} }
+  }
+  function briefFetch(l) {                             // TAFs, NOTAMs and the likely runways for both airports
+    if (!navigator.onLine) return;
+    likelyRwyFetch(l);                                   // (asks only when the TAF wind changed or the guess is 30 min old)
+    if (briefAsked[l.key] && Date.now() - briefAsked[l.key] < 10 * 60000) return;
+    briefAsked[l.key] = Date.now();
+    var redraw = function () { if (view === 'list') refreshDashNext(); };
+    [l.from, l.to].forEach(function (id) { loadNotams(id, redraw); });
+    setTimeout(wxAhead, 0);                              // TAFs (redraws the brief when they arrive)
+  }
+  function briefAp(l, which) {                         // {cat, catTxt, rwy, wind, notams, nCrit}
+    var id = which === 0 ? l.from : l.to, ms = which === 0 ? (myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l)) : l.endMs;
+    var out = { id: id, cat: null, rwy: '', wind: '', nCrit: null };
+    var c = tafCache[id], at = c && c.taf ? tafAt(c.taf, ms) : null;
+    if (at && !at.outside) out.cat = Math.max(at.cat, at.tempoCat || 0);
+    var w = tafWindAt(id, ms);
+    if (w) out.wind = (w.dir === null ? 'VRB' : ('00' + w.dir).slice(-3)) + '/' + ('0' + w.spd).slice(-2) + (w.gust ? 'G' + w.gust : '');
+    var g = rwyGuess[l.key], gv = g && (which === 0 ? g.dep : g.land);
+    if (gv && gv.text) out.rwy = (gv.src === 'ATIS' ? 'RWY ' : 'Likely ') + gv.text;
+    var v = notamView({ which: which, id: id, l: l, rwys: [] });
+    if (v) out.nCrit = notamCritCount(v);
+    return out;
+  }
+  function briefHtml(l, k) {
+    var gi = l.info || {}, bt = barTimes(l), late = myDelay(l), o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    var block = o !== null && i !== null ? (i - o + 1440) % 1440 : 0, flags = 0;
+    if (late) flags++;
+    var sub = [block ? 'Block ' + fmtDur(block) : '', [l.tail, gi.type].filter(Boolean).join(' ')].filter(Boolean).join(' \u00B7 ');
+    var sec = function (which) {
+      var a = briefAp(l, which), t = which === 0 ? bt.dep : bt.arr;
+      if (a.cat !== null && a.cat >= 2) flags++;
+      if (a.nCrit) flags++;
+      var nt = a.nCrit === null ? '' : '<span class="tp ' + (a.nCrit ? 'am' : 'ok') + '" data-brnt="' + which + '">' + (a.nCrit ? a.nCrit + ' NOTAMs' : 'No NOTAMs') + BRIEF_GO + '</span>';
+      var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '">' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
+                a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
+      return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
+        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + t.t + '</span>' : t.t) : '') + '</span>' +
+        (wx ? '<span class="bw">' + wx + '</span>' : '') + nt + '</span>';
+    };
+    var dep = sec(0), arr = sec(1);
+    var ib = ibCardHtml(k), m = ibModel(k, Date.now());
+    if (m && (m.tc === 'am' || m.tc === 'rd' || m.sc === 'rd')) flags++;
+    // captain and what comes next: a layover at the arrival airport, or your next leg out of it
+    var crew = [];
+    var cap = gi.captain && l.pos !== 'CA' ? gi.captain : '';
+    if (cap) { var cr = capOf(cap); crew.push('Capt. <b>' + vEsc(cap) + '</b>' + (cr && cr.r ? ' <span class="cpg ' + cr.r + '">' + capThumb(cr.r) + '</span>' : '')); }
+    for (var nk = k + 1; nk < sched.legs.length; nk++) {
+      var n = sched.legs[nk];
+      if (!n || n.manual) continue;
+      if (n.from === l.to) {
+        var gap = Math.round((legDepMs(n) - l.endMs) / 60000);
+        if (gap > 0 && gap < 4 * 1440) crew.push(gap >= 8 * 60 ? vEsc(l.to) + ' Layover ' + Math.floor(gap / 60) + 'h ' + ('0' + gap % 60).slice(-2) + 'm'
+                                               : 'Next <b>' + vEsc(n.flt) + '</b> In ' + durTxt(gap));
+      }
+      break;
+    }
+    var flt = '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span></span>';
+    return '<button type="button" class="mc fut dcopy ibw brief" data-k="' + k + '"><span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
+      '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' + delayChip(l) + '</span><span class="tm">' + vEsc(sub) + '</span></span>' + flt +
+      dep + arr + ib + (crew.length ? '<span class="bsec"><span class="bw bc">' + crew.join(' \u00B7 ') + '</span></span>' : '') +
+      (!flags ? '<span class="ballok">' + CHECK_SVG + 'All Normal</span>' : '') + '</button>';
+  }
+  var BRIEF_GO = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 5.4 15.2 12l-6.6 6.6L10 20l8-8-8-8z"/></svg>';
+  // the brief needs the phone's saved NOTAMs, TAFs, runway guesses and FlightAware answers, which load a moment after the
+  // dashboard first draws: until then (and if anything in it ever fails) the small card shows, then the brief replaces it
+  var briefRetry = 0;
+  function briefReady() { return typeof notamCache === 'object' && !!notamCache && !!tafCache && !!rwyGuess && !!ibData; }
+  function dashNextCard(nk) {
+    if (nk < 0) return '';
+    var l = sched.legs[nk];
+    if (briefOn(l)) {
+      if (briefReady()) {
+        try { briefFetch(l); return briefHtml(l, nk); } catch (e) { console.log('brief: ' + e); }
+      } else if (!briefRetry) briefRetry = setTimeout(function () { briefRetry = 0; if (view === 'list') refreshDashNext(); }, 300);
+    }
+    return cardHtml(l, nk).replace(/<span class="pill[^"]*">[^<]*<\/span>/, '').replace(/\bnextUp\b/, 'dcopy');
+  }
   function dashNextHtml(nk) {
-    var card = nk >= 0 ? cardHtml(sched.legs[nk], nk).replace(/<span class="pill[^"]*">[^<]*<\/span>/, '').replace(/\bnextUp\b/, 'dcopy') : '';
+    if (nk >= 0) briefAutoOpen(sched.legs[nk]);
+    var card = dashNextCard(nk);
     return '<div class="dnx' + (dashNextOpen && card ? ' open' : '') + '"><div class="dnxIn">' + card + '</div></div>';
   }
   function refreshDashNext() {                       // countdown and inbound kept current, like the card below
     var d = listView.querySelector('.dash .dnx .dnxIn');
     if (!d || dashEdit >= 0) return;
     var nk = nextFlightIndex();
-    d.innerHTML = nk >= 0 ? cardHtml(sched.legs[nk], nk).replace(/<span class="pill[^"]*">[^<]*<\/span>/, '').replace(/\bnextUp\b/, 'dcopy') : '';
+    if (nk >= 0 && briefOn(sched.legs[nk]) && !briefOpened[sched.legs[nk].key]) {   // just reached the 4-hour mark: open it
+      briefAutoOpen(sched.legs[nk]);
+      var x = listView.querySelector('.dash .dnx'), ch = listView.querySelector('.dash .dchev');
+      if (x) x.classList.add('open'); if (ch) ch.classList.add('up');
+    }
+    d.innerHTML = dashNextCard(nk);
   }
   function toggleDashNext() {
     dashNextOpen = !dashNextOpen;
@@ -4564,6 +4680,16 @@
   listView.addEventListener('click', function (e) {
     var b = e.target.closest('button'), dash = e.target.closest('.dash');
     if (dash && b && b.dataset.act === 'dnext') { toggleDashNext(); return; }
+    var bn = e.target.closest('[data-brnt]');
+    if (bn && dash && dashEdit < 0) {                                  // the brief's NOTAMs: straight to that airport's NOTAMs
+      var which = +bn.dataset.brnt;
+      openLeg(+bn.closest('[data-k]').dataset.k);
+      setTimeout(function () {
+        openAtis(which);
+        if (atisOpen) { atisOpen.mode = 'notams'; atisOpen.slide = 'inR'; renderNotams(); window.scrollTo(0, 0); }
+      }, 60);
+      return;
+    }
     if (dash && b && b.dataset.k !== undefined && dashEdit < 0) { openLeg(+b.dataset.k); return; }
     if (dash) {
       var slots = dashSlots();
@@ -5849,6 +5975,9 @@
            '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + 'NOTAMs<span class="ncount" hidden></span></button></div>';
   }
   function notamBarHtml() { return atisStripHtml('atis', false); }
+  function notamCritCount(v) {                        // the amber (critical) NOTAMs a page shows up front (the badge, the brief)
+    return (v.inUse.length ? v.mine : v.other).filter(notamHot).length + v.ad.filter(function (m) { return /Closed/.test(m.t); }).length;
+  }
   function updateNotamBtn() {
     var b = atisPanel.querySelector('.aseg .ncount');
     if (!b || !atisOpen) return;
@@ -5856,7 +5985,7 @@
     if (!v) { b.hidden = true; return; }
     // Dec 15 night: the badge counts only the critical (amber) NOTAMs the page shows: amber runway items for the runways listed
     // (in use / picked; all runways when none are known) + closed airport items. None = no badge.
-    var n = (v.inUse.length ? v.mine : v.other).filter(notamHot).length + v.ad.filter(function (m) { return /Closed/.test(m.t); }).length;
+    var n = notamCritCount(v);
     b.hidden = !n; b.textContent = n || ''; b.classList.remove('zero');
   }
   function renderNotams() {
