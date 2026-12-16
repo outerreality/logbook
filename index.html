@@ -2293,6 +2293,9 @@
   // ----- Approach Type: buttons show when the Approach switch is on. Tap one or more; tap again to unselect.
   //       Dec 15: each type can carry a runway ('ILS 28L', several joined: 'ILS 28L, RNAV 28R'). The Runway line under
   //       the row follows the type tapped last (appActive). The number only shows when it's more than the approaches picked.
+  // Dec 15 night: the runway line is switched OFF while FlightAware's landing runway fills it in (server: faRunwayPass_ in
+  // FlightAware.gs). Everything below stays; set this back to true to bring the picker back.
+  var APR_RWY_PICK = false;
   var APP_ORDER = ['ILS', 'RNAV', 'VOR'], appActive = '', appRwyAll = false, appRwyLegKey = null, appChanged = false;
   var appRwyEl = byId('appRwy');
   function appRwyNorm(x) { var m = /^0?([1-9]|[12]\d|3[0-6])([LCR]?)$/.exec(String(x || '').toUpperCase().trim()); return m ? m[1] + m[2] : ''; }
@@ -2410,7 +2413,7 @@
     var w = appRwyWhere(), lk = w.key + '|' + w.id;
     if (lk !== appRwyLegKey) { appRwyLegKey = lk; appRwyAll = false; appActive = ''; }
     var list = appEntries(apptypeEl.value);
-    var d = appEl.checked && list.length ? appRwyData() : null;
+    var d = APR_RWY_PICK && appEl.checked && list.length ? appRwyData() : null;
     if (!d || !d.ends.length) { appRwyEl.classList.remove('show'); appRwyEl.innerHTML = ''; return; }
     if (!list.some(function (e) { return e.t === appActive; })) appActive = list[list.length - 1].t;
     var cur = list.filter(function (e) { return e.t === appActive; })[0].r, few = d.ends.length <= 4;
