@@ -1301,7 +1301,7 @@
   var liveAuto = false;                 // a flight that logs itself, shown logged: Landing, Approach and Actual stay live (AutoLog.gs)
   function lockedLook() { return formLocked && !liveAuto; }
   // Dec 15: on a self-logged flight that's Final, Landing and Approach settle to their value (Day / Night / None, 1 · ILS / None).
-  // Tap a settled one: "Update?"; tap again: the switch comes back; using it settles it again. rowSettle[r]: 'ask' / 'open'.
+  // Tap a settled one: the switch comes back (Dec 19: no "Update?" step); using it settles it again. rowSettle[r]: 'open'.
   var rowSettle = {}, rowAskTimer = null;
   function rowState(r) {                              // Dec 19: every self-logging flight settles, Final or not (upcoming ones too)
     if (editing) return null;
@@ -2672,10 +2672,7 @@
   [['land', landRowEl], ['app', appRowEl]].forEach(function (p) {
     p[1].addEventListener('click', function () {
       var st = rowState(p[0]);
-      if (st === 'settled') {
-        rowSettle = {}; rowSettle[p[0]] = 'ask';
-        clearTimeout(rowAskTimer); rowAskTimer = setTimeout(rowsSettle, 4000);     // left alone: settles back
-      } else if (st === 'ask') { rowSettle[p[0]] = 'open'; clearTimeout(rowAskTimer); }
+      if (st === 'settled') { rowSettle = {}; rowSettle[p[0]] = 'open'; clearTimeout(rowAskTimer); }   // Dec 19: no "Update?" step: one tap = the switch
       else return;
       updateLanding(); updateApp();
     });
@@ -2688,7 +2685,8 @@
   }, true);
   // using the switch settles it (Approach turned on stays open for ILS / RNAV / VOR until you tap elsewhere)
   landEl.addEventListener('change', function () {
-    if (rowSettle.land === 'open' && (!landEl.checked || landAuto)) setTimeout(rowsSettle, 350);
+    // Dec 19: also when turned on with no Day / Night buttons showing (an upcoming flight: Day / Night comes with the times)
+    setTimeout(function () { if (rowSettle.land === 'open' && (!landEl.checked || landAuto || !landPickEl.classList.contains('show'))) rowsSettle(); }, 350);
   });
   Array.prototype.forEach.call(landPickEl.querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () { if (rowSettle.land === 'open') setTimeout(rowsSettle, 350); });
@@ -3666,9 +3664,9 @@
     }
     var gl = [gateLine('Departure', info.gateOut), gateLine('Arrival', info.gateIn)].filter(Boolean);
     if (gl.length) infoRow('Gates', gl);
-    groundRow(l);                                     // Dec 19: right under Gates
     var tl = [info.termOut ? gateLine('Departure', { e: info.termOut }) : null, info.termIn ? gateLine('Arrival', { e: info.termIn }) : null].filter(Boolean);
     if (tl.length) infoRow('Terminals', tl);          // only when FlightAware has them
+    groundRow(l);                                     // Dec 19: under Gates / Terminals
     var past = l.endMs <= Date.now();                 // after the flight: no meal or weather
     if (info.type) infoRow('Aircraft', [info.type]);
     if (info.captain && l.pos !== 'CA') captainRow(l);   // not shown when you're the captain; ratings + notes (Dec 14)
