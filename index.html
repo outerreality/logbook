@@ -2035,6 +2035,7 @@
       mode = '';
       var t = e.target;
       if (e.touches.length !== 1 || (t === document.activeElement && /^(INPUT|TEXTAREA)$/.test(t.tagName))) { mode = 'skip'; return; }
+      if (t.tagName === 'INPUT' && t.type === 'range') { mode = 'skip'; return; }      // Dec 19: a slider (Enroute Map) drags sideways
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
     }, { passive: true, capture: true });
     document.addEventListener('touchmove', function (e) {
@@ -5032,10 +5033,15 @@
         var col = a.k === 'ice' ? RMAP_C.ice : RMAP_C[a.lv] || RMAP_C.m;
         var d = 'M' + a.p.map(function (q) { return P(q[0], q[1]).join(','); }).join('L') + 'Z';
         h += '<path d="' + d + '" fill="' + col + '" fill-opacity=".07" stroke="' + col + '" stroke-width="1.4" stroke-dasharray="6 4" stroke-linejoin="round"/>';
-        var clo = 0, top = -90; a.p.forEach(function (q) { clo += q[1]; if (q[0] > top) top = q[0]; }); clo /= a.p.length;
-        var q = P(top, clo), lx = Math.max(40, Math.min(W - 40, q[0])), ly = q[1] - 17;            // just above the outline
-        if (ly < 14) ly = q[1] + 14;
-        if (lx > 0 && lx < W && ly > 10 && ly < H - 14) {
+        // label: above the outline when that's on the map, else just inside the part of the outline you can see
+        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        a.p.forEach(function (pq) { var sq = P(pq[0], pq[1]); x0 = Math.min(x0, sq[0]); x1 = Math.max(x1, sq[0]); y0 = Math.min(y0, sq[1]); y1 = Math.max(y1, sq[1]); });
+        var vx0 = Math.max(0, x0), vx1 = Math.min(W, x1), vy0 = Math.max(0, y0), vy1 = Math.min(H, y1);
+        var lx = Math.max(48, Math.min(W - 48, (vx0 + vx1) / 2)), ly;
+        if (y0 - 17 >= 12) ly = y0 - 17;                                                              // above the outline
+        else ly = Math.max(16, vy0 + 16);                                                              // inside its visible top
+        if (ly > H - 16) ly = H - 16;
+        if (vx1 > vx0 && vy1 > vy0) {
           labels += '<text x="' + lx + '" y="' + ly + '" fill="' + col + '" font-size="10.5" font-weight="700" text-anchor="middle">' + vEsc(a.nm) + '</text>' +
                     '<text x="' + lx + '" y="' + (ly + 11) + '" fill="#98A1B0" font-size="10" text-anchor="middle">' + vEsc(a.al) + '</text>';
         }
