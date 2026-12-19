@@ -305,8 +305,12 @@
   .tarr { flex: 1; display: flex; align-items: center; margin: 0 10px 12px; }
   .tarr span { flex: 1; height: 1px; background: var(--line-strong); }
   .tarr svg { width: 9px; height: 9px; fill: var(--line-strong); }
-  .tt { text-align: right; padding-left: 8px; margin-left: 13px; border-left: 1px solid var(--line); border-radius: 0; }   /* divider centred: same gap each side (Total hugs its number) */
-  .fc .tt input[type=text] { field-sizing: content; min-width: 1.6em; width: auto; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; text-align: right; }
+  /* Total keeps its old footprint (so Out / In sit where they always did); inside it the divider is a grid column with
+     equal space each side, between In's Z and the Total digits, whatever the Total's width */
+  .tt { flex: none; width: calc(23px + 2.55 * 34px); display: grid; grid-template-columns: 1fr 1px 1fr auto; grid-template-rows: auto auto; text-align: right; border-radius: 0; }
+  .tt::before { content: ''; grid-column: 2; grid-row: 1 / 3; background: var(--line); }
+  .tt > label { grid-column: 4; grid-row: 1; }
+  .fc .tt input[type=text] { grid-column: 4; grid-row: 2; padding-left: 0; margin-left: -2px; field-sizing: content; min-width: 1.6em; width: auto; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; text-align: right; }
   .ti input:focus, .tt input:focus { box-shadow: 0 2px 0 var(--primary); }
   #f:not(.locked) .thr input:disabled:not(.chg) { opacity: .45; }              /* Edit This Flight: block times aren't stored */
   /* Landing and Approach: label, then the value or the Day/Night and ILS/RNAV/VOR buttons, then the switch */
