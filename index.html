@@ -305,8 +305,8 @@
   .tarr { flex: 1; display: flex; align-items: center; margin: 0 10px 12px; }
   .tarr span { flex: 1; height: 1px; background: var(--line-strong); }
   .tarr svg { width: 9px; height: 9px; fill: var(--line-strong); }
-  .tt { text-align: right; padding-left: 16px; margin-left: 6px; border-left: 1px solid var(--line); border-radius: 0; }
-  .fc .tt input[type=text] { width: 2.55em; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; text-align: right; }
+  .tt { text-align: right; padding-left: 8px; margin-left: 13px; border-left: 1px solid var(--line); border-radius: 0; }   /* divider centred: same gap each side (Total hugs its number) */
+  .fc .tt input[type=text] { field-sizing: content; min-width: 1.6em; width: auto; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; text-align: right; }
   .ti input:focus, .tt input:focus { box-shadow: 0 2px 0 var(--primary); }
   #f:not(.locked) .thr input:disabled:not(.chg) { opacity: .45; }              /* Edit This Flight: block times aren't stored */
   /* Landing and Approach: label, then the value or the Day/Night and ILS/RNAV/VOR buttons, then the switch */
@@ -474,6 +474,16 @@
   @keyframes flapIn { from { transform: perspective(320px) rotateX(90deg); filter: brightness(.45); } to { transform: perspective(320px) rotateX(0); filter: brightness(1); } }
   @keyframes flapHide { from { visibility: visible; } to { visibility: hidden; } }
   @keyframes flapShow { from { visibility: hidden; } to { visibility: visible; } }
+  /* the same flip over a time box (a logged flight's times that changed when its fresh copy arrives; see flapInput) */
+  .ifl { position: absolute; pointer-events: none; overflow: visible; }
+  .ifl > .cv { visibility: hidden; }
+  .ifl > .fl { position: absolute; left: 0; top: 0; width: 100%; text-align: inherit; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
+  .ifl > .fl.t { clip-path: inset(-2px -4px 50% -4px); }
+  .ifl > .fl.b { clip-path: inset(50% -4px -2px -4px); }
+  .ifl > .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
+  .ifl > .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
+  .ifl > .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
+  .ifl > .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
   .mc .tm, #infoPanel .clk, .ibt { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #legTitle .ap small em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
   #legTitle .ap + svg { vertical-align: .3em; translate: 0 .161em; }   /* centred on the airport codes (translate: no pixel snapping) */
@@ -1623,6 +1633,61 @@
     return anyOther;
   }
   // A leg that is already in the logbook: show what was logged, read-only. Undo This Flight can then remove it.
+  // Each logged flight's row is kept on the phone (logbookLoggedCache) until the flight leaves the schedule, so it shows
+  // at once; the fresh copy is still asked for every time, and any time that changed flips over to the new value.
+  var LOGGED_KEY = 'logbookLoggedCache', loggedCache = {};
+  try { loggedCache = JSON.parse(localStorage.getItem(LOGGED_KEY) || '{}') || {}; } catch (e) { loggedCache = {}; }
+  function storeLoggedCache() { try { localStorage.setItem(LOGGED_KEY, JSON.stringify(loggedCache)); } catch (e) {} }
+  function cacheLogged(key, res) { if (!key || !res) return; if (res.found) loggedCache[key] = res; else delete loggedCache[key]; storeLoggedCache(); }
+  function pruneLoggedCache() {                        // flights no longer in the schedule are forgotten
+    var keep = {}, n = 0;
+    sched.legs.forEach(function (l) { if (l.key && l.logged && loggedCache[l.key]) keep[l.key] = loggedCache[l.key]; });
+    Object.keys(loggedCache).forEach(function (k) { if (!keep[k]) n++; });
+    if (n) { loggedCache = keep; storeLoggedCache(); }
+    clearTimeout(prefetchTimer); prefetchTimer = setTimeout(prefetchLogged, 3000);
+  }
+  var prefetchTimer = null, prefetchBusy = false;
+  function prefetchLogged() {                          // quietly fetch logged flights not kept yet, one at a time
+    if (prefetchBusy || !navigator.onLine) return;
+    var l = null;
+    sched.legs.some(function (x) { if (x.key && x.logged && !x.manual && !x._noRow && !loggedCache[x.key]) { l = x; return true; } return false; });
+    if (!l) return;
+    prefetchBusy = true;
+    google.script.run
+      .withSuccessHandler(function (res) { prefetchBusy = false; if (res && res.found) cacheLogged(l.key, res); else l._noRow = 1; prefetchTimer = setTimeout(prefetchLogged, 300); })
+      .withFailureHandler(function () { prefetchBusy = false; })
+      .getLoggedFlight({ ldate: l.ldate, from: l.from, to: l.to, occ: l.occ || 0 });
+  }
+  var FLAP_FIELDS = ['blockout', 'blockin', 'total', 'night', 'actual'];
+  function flapSnap() { var o = {}; FLAP_FIELDS.forEach(function (n) { var el = form.elements[n]; if (el) o[n] = el.value; }); return o; }
+  function flapChanged(before) {
+    var n = 0;
+    FLAP_FIELDS.forEach(function (name) {
+      var el = form.elements[name];
+      if (el && el.value !== before[name]) flapInput(el, before[name], Math.min(n++, 10) * 30);
+    });
+  }
+  // The split-flap flip over a time box: a copy of the old and new text sits over the box while it turns.
+  function flapInput(el, old, delay) {
+    var par = el.parentNode; if (!par || !el.offsetWidth) return;
+    if (el._ifl) { clearTimeout(el._iflT); el._ifl.remove(); }
+    if (getComputedStyle(par).position === 'static') par.style.position = 'relative';
+    var cs = getComputedStyle(el), pr = par.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var sp = document.createElement('span'), now = el.value || '', esc = function (t) { return String(t || '\u00A0').replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    sp.className = 'ifl';
+    ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'color', 'textAlign', 'paddingLeft', 'paddingRight'].forEach(function (k) { sp.style[k] = cs[k]; });
+    var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0, bt = parseFloat(cs.borderTopWidth) || 0, bl = parseFloat(cs.borderLeftWidth) || 0;
+    sp.style.left = (r.left - pr.left + bl) + 'px'; sp.style.top = (r.top - pr.top + bt + padT) + 'px';
+    sp.style.width = (el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) + 'px';
+    sp.style.boxSizing = 'content-box';
+    var h = el.clientHeight - padT - padB; sp.style.height = h + 'px'; sp.style.lineHeight = h + 'px';
+    var half = function (cls, t) { return '<span class="fl ' + cls + '" aria-hidden="true">' + esc(t) + '</span>'; };
+    sp.innerHTML = '<span class="cv">' + esc(now) + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
+    sp.style.setProperty('--fd', delay + 'ms');
+    par.appendChild(sp); el._ifl = sp; el.style.color = 'transparent';
+    el._iflT = setTimeout(function () { el.style.color = ''; sp.remove(); el._ifl = null; }, delay + FLAP_MS + 40);
+  }
+  // A leg that is already in the logbook: show what was logged, read-only. Undo This Flight can then remove it.
   function showLoggedLeg(l) {
     unsaved = false;
     var token = ++viewToken;
@@ -1633,19 +1698,34 @@
     clearHints();
     setFormLocked(true);
     renderLeg();
+    var shown = null;
+    function show(res) {
+      loadFlightIntoForm(res, l);
+      viewed = res;
+      if (l.al) autoLive(l, res);
+      updateActionButtons();
+      if (pendingUpdate === l.key) pendingUpdate = '';
+      if (l.timesUpdated && l.posted) { setFormLocked(false); enterEdit(res, l); }   // new times: straight into update mode
+    }
+    if (loggedCache[l.key]) { shown = loggedCache[l.key]; show(shown); }          // the kept copy, at once
     google.script.run
       .withSuccessHandler(function (res) {
         if (token !== viewToken) return;
-        if (!res.found) { l.logged = false; applyLeg(sched.i); return; }      // not actually in the logbook after all
+        if (!res.found) { cacheLogged(l.key, res); l.logged = false; applyLeg(sched.i); return; }      // not actually in the logbook after all
+        cacheLogged(l.key, res);
+        if (!shown) { show(res); return; }
+        if (JSON.stringify(shown) === JSON.stringify(res)) return;               // nothing changed
+        var a = document.activeElement;
+        if (editing || (a && a !== document.body && form.contains(a) && a.tagName === 'INPUT')) { viewed = res; return; }   // busy on the card: leave it be
+        var before = flapSnap();
         loadFlightIntoForm(res, l);
         viewed = res;
         if (l.al) autoLive(l, res);
         updateActionButtons();
-        if (pendingUpdate === l.key) pendingUpdate = '';
-        if (l.timesUpdated && l.posted) { setFormLocked(false); enterEdit(res, l); }   // new times: straight into update mode
+        flapChanged(before);
       })
       .withFailureHandler(function (err) {
-        if (token !== viewToken) return;
+        if (token !== viewToken || shown) return;      // no signal: the kept copy stays
         var pill = legTop.querySelector('.pill'); if (pill) pill.textContent = 'Could Not Load';
       })
       .getLoggedFlight({ ldate: l.ldate, from: l.from, to: l.to, occ: l.occ || 0 });
@@ -2645,6 +2725,7 @@
           var l = legByKey(k);
           if (l && res) {
             if (res.logged) { l.logged = true; delete l.pend; } else if (res.pend) l.pend = res.pend;
+            if (res.flight && res.flight.found) cacheLogged(k, res.flight);
             if (res.flight && res.flight.found && l === sched.legs[sched.i] && viewed) viewed = res.flight;   // Undo checks the row as it is now
             try { saveSchedCopy(); } catch (e) {}
           }
@@ -3734,6 +3815,7 @@
       if (prev && prev.info && l.info && prev.info.wx) l.info.wx = prev.info.wx;
     });
     sched.legs = [NEW_FLIGHT].concat(res.legs); sched.note = res.message || '';
+    pruneLoggedCache();
     var idx = -1;
     sched.legs.forEach(function (l, k) { if (l.key === old.key) idx = k; });
     if (idx < 0) { idx = 0; cleanSnap = null; }        // that flight is gone: don't file what's on the form under New Flight
@@ -5260,6 +5342,7 @@
     schedBar.style.display = 'flex';
     prevLeg.style.visibility = ''; nextLeg.style.visibility = '';
     sched.legs = [NEW_FLIGHT].concat(legs); sched.note = note || '';
+    pruneLoggedCache();
     sched.i = defaultLeg();                            // a just-flown flight to log, or your next upcoming flight
     var pristine = !totalEl.value && !outEl.value && !inEl.value && !toEl.value && !tailEl.value;
     if (pristine && !editing) applyLeg(sched.i); else renderLeg();
