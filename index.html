@@ -5418,7 +5418,7 @@
     void el.offsetHeight;
     var ms = Math.round(Math.min(420, Math.max(220, 180 + Math.abs(to - from) * 0.18))), cv = ms + 'ms cubic-bezier(.3,.7,.2,1)';
     el.style.transition = 'height ' + cv + ', margin-top ' + cv + ', margin-bottom ' + cv + ', opacity ' + Math.round(ms * 0.8) + 'ms ease';
-    el.style.height = to + 'px'; el.style.opacity = open ? '1' : '0';
+    el.style.height = to + 'px'; if (open) el.style.opacity = '1';   // closing: no fade (it left an empty space shrinking); the clip hides it
     el.style.marginTop = open ? mt : '0px'; el.style.marginBottom = open ? mb : '0px';
     setTimeout(end, ms + 40);
   }
