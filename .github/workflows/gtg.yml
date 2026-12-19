@@ -1,0 +1,40 @@
+# GTG turbulence grid for the logbook app's Ride Outlook. Every 2 hours (and whenever wx/ or this file changes):
+# download the needed layers of NOAA's newest GTG run, shrink them to a 0.5 degree grid (wx/gtg_build.py) and publish
+# gtg.json + gtg.bin.gz to the "wx" branch (replaced every run, so the repo never grows). RideOutlook.gs reads them.
+name: GTG Turbulence Grid
+on:
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wx/**', '.github/workflows/gtg.yml']
+permissions:
+  contents: write
+concurrency:
+  group: gtg
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wx
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install --quiet pygrib numpy
+      - name: Build the grid
+        run: python wx/gtg_build.py out
+      - name: Publish to the wx branch
+        run: |
+          cd out
+          git init -q -b wx
+          git config user.name "logbook-gtg"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "GTG $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wx
