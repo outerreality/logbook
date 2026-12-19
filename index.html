@@ -2484,8 +2484,17 @@
     var l = sched.legs.length ? sched.legs[sched.i] : null;
     return !!(l && !l.manual && !l.logged && !l.skipped && !editing && !(l.posted && l.endMs <= Date.now()) && !outEl.value && !inEl.value);
   }
+  // Dec 19: before the times post, Day / Night is estimated from the flight's scheduled / estimated times (shown only; what's
+  // logged is still worked out from the real times once they post)
+  function landEstimate() {
+    if (!timesComing()) return '';
+    var l = sched.legs[sched.i], o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
+    if (o === null || i === null || !l.date) return '';
+    var r = phoneNight(l.date, o, i, String(l.from || '').toUpperCase(), String(l.to || '').toUpperCase());
+    return r && r.ok ? r.landing : '';
+  }
   function updateLanding() {
-    var on = landEl.checked, k = landKind();
+    var on = landEl.checked, k = landKind() || landEstimate();
     var picking = on && !landAuto && !lockedLook() && (!timesComing() || landPickForced);   // the Day / Night buttons show instead
     landLabel.textContent = !on ? (lockedLook() ? 'None' : '') : picking ? '' : ({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || '';
     landLabel.classList.toggle('z', !on);
