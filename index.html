@@ -1131,6 +1131,7 @@
   #f .fsw.settled { cursor: pointer; }
   #f .fsw.settled .sv { color: var(--text); } #f .fsw.settled .sv.z { color: var(--muted); opacity: .6; font-weight: 500; }
   #f .fsw.ask .sv { color: var(--primary); }
+  #f .fsw.settled .sv.est { color: var(--muted); opacity: .6; font-weight: 500; }   /* Dec 19: pre-set landing / approach, grey like the estimated times until they post */
   .fr.hl { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
   .svk { display: inline-block; width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; opacity: 0; transition: opacity .3s; }
   .svk svg { display: block; width: 100%; height: 100%; fill: var(--ok); }
@@ -2500,6 +2501,7 @@
     landLabel.classList.toggle('z', !on);
     var st = rowState('land');
     if (st === 'settled' || st === 'ask') landLabel.textContent = st === 'ask' ? 'Update?' : on ? (({ day: 'Day', night: 'Night', both: 'Day + Night' })[k] || 'Day') : 'None';
+    landLabel.classList.toggle('est', st === 'settled' && on && timesComing());
     rowLook(landRowEl, st);
     // No Day/Night buttons while this flight's times are still to come from the schedule: the switch says "Landing"
     // and becomes Day or Night Landing by itself once the times post.
@@ -2570,6 +2572,7 @@
       appLabel.textContent = st === 'ask' ? 'Update?' : appEl.checked ? appText(n, apptypeEl.value) : 'None';
       appLabel.classList.toggle('z', st === 'settled' && !appEl.checked);
     }
+    appLabel.classList.toggle('est', st === 'settled' && appEl.checked && timesComing());   // Dec 19: pre-set approach grey too
     rowLook(appRowEl, st);
     var sel = appTypes();
     Array.prototype.forEach.call(appTypesEl.querySelectorAll('button'), function (b) {
