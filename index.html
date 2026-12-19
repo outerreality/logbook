@@ -610,6 +610,8 @@
   .rsec .rdt .rdw { font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; }
   .rsec .rda { display: block; font-size: 12px; color: var(--text); opacity: .82; line-height: 17px; }
   .rsec .rds, .rsec .rdp { display: block; font-size: 11.5px; color: var(--muted); line-height: 16px; }
+  .rsec .rds.rdph { margin-top: 2px; font-weight: 600; letter-spacing: .02em; }
+  .rsec .rdp { color: var(--text); opacity: .82; font-size: 12px; line-height: 17px; }
   .bwx { position: absolute; display: flex; gap: 9px; align-items: center; left: 55%; top: 16px; pointer-events: none; }
   .wg { position: relative; display: inline-block; width: 22px; height: 22px; color: var(--text); }
   .wg svg { width: 22px; height: 22px; display: block; overflow: visible; }
@@ -4843,9 +4845,10 @@
     var g = r.segs[i];
     if (!g) return '';
     var pr = (r.pireps || []).filter(function (p) { return p.m >= g.a && p.m <= g.b; });
+    var isP = g.src === 'PIREP';                         // Dec 19: a PIREP segment just lists its reports under one "PIREPs" label
     return '<span class="rdi"><i class="rdc ' + g.lv + '"></i><span class="rdb"><span class="rdt"><span>' + vEsc(g.t) + '</span><span class="rdw">' + rideHm(g.a) + '\u2013' + rideHm(g.b) + '</span></span>' +
-      (g.al ? '<span class="rda">' + vEsc(g.al) + '</span>' : '') + '<span class="rds">' + vEsc(g.src) + '</span>' +
-      pr.map(function (p) { return '<span class="rdp">PIREP \u00B7 ' + vEsc(p.t) + '</span>'; }).join('') + '</span></span>';
+      (g.al && !isP ? '<span class="rda">' + vEsc(g.al) + '</span>' : '') + (!isP ? '<span class="rds">' + vEsc(g.src) + '</span>' : '') +
+      (pr.length ? '<span class="rds rdph">' + (pr.length > 1 ? 'PIREPs' : 'PIREP') + '</span>' + pr.map(function (p) { return '<span class="rdp">' + vEsc(p.t) + '</span>'; }).join('') : '') + '</span></span>';
   }
   function rideSecHtml(l) {
     var r = rideCache[l.key];
