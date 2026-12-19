@@ -5001,6 +5001,14 @@
       '<div class="rmBarW"><div class="rmBar">' + segs + '</div><div class="rmPh"></div></div><div class="rmTk">' + tk + '</div>';
     drawRideMap();
   }
+  var rmapCtx = null;
+  function rmapTextW(txt, font) {                         // label width on the map (the app's font), for keeping labels apart
+    try {
+      if (!rmapCtx) rmapCtx = document.createElement('canvas').getContext('2d');
+      rmapCtx.font = font + ' ' + getComputedStyle(document.body).fontFamily;
+      return rmapCtx.measureText(String(txt || '')).width;
+    } catch (e) { return String(txt || '').length * 6; }
+  }
   function rmapAt(mp, t) {                                // the aircraft at t minutes after takeoff
     var pr = mp.prof, i = 0;
     while (i < pr.length - 2 && pr[i + 1][0] < t) i++;
@@ -5026,7 +5034,7 @@
     if (rmap.layers.adv && mp.adv) {
       var gAt = null;
       mp.adv.forEach(function (a) { if (a.at && (gAt === null || Math.abs(a.at - ms) < Math.abs(gAt - ms))) gAt = a.at; });
-      var labels = '';
+      var labels = '', placed = [];
       mp.adv.forEach(function (a) {
         var live = a.at ? a.at === gAt : (ms >= a.from - 900000 && ms <= a.to + 900000);
         if (!live || at.ft < a.lo - 500 || at.ft > a.hi + 500) return;
@@ -5042,8 +5050,20 @@
         else ly = Math.max(16, vy0 + 16);                                                              // inside its visible top
         if (ly > H - 16) ly = H - 16;
         if (vx1 > vx0 && vy1 > vy0) {
-          labels += '<text x="' + lx + '" y="' + ly + '" fill="' + col + '" font-size="10.5" font-weight="700" text-anchor="middle">' + vEsc(a.nm) + '</text>' +
-                    '<text x="' + lx + '" y="' + (ly + 11) + '" fill="#98A1B0" font-size="10" text-anchor="middle">' + vEsc(a.al) + '</text>';
+          // never on top of another advisory's label: measure it, then slide it down / up / sideways until it's clear
+          var lw = Math.max(rmapTextW(a.nm, '700 10.5px'), rmapTextW(a.al, '400 10px')) + 8, spot = null;
+          var tries = [[0, 0], [0, 27], [0, -27], [0, 54], [0, -54], [lw * 0.7, 0], [-lw * 0.7, 0], [lw * 0.7, 27], [-lw * 0.7, 27], [0, 81], [0, -81]];
+          for (var ti = 0; ti < tries.length && !spot; ti++) {
+            var cx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, lx + tries[ti][0])), cy = ly + tries[ti][1];
+            if (cy < 14 || cy > H - 16) continue;
+            var bx = [cx - lw / 2, cy - 11, cx + lw / 2, cy + 14];
+            if (!placed.some(function (o) { return bx[0] < o[2] && o[0] < bx[2] && bx[1] < o[3] && o[1] < bx[3]; })) spot = [cx, cy, bx];
+          }
+          if (spot) {
+            placed.push(spot[2]);
+            labels += '<text x="' + spot[0] + '" y="' + spot[1] + '" fill="' + col + '" font-size="10.5" font-weight="700" text-anchor="middle">' + vEsc(a.nm) + '</text>' +
+                      '<text x="' + spot[0] + '" y="' + (spot[1] + 11) + '" fill="#98A1B0" font-size="10" text-anchor="middle">' + vEsc(a.al) + '</text>';
+          }
         }
       });
       h += labels;
@@ -5084,7 +5104,7 @@
     o.innerHTML = h;
     var seg = null;
     (r.segs || []).forEach(function (gg) { if (!seg && t >= gg.a && t <= gg.b) seg = gg; });
-    rmapView.querySelector('.rmT').textContent = rideHm(t) + ' \u00B7 ' + (t === 0 ? 'Takeoff' : at.ft >= 18000 ? 'FL' + ('00' + Math.round(at.ft / 100)).slice(-3) : at.ft.toLocaleString('en-US') + ' Ft');
+    rmapView.querySelector('.rmT').textContent = rideHm(t) + ' \u00B7 ' + (t === 0 ? 'Takeoff' : t >= mp.air ? 'Landing' : at.ft >= 18000 ? 'FL' + ('00' + Math.round(at.ft / 100)).slice(-3) : at.ft.toLocaleString('en-US') + ' Ft');
     var sEl = rmapView.querySelector('.rmS');
     sEl.className = 'rmS ' + (seg ? seg.lv : 'n'); sEl.textContent = seg ? seg.t : '';
     rmapView.querySelector('.rmPh').style.left = (t / Math.max(1, mp.air) * 100) + '%';
