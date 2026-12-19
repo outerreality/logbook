@@ -4864,17 +4864,25 @@
   // long values or labels shrink to fit their box instead of being cut off
   function fitDash(d) {
     if (!d) return;
+    fitDashSizes(d);
+    placeBriefWx(d);
+    // Dec 19: measured while the web font was still loading (first open after an update), the totals came out tiny until
+    // the next redraw. Fit again once the fonts are in and the layout has settled.
+    var again = function () { if (d.isConnected) { fitDashSizes(d); placeBriefWx(d); } };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+    setTimeout(again, 400); setTimeout(again, 1500);
+  }
+  function fitDashSizes(d) {
     d.querySelectorAll('.dstat, .slot').forEach(function (box) {
       ['.v', '.l'].forEach(function (sel) {
         var el = box.querySelector(sel);
         if (!el) return;
         el.style.fontSize = '';
         var size = parseFloat(getComputedStyle(el).fontSize), min = sel === '.v' ? 13 : 9;
+        if (!el.clientWidth) return;                     // not laid out yet: leave it full size
         while (el.scrollWidth > el.clientWidth + 0.5 && size > min) { size -= 0.5; el.style.fontSize = size + 'px'; }
       });
     });
-    placeBriefWx(d);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { placeBriefWx(d); });
   }
   window.addEventListener('resize', function () { placeBriefWx(); });
   function niceNum(s) {                                // "6842:17" -> "6,842:17", "3915" -> "3,915"
@@ -5403,23 +5411,28 @@
   function lbNoMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function lbSlide(el, open, done) {
     var tok = el.lbTok = (el.lbTok || 0) + 1;
+    // Dec 19: the box's full height glides together with its margins, padding and borders (a padded box can't shrink below
+    // its padding otherwise, which left a gap that snapped shut at the end); closing doesn't fade, the clip hides it
+    var EDGE = ['marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'];
+    var css = { marginTop: 'margin-top', marginBottom: 'margin-bottom', paddingTop: 'padding-top', paddingBottom: 'padding-bottom', borderTopWidth: 'border-top-width', borderBottomWidth: 'border-bottom-width' };
     function end() {
       if (tok !== el.lbTok) return;
-      ['transition', 'height', 'overflow', 'opacity', 'boxSizing', 'marginTop', 'marginBottom'].forEach(function (k) { el.style[k] = ''; });
+      ['transition', 'height', 'overflow', 'opacity', 'boxSizing'].concat(EDGE).forEach(function (k) { el.style[k] = ''; });
       if (done) done();
     }
     if (lbNoMotion()) { end(); return; }
-    // Dec 19: the box's own full height (padding and border included) and its margins glide too, so nothing below jumps
-    ['transition', 'height', 'marginTop', 'marginBottom'].forEach(function (k) { el.style[k] = ''; });
-    var cs = getComputedStyle(el), full = el.getBoundingClientRect().height, mt = cs.marginTop, mb = cs.marginBottom;
-    var from = open ? 0 : full, to = open ? full : 0;
-    el.style.transition = 'none'; el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box'; el.style.height = from + 'px';
-    if (open) { el.style.opacity = '0'; el.style.marginTop = '0px'; el.style.marginBottom = '0px'; }
+    ['transition', 'height'].concat(EDGE).forEach(function (k) { el.style[k] = ''; });
+    var cs = getComputedStyle(el), full = el.getBoundingClientRect().height, edge = {};
+    EDGE.forEach(function (k) { edge[k] = cs[k]; });
+    el.style.transition = 'none'; el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
+    el.style.height = (open ? 0 : full) + 'px';
+    if (open) { el.style.opacity = '0'; EDGE.forEach(function (k) { el.style[k] = '0px'; }); }
     void el.offsetHeight;
-    var ms = Math.round(Math.min(420, Math.max(220, 180 + Math.abs(to - from) * 0.18))), cv = ms + 'ms cubic-bezier(.3,.7,.2,1)';
-    el.style.transition = 'height ' + cv + ', margin-top ' + cv + ', margin-bottom ' + cv + ', opacity ' + Math.round(ms * 0.8) + 'ms ease';
-    el.style.height = to + 'px'; if (open) el.style.opacity = '1';   // closing: no fade (it left an empty space shrinking); the clip hides it
-    el.style.marginTop = open ? mt : '0px'; el.style.marginBottom = open ? mb : '0px';
+    var ms = Math.round(Math.min(420, Math.max(220, 180 + full * 0.18))), cv = ms + 'ms cubic-bezier(.3,.7,.2,1)';
+    el.style.transition = ['height'].concat(EDGE.map(function (k) { return css[k]; })).map(function (x) { return x + ' ' + cv; }).join(', ') + ', opacity ' + Math.round(ms * 0.8) + 'ms ease';
+    el.style.height = (open ? full : 0) + 'px';
+    if (open) el.style.opacity = '1';
+    EDGE.forEach(function (k) { el.style[k] = open ? edge[k] : '0px'; });
     setTimeout(end, ms + 40);
   }
   function lbFind(row) { for (var i = 0; i < lbAll.length; i++) if (lbAll[i].row === row) return lbAll[i]; return null; }
