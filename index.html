@@ -341,7 +341,7 @@
   #appRwy.show { display: flex; }
   #f.locked #appRwy { display: none !important; }
   #f.locked.live #appRwy.show { display: flex !important; }
-  #f .fsw.settled #appRwy { display: none !important; }
+  #f .fsw.settled #appRwy, #f.locked.live .fsw.settled #appRwy.show { display: none !important; }
   .arl { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
   .arl .lab { margin-right: auto; font-size: 12.5px; font-weight: 500; color: var(--muted); }
   .arl button, .arg button { flex: none; width: 48px; padding: 5px 0; font-size: 12.5px; font-weight: 600; line-height: normal; color: var(--muted);
@@ -1064,7 +1064,7 @@
   #f.locked.live .fsw .sw { display: block !important; }
   #f.locked.live .fsw .chips.show { display: flex !important; }
   /* Dec 15: settled Landing / Approach on a Final self-logged flight: value only; tap = Update?, tap again = the switch */
-  #f .fsw.settled .sw, #f .fsw.settled .chips { display: none !important; }
+  #f .fsw.settled .sw, #f .fsw.settled .chips, #f.locked.live .fsw.settled .sw, #f.locked.live .fsw.settled .chips.show { display: none !important; }
   #f .fsw.settled { cursor: pointer; }
   #f .fsw.settled .sv { color: var(--text); } #f .fsw.settled .sv.z { color: var(--muted); opacity: .6; font-weight: 500; }
   #f .fsw.ask .sv { color: var(--primary); }
@@ -5405,17 +5405,21 @@
     var tok = el.lbTok = (el.lbTok || 0) + 1;
     function end() {
       if (tok !== el.lbTok) return;
-      el.style.transition = ''; el.style.height = ''; el.style.overflow = ''; el.style.opacity = '';
+      ['transition', 'height', 'overflow', 'opacity', 'boxSizing', 'marginTop', 'marginBottom'].forEach(function (k) { el.style[k] = ''; });
       if (done) done();
     }
     if (lbNoMotion()) { end(); return; }
-    var from = open ? 0 : el.getBoundingClientRect().height;
-    el.style.transition = 'none'; el.style.overflow = 'hidden'; el.style.height = from + 'px';
-    if (open) el.style.opacity = '0';
+    // Dec 19: the box's own full height (padding and border included) and its margins glide too, so nothing below jumps
+    ['transition', 'height', 'marginTop', 'marginBottom'].forEach(function (k) { el.style[k] = ''; });
+    var cs = getComputedStyle(el), full = el.getBoundingClientRect().height, mt = cs.marginTop, mb = cs.marginBottom;
+    var from = open ? 0 : full, to = open ? full : 0;
+    el.style.transition = 'none'; el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box'; el.style.height = from + 'px';
+    if (open) { el.style.opacity = '0'; el.style.marginTop = '0px'; el.style.marginBottom = '0px'; }
     void el.offsetHeight;
-    var to = open ? el.scrollHeight : 0, ms = Math.round(Math.min(420, Math.max(220, 180 + Math.abs(to - from) * 0.18)));
-    el.style.transition = 'height ' + ms + 'ms cubic-bezier(.3,.7,.2,1), opacity ' + Math.round(ms * 0.8) + 'ms ease';
+    var ms = Math.round(Math.min(420, Math.max(220, 180 + Math.abs(to - from) * 0.18))), cv = ms + 'ms cubic-bezier(.3,.7,.2,1)';
+    el.style.transition = 'height ' + cv + ', margin-top ' + cv + ', margin-bottom ' + cv + ', opacity ' + Math.round(ms * 0.8) + 'ms ease';
     el.style.height = to + 'px'; el.style.opacity = open ? '1' : '0';
+    el.style.marginTop = open ? mt : '0px'; el.style.marginBottom = open ? mb : '0px';
     setTimeout(end, ms + 40);
   }
   function lbFind(row) { for (var i = 0; i < lbAll.length; i++) if (lbAll[i].row === row) return lbAll[i]; return null; }
