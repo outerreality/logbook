@@ -172,6 +172,7 @@
   #infoPanel .irow { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
   #infoPanel .irow:first-child { border-top: 0; }
   #infoPanel .ilab { flex: none; width: 84px; color: var(--muted); }
+  #infoPanel .ilab.one { white-space: nowrap; letter-spacing: -.02em; }   /* Dec 19: Ground Time on one line */
   #infoPanel .rwl { display: flex; align-items: baseline; gap: 8px; }
   #infoPanel .rwl .rwk { width: 58px; flex: none; color: var(--muted); font-size: 12.5px; }
   #infoPanel .rwl b { font-weight: 600; }
@@ -3665,6 +3666,7 @@
     }
     var gl = [gateLine('Departure', info.gateOut), gateLine('Arrival', info.gateIn)].filter(Boolean);
     if (gl.length) infoRow('Gates', gl);
+    groundRow(l);                                     // Dec 19: right under Gates
     var tl = [info.termOut ? gateLine('Departure', { e: info.termOut }) : null, info.termIn ? gateLine('Arrival', { e: info.termIn }) : null].filter(Boolean);
     if (tl.length) infoRow('Terminals', tl);          // only when FlightAware has them
     var past = l.endMs <= Date.now();                 // after the flight: no meal or weather
@@ -3688,7 +3690,6 @@
       var times = [localStamp('Release', v.release), v.report ? localStamp('Report', v.report) : null].filter(Boolean);   // local, like all unmarked times
       infoRow('Layover', [v.station + (v.minutes !== null ? ' \u00B7 ' + hm(v.minutes) : '')], times);
     }
-    groundRow(l);
     if (!infoPanel.children.length) {
       var n = document.createElement('div'); n.className = 'none'; n.textContent = 'No Flight Info For This Flight'; infoPanel.appendChild(n);
     }
@@ -3712,10 +3713,11 @@
   function groundCls(gap) { return gap < 45 ? 'grd' : gap < 60 ? 'gam' : ''; }
   function groundRow(l) {
     var g = groundNext(l);
-    if (!g || legDepMs(g.n) <= Date.now()) return;      // only until the next leg leaves
+    if (!g || g.n.endMs <= Date.now()) return;          // Dec 19: until the next leg lands (was: until it leaves)
     var sp = document.createElement('span');
     sp.className = 'gnd ' + groundCls(g.gap); sp.textContent = durTxt(g.gap);
     infoRow('Ground Time', [sp, ' \u00B7 Next ' + g.n.flt]);
+    infoPanel.lastChild.querySelector('.ilab').classList.add('one');
   }
 
   // ===================================================================================================================
@@ -6570,17 +6572,57 @@
     if (o.which === 0) { var d = legDepMs(o.l); return [d - H, d + H / 2]; }
     return [o.l.endMs - H, o.l.endMs + H];
   }
-  // in force at some point in [w0, w1]? (a daily NOTAM only during its daily hours, UTC)
+  // Dec 19: the NOTAM's schedule, read from its text (UTC): "DLY 0830-1430", "WED 1600-1700", "MON-FRI 1900-0200",
+  // "TUE WED THU 1700-0130", "DLY 1300-2300 EXC SAT SUN". -> [{d: [0..6] (Sun = 0) or null = every day, a, b (minutes)}], or null.
+  // Days belong to the START of a window (MON 1900-0200 runs into Tuesday). Read from raw, so copies already on the phone work too.
+  var NS_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  var NS_D = '(?:MON|TUE|WED|THU|FRI|SAT|SUN)', NS_DS = NS_D + '(?:-' + NS_D + ')?', NS_DL = NS_DS + '(?:(?:\\s*,\\s*|\\s+|\\s+AND\\s+|\\s*&\\s*)' + NS_DS + ')*';
+  var NS_T = '\\d{4}-\\d{4}', NS_TL = NS_T + '(?:(?:\\s*,\\s*|\\s+|\\s+AND\\s+)' + NS_T + '(?![\\d-]))*';
+  var NS_RE = new RegExp('\\b(DLY|' + NS_DL + ')(?:\\s+EXC\\s+(' + NS_DL + '))?\\s+(' + NS_TL + ')(?![\\d-])(?:\\s+EXC\\s+(' + NS_DL + '))?', 'g');
+  function nsDays(txt) {
+    var out = [];
+    String(txt).split(/\s*,\s*|\s+AND\s+|\s*&\s*|\s+/).forEach(function (p) {
+      var m = /^([A-Z]{3})(?:-([A-Z]{3}))?$/.exec(p);
+      if (!m) return;
+      var a = NS_DAYS.indexOf(m[1]), b = m[2] ? NS_DAYS.indexOf(m[2]) : a;
+      if (a < 0 || b < 0) return;
+      for (var i = a; ; i = (i + 1) % 7) { if (out.indexOf(i) < 0) out.push(i); if (i === b) break; }
+    });
+    return out;
+  }
+  function notamSched(n) {
+    if (n._sch !== undefined) return n._sch;
+    var raw = String(n.raw || '').toUpperCase().replace(/\s+/g, ' '), list = [], m;
+    NS_RE.lastIndex = 0;
+    while ((m = NS_RE.exec(raw))) {
+      var d = m[1] === 'DLY' ? null : nsDays(m[1]), exc = (m[2] || '') + ' ' + (m[4] || '');
+      if (/[A-Z]/.test(exc)) { var x = nsDays(exc); d = (d || [0, 1, 2, 3, 4, 5, 6]).filter(function (k) { return x.indexOf(k) < 0; }); }
+      (m[3].match(/\d{4}-\d{4}/g) || []).forEach(function (t) {
+        var a = +t.slice(0, 2) * 60 + +t.slice(2, 4), b = +t.slice(5, 7) * 60 + +t.slice(7, 9);
+        if (a < 1440 && b <= 1440 && a !== b) list.push({ d: d, a: a, b: b });
+      });
+    }
+    if (!list.length && n.dly) list.push({ d: null, a: +n.dly[0].slice(0, 2) * 60 + +n.dly[0].slice(2), b: +n.dly[1].slice(0, 2) * 60 + +n.dly[1].slice(2) });
+    try { Object.defineProperty(n, '_sch', { value: list.length ? list : null, enumerable: false, configurable: true }); } catch (e) {}
+    return list.length ? list : null;
+  }
+  // in force at some point in [w0, w1]? (a scheduled NOTAM only during its hours and days, UTC)
   function notamActive(n, w) {
     if (n.s && n.s > w[1]) return false;
     if (n.e && n.e < w[0]) return false;
-    if (!n.dly) return true;
-    var a = +n.dly[0].slice(0, 2) * 60 + +n.dly[0].slice(2), b = +n.dly[1].slice(0, 2) * 60 + +n.dly[1].slice(2);
-    for (var t = w[0]; t <= w[1]; t += 15 * 60000) {
-      var m = new Date(t).getUTCHours() * 60 + new Date(t).getUTCMinutes();
-      if (a <= b ? (m >= a && m < b) : (m >= a || m < b)) return true;
-    }
-    return false;
+    var sch = notamSched(n);
+    if (!sch) return true;
+    var hit = function (t) {
+      var dt = new Date(t), m = dt.getUTCHours() * 60 + dt.getUTCMinutes(), dow = dt.getUTCDay();
+      if ((n.s && t < n.s) || (n.e && t > n.e)) return false;
+      return sch.some(function (g) {
+        var ok = function (k) { return !g.d || g.d.indexOf(k) >= 0; };
+        if (g.a < g.b) return m >= g.a && m < g.b && ok(dow);
+        return (m >= g.a && ok(dow)) || (m < g.b && ok((dow + 6) % 7));    // runs past midnight: the early part belongs to the day before
+      });
+    };
+    for (var t = w[0]; t <= w[1]; t += 5 * 60000) if (hit(t)) return true;
+    return hit(w[1]);
   }
   function rwyNorm(r) { return String(r || '').replace(/^0/, ''); }
   function rwyInUse(r, inUse) {                         // ATIS "4" means 4L and 4R; "28L" only 28L
@@ -6647,10 +6689,25 @@
     var z = function (ms) { var d = new Date(ms); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2) + 'Z'; };
     var day = function (ms) { var d = new Date(ms), y = d.getUTCFullYear(); return M[d.getUTCMonth()] + ' ' + d.getUTCDate() + (y !== new Date().getUTCFullYear() ? ', ' + y : ''); };
     var bits = [];
-    if (n.dly) bits.push('Daily ' + n.dly[0].slice(0, 2) + ':' + n.dly[0].slice(2) + '–' + n.dly[1].slice(0, 2) + ':' + n.dly[1].slice(2) + 'Z');
-    if (n.s && n.s > w[0] && !n.dly) bits.push('From ' + day(n.s) + ' ' + z(n.s));
+    var sch = notamSched(n), hm = function (x) { return ('0' + Math.floor(x / 60) % 24).slice(-2) + ':' + ('0' + x % 60).slice(-2); };
+    if (sch) {                                            // Dec 19: "Wed 16:00–17:00Z", "Mon–Fri 19:00–02:00Z", "Daily 08:30–14:30Z"
+      var DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], parts = [];
+      var dayTxt = function (d) {
+        if (!d || d.length === 7) return 'Daily';
+        var k = d.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });   // Monday first
+        var run = k.every(function (x, i) { return !i || (k[i - 1] + 1) % 7 === x; });
+        return run && k.length > 2 ? DN[k[0]] + '–' + DN[k[k.length - 1]] : k.map(function (x) { return DN[x]; }).join(', ');
+      };
+      sch.forEach(function (g) {
+        var dt = dayTxt(g.d), tt = hm(g.a) + '–' + hm(g.b);
+        var same = parts.filter(function (p) { return p.d === dt; })[0];
+        if (same) same.t.push(tt); else parts.push({ d: dt, t: [tt] });
+      });
+      bits.push(parts.map(function (p) { return p.d + ' ' + p.t.join(', ') + 'Z'; }).join(' · '));
+    }
+    if (n.s && n.s > w[0] && !sch) bits.push('From ' + day(n.s) + ' ' + z(n.s));
     if (!n.e) bits.push('Permanent');
-    if (n.e) bits.push('Until ' + day(n.e) + (n.e - w[1] < 14 * 86400000 && !n.dly ? ' ' + z(n.e) : '') + (n.est ? ' (Est)' : ''));
+    if (n.e) bits.push('Until ' + day(n.e) + (n.e - w[1] < 14 * 86400000 && !sch ? ' ' + z(n.e) : '') + (n.est ? ' (Est)' : ''));
     return bits.join(' · ');
   }
   // the same change on the same runway (e.g. several approaches with raised minimums) becomes one line
