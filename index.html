@@ -5429,9 +5429,11 @@
     if (open) { el.style.opacity = '0'; EDGE.forEach(function (k) { el.style[k] = '0px'; }); }
     void el.offsetHeight;
     var ms = Math.round(Math.min(420, Math.max(220, 180 + full * 0.18))), cv = ms + 'ms cubic-bezier(.3,.7,.2,1)';
-    el.style.transition = ['height'].concat(EDGE.map(function (k) { return css[k]; })).map(function (x) { return x + ' ' + cv; }).join(', ') + ', opacity ' + Math.round(ms * 0.8) + 'ms ease';
+    // closing fades only once the box is mostly shut (the height eases out fast), so the hairline border that can't shrink below one pixel fades with the box
+    var fade = open ? 'opacity ' + Math.round(ms * 0.8) + 'ms ease' : 'opacity ' + Math.round(ms * 0.3) + 'ms ease ' + Math.round(ms * 0.25) + 'ms';
+    el.style.transition = ['height'].concat(EDGE.map(function (k) { return css[k]; })).map(function (x) { return x + ' ' + cv; }).join(', ') + ', ' + fade;
     el.style.height = (open ? full : 0) + 'px';
-    if (open) el.style.opacity = '1';
+    el.style.opacity = open ? '1' : '0';
     EDGE.forEach(function (k) { el.style[k] = open ? edge[k] : '0px'; });
     setTimeout(end, ms + 40);
   }
