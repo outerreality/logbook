@@ -580,6 +580,37 @@
   .bsec .bifr { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bifr .tq { color: var(--text); font-weight: 600; }
   .bsec .tp.nil { color: var(--muted); border-color: var(--line-strong); opacity: .75; }
+  /* Ride Outlook (Dec 19): the Enroute row between Departure and Arrival */
+  .bsec.rsec { --rs: #63C774; --rl: #D9CB4E; --rm: #F08A3C; --rx: #FF6B6B; }
+  .rsec .tp.rl { border-color: var(--rl); color: var(--rl); background: rgba(217, 203, 78, .12); }
+  .rsec .tp.rm { border-color: var(--rm); color: var(--rm); background: rgba(240, 138, 60, .13); }
+  .rsec .tp.rx { border-color: var(--rx); color: var(--rx); background: var(--danger-bg); }
+  .rsec .rbw { display: block; position: relative; margin-top: 4px; padding: 18px 0 15px; }
+  .rsec .rbar { display: flex; height: 20px; border-radius: 6px; overflow: hidden; background: var(--line); }
+  .rsec .rbar.rload { opacity: .5; }
+  .rsec .rsg { display: block; height: 100%; flex: none; position: relative; transition: opacity .2s ease; }
+  .rsec .rsg + .rsg { box-shadow: inset 1.5px 0 0 var(--surface); }
+  .rsec .rsg.s { background: var(--rs); } .rsec .rsg.l { background: var(--rl); } .rsec .rsg.m { background: var(--rm); } .rsec .rsg.x { background: var(--rx); }
+  .rsec .rsg.n { background: repeating-linear-gradient(45deg, #2A313C 0 3px, #3D4553 3px 6px); }
+  .rsec .rbw.sel .rsg { opacity: .42; } .rsec .rbw.sel .rsg.on { opacity: 1; }
+  .rsec .rsel { position: absolute; top: 16px; height: 24px; border: 1.5px solid #FFFFFF; border-radius: 6px; box-sizing: border-box; pointer-events: none; display: none; }
+  .rsec .rbw.sel .rsel { display: block; }
+  .rsec .ric { position: absolute; top: 0; width: 15px; height: 15px; margin-left: -7.5px; }
+  .rsec .ric svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .rsec .ric.l { color: var(--rl); } .rsec .ric.m { color: var(--rm); } .rsec .ric.x { color: var(--rx); } .rsec .ric.n { color: var(--muted); }
+  .rsec .rpp { position: absolute; top: 41px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 6px solid #FFFFFF; }
+  .rsec .rtk { position: absolute; bottom: 0; font-size: 10.5px; line-height: 12px; color: var(--muted); transform: translateX(-50%); }
+  .rsec .rtk::before { content: ''; position: absolute; left: 50%; top: -5px; width: 1px; height: 3px; background: var(--line-strong); }
+  .rsec .rdet { display: block; overflow: hidden; max-height: 0; opacity: 0; margin-top: 0; transition: max-height .25s ease, opacity .2s ease, margin-top .25s ease; }
+  .rsec .rdet.open { max-height: 140px; opacity: 1; margin-top: 6px; }
+  .rsec .rdi { display: flex; gap: 9px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .rsec .rdc { flex: none; width: 4px; border-radius: 2px; align-self: stretch; }
+  .rsec .rdc.s { background: var(--rs); } .rsec .rdc.l { background: var(--rl); } .rsec .rdc.m { background: var(--rm); } .rsec .rdc.x { background: var(--rx); } .rsec .rdc.n { background: var(--line-strong); }
+  .rsec .rdb { flex: 1; min-width: 0; }
+  .rsec .rdt { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text); line-height: 18px; }
+  .rsec .rdt .rdw { font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .rsec .rda { display: block; font-size: 12px; color: var(--text); opacity: .82; line-height: 17px; }
+  .rsec .rds, .rsec .rdp { display: block; font-size: 11.5px; color: var(--muted); line-height: 16px; }
   .bwx { position: absolute; display: flex; gap: 9px; align-items: center; left: 55%; top: 16px; pointer-events: none; }
   .wg { position: relative; display: inline-block; width: 22px; height: 22px; color: var(--text); }
   .wg svg { width: 22px; height: 22px; display: block; overflow: visible; }
@@ -4683,6 +4714,7 @@
   function briefFetch(l) {                             // TAFs, NOTAMs and the likely runways for both airports
     if (!navigator.onLine) return;
     likelyRwyFetch(l);                                   // (asks only when the TAF wind changed or the guess is 30 min old)
+    rideFetch(l);                                        // Ride Outlook (every 10 min)
     if (briefAsked[l.key] && Date.now() - briefAsked[l.key] < 10 * 60000) return;
     briefAsked[l.key] = Date.now();
     var redraw = function () { if (view === 'list') refreshDashNext(); };
@@ -4772,6 +4804,101 @@
       w.style.visibility = right - left > w.offsetWidth + 12 ? '' : 'hidden';   // never on top of the text or the chip
     });
   }
+  // ---- Ride Outlook (Dec 19): the Enroute row. getRideOutlook (RideOutlook.gs) scores the route against G-AIRMETs, SIGMETs,
+  //      CWAs and PIREPs; the answer is kept on the phone (logbookRide) so it shows at once and offline. Tap a segment for its
+  //      details; tap it again (or the details) to close. Moderate or worse counts as a threat.
+  var RIDE_KEY = 'logbookRide', rideCache = {}, rideAsked = {}, rideSel = null;
+  try { rideCache = JSON.parse(localStorage.getItem(RIDE_KEY) || '{}') || {}; } catch (e) { rideCache = {}; }
+  var RIDE_LVN = { n: 0, s: 1, l: 2, m: 3, x: 4 };
+  var RIDE_IC = {
+    turb: '<path d="M3 9.5c2-2.6 4-2.6 6 0s4 2.6 6 0 4-2.6 6 0M3 15.5c2-2.6 4-2.6 6 0s4 2.6 6 0 4-2.6 6 0"/>',
+    ice: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2"/>',
+    ts: '<path d="M13.5 2.5 6 13.2h5.2l-1.2 8.3 7.5-10.7h-5.2l1.2-8.3z"/>',
+    sig: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.2h.01"/>'
+  };
+  function rideFetch(l) {
+    if (!navigator.onLine || !l || l.manual) return;
+    var have = rideCache[l.key];
+    if (rideAsked[l.key] && Date.now() - rideAsked[l.key] < (have ? 10 : 2) * 60000) return;
+    rideAsked[l.key] = Date.now();
+    google.script.run.withSuccessHandler(function (res) {
+      if (!res || !res.ok) return;
+      rideCache[l.key] = res;
+      Object.keys(rideCache).forEach(function (k) { if (!(rideCache[k].at > Date.now() - 2 * 86400000)) delete rideCache[k]; });
+      try { localStorage.setItem(RIDE_KEY, JSON.stringify(rideCache)); } catch (e) {}
+      if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();
+    }).withFailureHandler(function () {}).getRideOutlook({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), arrMs: l.endMs });
+  }
+  function ridePill(r) {
+    var has = {};
+    r.segs.forEach(function (x) { has[x.lv] = 1; });
+    var w = r.worst;
+    if (w === 'x') return ['Rough', 'rx'];
+    if (w === 'm') return ['Moderate Chop', 'rm'];
+    if (w === 'l') return ['Light Chop', 'rl'];
+    if (w === 's') return [has.n ? 'Mostly Smooth' : 'Smooth', 'ok'];
+    return ['Limited Data', 'nil'];
+  }
+  function rideHm(m) { return Math.floor(m / 60) + ':' + ('0' + Math.round(m % 60)).slice(-2); }
+  function rideDetHtml(r, i) {
+    var g = r.segs[i];
+    if (!g) return '';
+    var pr = (r.pireps || []).filter(function (p) { return p.m >= g.a && p.m <= g.b; });
+    return '<span class="rdi"><i class="rdc ' + g.lv + '"></i><span class="rdb"><span class="rdt"><span>' + vEsc(g.t) + '</span><span class="rdw">' + rideHm(g.a) + '\u2013' + rideHm(g.b) + '</span></span>' +
+      (g.al ? '<span class="rda">' + vEsc(g.al) + '</span>' : '') + '<span class="rds">' + vEsc(g.src) + '</span>' +
+      pr.map(function (p) { return '<span class="rdp">PIREP \u00B7 ' + vEsc(p.t) + '</span>'; }).join('') + '</span></span>';
+  }
+  function rideSecHtml(l) {
+    var r = rideCache[l.key];
+    if (!r || !r.segs || !r.segs.length) {
+      return '<span class="bsec rsec"><span class="bk">Enroute</span><span class="rbw"><span class="rbar rload"></span></span></span>';
+    }
+    var air = Math.max(1, r.air), pc = function (m) { return (Math.max(0, Math.min(air, m)) / air * 100).toFixed(2) + '%'; };
+    var pill = ridePill(r), threat = RIDE_LVN[r.worst] >= 3;
+    var sel = rideSel && rideSel.key === l.key && r.segs[rideSel.i] ? rideSel.i : -1;
+    var bar = '', icons = '', lastIc = -99;
+    r.segs.forEach(function (g, i) {
+      bar += '<span class="rsg ' + g.lv + (i === sel ? ' on' : '') + '" data-ri="' + i + '" style="width:' + ((g.b - g.a) / air * 100).toFixed(3) + '%"></span>';
+      var mid = (g.a + g.b) / 2 / air * 100;
+      if (g.ic && RIDE_IC[g.ic] && g.lv !== 's' && mid - lastIc >= 6) {
+        icons += '<span class="ric ' + g.lv + '" style="left:' + mid.toFixed(2) + '%"><svg viewBox="0 0 24 24" aria-hidden="true">' + RIDE_IC[g.ic] + '</svg></span>';
+        lastIc = mid;
+      }
+    });
+    var pp = (r.pireps || []).map(function (p) { return '<span class="rpp" style="left:' + pc(p.m) + '"></span>'; }).join('');
+    var tk = '';
+    for (var h = 1; h * 60 < air - 12; h++) tk += '<span class="rtk" style="left:' + pc(h * 60) + '">' + h + 'H</span>';
+    var sg = sel >= 0 ? r.segs[sel] : null;
+    var selBox = '<span class="rsel"' + (sg ? ' style="left:' + pc(sg.a) + ';width:' + ((sg.b - sg.a) / air * 100).toFixed(3) + '%"' : '') + '></span>';
+    return '<span class="bsec rsec" data-rk="' + vEsc(l.key) + '"><span class="bk">Enroute \u00B7 ' + (r.est ? 'Estimated Route' : 'FL' + ('00' + r.fl).slice(-3)) + '</span>' +
+      '<span class="tp ' + pill[1] + '"' + (threat ? ' data-thr="1"' : '') + '>' + pill[0] + '</span>' +
+      '<span class="rbw' + (sel >= 0 ? ' sel' : '') + '">' + icons + '<span class="rbar">' + bar + '</span>' + selBox + pp + tk + '</span>' +
+      '<span class="rdet' + (sel >= 0 ? ' open' : '') + '">' + (sel >= 0 ? rideDetHtml(r, sel) : '') + '</span></span>';
+  }
+  function rideTap(sec, e) {                            // pick the segment under the finger (icons / ticks included)
+    var key = sec.dataset.rk, r = key && rideCache[key];
+    if (!r) return;
+    var bw = sec.querySelector('.rbw'), det = sec.querySelector('.rdet'), i = -1;
+    if (e.target.closest('.rbw')) {
+      var bar = sec.querySelector('.rbar').getBoundingClientRect(), x = (e.clientX - bar.left) / bar.width * r.air;
+      r.segs.forEach(function (g, k) { if (x >= g.a && x <= g.b && i < 0) i = k; });
+      if (i < 0) i = x < 0 ? 0 : r.segs.length - 1;
+    }
+    if (i < 0 || (rideSel && rideSel.key === key && rideSel.i === i)) {   // tap the open one (or the details): close
+      rideSel = null;
+      bw.classList.remove('sel');
+      [].forEach.call(sec.querySelectorAll('.rsg.on'), function (x) { x.classList.remove('on'); });
+      det.classList.remove('open');
+      return;
+    }
+    rideSel = { key: key, i: i };
+    var g = r.segs[i], box = sec.querySelector('.rsel');
+    [].forEach.call(sec.querySelectorAll('.rsg'), function (x, k) { x.classList.toggle('on', k === i); });
+    box.style.left = (g.a / r.air * 100) + '%'; box.style.width = ((g.b - g.a) / r.air * 100) + '%';
+    bw.classList.add('sel');
+    det.innerHTML = rideDetHtml(r, i);
+    det.classList.add('open');
+  }
   function briefHtml(l, k) {
     var gi = l.info || {}, bt = barTimes(l), late = myDelay(l), o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
     var block = o !== null && i !== null ? (i - o + 1440) % 1440 : 0, flags = 0;
@@ -4791,7 +4918,10 @@
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
         (bw.glyphs.length ? '<span class="bwx">' + bw.glyphs.map(wxGlyphHtml).join('') + '</span>' : '') + nt + '</span>';
     };
-    var dep = sec(0), arr = sec(1);
+    var dep = sec(0), arr = sec(1), ride = '';
+    try { ride = rideSecHtml(l); } catch (e) { ride = ''; }
+    var rr = rideCache[l.key];
+    if (ride && rr && RIDE_LVN[rr.worst] >= 3) flags++;          // Ride Outlook moderate or worse = a threat
     var ib = ibCardHtml(k), m = ibModel(k, Date.now());
     if (m && (m.tc === 'am' || m.tc === 'rd' || m.sc === 'rd')) { flags++; ib = ib.replace(/class="tp (am|rd)"/, 'class="tp $1" data-thr="1"'); }
     // captain and what comes next: a layover at the arrival airport, or your next leg out of it
@@ -4812,7 +4942,7 @@
     var flt = '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span></span>';
     return '<button type="button" class="mc fut dcopy ibw brief" data-k="' + k + '"><span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
       '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' + delayChip(l).replace('class="dly"', 'class="dly" data-thr="1"') + '</span><span class="tm">' + vEsc(sub) + '</span></span>' + flt +
-      dep + arr + ib + (crew.length ? '<span class="bsec"><span class="bw bc">' + crew.join(' \u00B7 ') + '</span></span>' : '') +
+      dep + ride + arr + ib + (crew.length ? '<span class="bsec"><span class="bw bc">' + crew.join(' \u00B7 ') + '</span></span>' : '') +
       (!flags ? '<span class="ballok">' + CHECK_SVG + 'All Normal</span>' : '<span class="bthr" data-brthr="1">' + WARN_TRI_SVG + flags + (flags === 1 ? ' Threat' : ' Threats') + '</span>') + '</button>';
   }
   var WARN_TRI_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.2h.01"/></svg>';
@@ -5058,6 +5188,8 @@
   listView.addEventListener('click', function (e) {
     var b = e.target.closest('button'), dash = e.target.closest('.dash');
     if (dash && b && b.dataset.act === 'dnext') { toggleDashNext(); return; }
+    var rsx = e.target.closest('.rsec');
+    if (rsx && dash && dashEdit < 0) { rideTap(rsx, e); return; }     // Ride Outlook: segment details, never opens the flight
     var bf = e.target.closest('[data-brthr]');
     if (bf && dash && dashEdit < 0) {                                 // Dec 19: tap "3 Threats": each one glows twice and fades
       [].forEach.call(bf.closest('.mc.brief').querySelectorAll('[data-thr]'), function (x) {
@@ -6654,7 +6786,7 @@
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
                      'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'getLikelyRunways', 'getApproachRunways', 'logClientTiming', 'savePushToken',
-                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain', 'setHotelInfo'];
+                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain', 'setHotelInfo', 'getRideOutlook'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
