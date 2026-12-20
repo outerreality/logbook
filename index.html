@@ -549,6 +549,26 @@
   #legHead.slideNext, #f.slideNext { animation: fromRight .22s ease-out; }
   #legHead.slidePrev, #f.slidePrev { animation: fromLeft .22s ease-out; }
 
+  /* Dec 20 (later): the top card takes its dashboard card's colours (no glow): next flight = deeper magenta tint + solid
+     magenta edge, later upcoming = light tint, cancelled = red tint; logged / not logged stay plain. D-ATIS mode = plain. */
+  #schedBar.isUpcoming { background: color-mix(in srgb, var(--future) 7%, var(--surface)); border-color: color-mix(in srgb, var(--future) 22%, var(--line));
+                         border-left-color: color-mix(in srgb, var(--future) 45%, var(--line)); }
+  #schedBar.isUpcoming.isNext { background: color-mix(in srgb, var(--future) 12%, var(--surface)); border-left-color: var(--future); }
+  #schedBar.isCancelled { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); border-left-color: var(--danger); }
+  #schedBar.atisMode.atisMode.atisMode { background: var(--surface); border-color: var(--line); border-left-color: var(--primary); }   /* beats the tints */
+  #schedBar { transition: background-color .3s, border-color .3s; }
+  /* Dashboard card -> flight card: the tapped card glides into place (view transition); the dashboard fades out first,
+     the rest of the flight card fades in after, so the two never show at once. Back plays it in reverse. */
+  ::view-transition-group(fcard) { animation-duration: .27s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  ::view-transition-image-pair(fcard) { overflow: hidden; border-radius: 12px; }
+  ::view-transition-old(fcard), ::view-transition-new(fcard) { height: auto; }   /* both pinned top-left at their own size: the text lines up */
+  ::view-transition-old(fcard) { animation: vtOut .1s ease-out both; }
+  ::view-transition-new(fcard) { animation: vtIn .12s ease-out .03s both; }
+  ::view-transition-old(root) { animation: vtOut .11s ease-out both; }
+  ::view-transition-new(root) { animation: vtIn .15s ease-out .12s both; }
+  @keyframes vtOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes vtIn { from { opacity: 0; } to { opacity: 1; } }
+
   /* ===== List, Summary and Calendar views (tap the flight bar) ===== */
   #listView, #sumView, #calView, #lbView, #rmapView { display: none; }
   body.vList #listView, body.vSum #sumView, body.vCal #calView, body.vLb #lbView, body.vMap #rmapView { display: block; }
@@ -1011,7 +1031,7 @@
   #legTop, #legSub, #prevLeg, #nextLeg, #legTitle > svg, #legTitle .ap small { transition: opacity .25s; }
   #schedBar.atisMode #legTop, #schedBar.atisMode #legSub, #schedBar.atisMode #prevLeg, #schedBar.atisMode #nextLeg,
   #schedBar.atisMode #legTitle > svg, #schedBar.atisMode #legTitle .ap:not(.atisSel), #schedBar.atisMode #legTitle .ap small { opacity: 0; }
-  #schedBar.atisMode #legTitle .ap.atisSel { transform: translateX(var(--dx, 0)) translateY(-4px) scale(1.4); }
+  #schedBar.atisMode #legTitle .ap.atisSel { transform: translateX(var(--dx, 0)) translateY(var(--dy, -4px)) scale(1.4); }   /* --dy: centred in the card (centerAtis) */
   #legTitle .ap { position: relative; }
   #schedBar.atisMode #legTitle, #schedBar.atisMode #legInfo { overflow: visible; }
   #schedBar.atisMode #legTitle > svg, #schedBar.atisMode #legTitle .ap:not(.atisSel), #schedBar.atisMode #prevLeg, #schedBar.atisMode #nextLeg { pointer-events: none; }
@@ -1636,7 +1656,7 @@
     legTimes.innerHTML = timeHtml(bt.dep, gateBox(l, gi.gateOut)) + ' \u2013 ' + timeHtml(bt.arr, gateBox(l, gi.gateIn));
     fillNx(l);
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
-    schedBar.className = status;
+    schedBar.className = status + (status === 'isUpcoming' && sched.legs.indexOf(l) === nextFlightIndex() ? ' isNext' : '');
     applyRefPulse();
     renderInfo(l);
     renderToLog();
@@ -4312,7 +4332,38 @@
     var el = e.target;
     if ((el === schedBar || el === form || el === listView || el === lbView || el === sumView || el === rmapView) && /^(fromRight|fromLeft)$/.test(e.animationName)) el.classList.remove('viewInR', 'viewInL');
   }, true);
+  // Dec 20: dashboard card -> flight card glide (and back). vtFrom = the dashboard card just tapped (the brief's copy
+  // just fades). Only for a tap from the dashboard and for leaving the flight card for the dashboard; swipes between
+  // flights keep their slide. Browsers without view transitions (or reduced motion) keep the old slide.
+  var vtFrom = null, vtNow = null;
+  function vtOK() { return !!document.startViewTransition && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function showView(v, push) {
+    var from = vtFrom; vtFrom = null;
+    var toCard = view === 'list' && v === 'full' && from, toDash = view === 'full' && v === 'list';
+    if (!viewSlideOn || !vtOK() || !(toCard || toDash) || !sched.legs.length) { showViewNow(v, push); return; }
+    if (vtNow) { try { vtNow.skipTransition(); } catch (e) {} }
+    var named = [];
+    function nameIt(el) { if (el) { el.style.viewTransitionName = 'fcard'; named.push(el); } }
+    if (toCard && from.classList.contains('mc') && !from.classList.contains('dcopy') && listView.contains(from)) nameIt(from);
+    if (toDash && !atisOpen) nameIt(schedBar);
+    var t;
+    try {
+      t = document.startViewTransition(function () {
+        named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = [];
+        [byId('legInfo'), legHead, form, schedBar, listView].forEach(function (el) { el.classList.remove('slideNext', 'slidePrev', 'viewInR', 'viewInL'); });
+        vtRun = true; try { showViewNow(v, push); } finally { vtRun = false; }
+        if (toCard && from && from.classList.contains('mc') && !from.classList.contains('dcopy')) nameIt(schedBar);
+        if (toDash) nameIt(listView.querySelector('.mc[data-k="' + sched.i + '"]:not(.dcopy)'));
+      });
+    } catch (e) { named.forEach(function (el) { el.style.viewTransitionName = ''; }); showViewNow(v, push); return; }
+    vtNow = t;
+    t.finished.then(function () {}, function () {}).then(function () {
+      named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = [];
+      if (vtNow === t) vtNow = null;
+    });
+  }
+  var vtRun = false;
+  function showViewNow(v, push) {
     if (v !== 'full' && !sched.legs.length) v = 'full';
     if (typeof closeAtis === 'function') closeAtis(true);
     var was = view;
@@ -4320,7 +4371,7 @@
     if (was === 'full' && v !== 'full' && lbEdit && editing) { lbEdit = null; exitEdit(); }
     view = v;
     var pages = { list: 1, summary: 1, logbook: 1, rmap: 1 };
-    if (viewSlideOn && v !== was && (was === 'list' && v === 'full' || was === 'full' && v === 'list' ||
+    if (viewSlideOn && !vtRun && v !== was && (was === 'list' && v === 'full' || was === 'full' && v === 'list' ||
         pages[was] && pages[v])) slideViewIn(v, was);
     document.body.classList.toggle('vList', v === 'list');
     document.body.classList.toggle('vSum', v === 'summary');
@@ -5611,7 +5662,7 @@
       }, 60);
       return;
     }
-    if (dash && b && b.dataset.k !== undefined && dashEdit < 0) { openLeg(+b.dataset.k); return; }
+    if (dash && b && b.dataset.k !== undefined && dashEdit < 0) { vtFrom = b; openLeg(+b.dataset.k); return; }
     if (dash) {
       var slots = dashSlots();
       if (dashEdit < 0) { showView('logbook', true); return; }           // a tap: the Logbook (choosing starts with a long-press, below)
@@ -5633,7 +5684,7 @@
     }
     if (b.dataset.act === 'notify' && typeof window.appTurnOnNotifications === 'function') { window.appTurnOnNotifications(); return; }
     if (b.dataset.trip) { toggleTrip(b.dataset.trip); return; }
-    if (b.dataset.k !== undefined) { openLeg(+b.dataset.k); return; }
+    if (b.dataset.k !== undefined) { vtFrom = b; openLeg(+b.dataset.k); return; }
     if (b.dataset.act === 'tolog') { listLogOpen = !listLogOpen; renderList(); }
     else if (b.dataset.act === 'nextflt') scrollToNext();
     else if (b.dataset.act === 'calendar') showView('calendar', true);
@@ -6610,6 +6661,9 @@
     var id = which === 0 ? l.from : l.to;
     atisOpen = { which: which, id: id, l: l };
     markAtisAp(ap);
+    ap.style.transition = 'none'; schedBar.classList.add('atisMode');   // Dec 20: measure the end position, centre it, then animate
+    centerAtis(ap);
+    schedBar.classList.remove('atisMode'); void ap.offsetWidth; ap.style.transition = '';
     schedBar.classList.add('atisMode');
     document.body.classList.add('atisOn');
     atisOpen.mode = 'atis'; atisOpen.rwys = [];
@@ -6663,8 +6717,16 @@
     still.forEach(function (el) { el.style.transition = 'none'; });
     markAtisAp(ap);
     schedBar.classList.add('atisMode');
+    centerAtis(ap);
     void schedBar.offsetWidth;
     still.forEach(function (el) { el.style.transition = ''; });
+  }
+  // Dec 20: the code + Departure / Arrival line sit vertically centred in the card (needs atisMode on, no transition)
+  function centerAtis(ap) {
+    ap.style.setProperty('--dy', '0px'); void ap.offsetWidth;
+    var a = ap.getBoundingClientRect(), role = ap.querySelector('.aRole'), r = role ? role.getBoundingClientRect() : a;
+    var b = schedBar.getBoundingClientRect(), top = Math.min(a.top, r.top), bot = Math.max(a.bottom, r.bottom);
+    ap.style.setProperty('--dy', Math.round(((b.top + b.bottom) / 2 - (top + bot) / 2) * 10) / 10 + 'px');
   }
   function closeAtis(now) {
     if (!atisOpen) return;
