@@ -5823,9 +5823,32 @@
     else if (b.dataset.act === 'calendar') showView('calendar', true);
   });
   // Next Flight (dashboard): scroll the list to the next flight's card (or to the Today line when there's none)
+  // Dec 20: if the next flight is folded inside a trip: scroll to the folded trip card, unfold it (the slide), then bring
+  // the next flight's card to the middle.
   function scrollToNext() {
-    var el = listView.querySelector('.mc.nextUp') || listView.querySelector('.nowline');
+    var nk = nextFlightIndex(), g = nk > 0 ? tripGroups()[nk] : null;
+    if (g && tripShut(g)) {
+      var t = findTrip(g.key);
+      if (t) {
+        whenScrolled(t, function () {
+          toggleTrip(g.key);
+          var done = function () { var c = dashCardFor(nk, false); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+          if (tripVt) tripVt.finished.then(done, done); else setTimeout(done, 340);
+        });
+        return;
+      }
+    }
+    var el = (nk > 0 && dashCardFor(nk, false)) || listView.querySelector('.mc.nextUp') || listView.querySelector('.nowline');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function whenScrolled(el, fn) {                      // smooth-scroll el to the middle, then fn (right away if it's already there)
+    var r = el.getBoundingClientRect(), target = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
+    target = Math.max(0, Math.min(target, document.documentElement.scrollHeight - window.innerHeight));
+    if (Math.abs(target - window.scrollY) < 4) { fn(); return; }
+    var fired = false, go = function () { if (fired) return; fired = true; window.removeEventListener('scrollend', go); clearTimeout(tm); fn(); };
+    window.addEventListener('scrollend', go);
+    var tm = setTimeout(go, 900);                       // (no scrollend: go anyway)
+    window.scrollTo({ top: target, behavior: 'smooth' });
   }
   // Back To Top: a small round button once the dashboard is scrolled a ways down
   var topBtn = document.createElement('button');
