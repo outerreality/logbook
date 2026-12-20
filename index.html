@@ -806,6 +806,15 @@
   .lay + .dayh { margin-top: 9px; }
   svg.trail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
   .trip.anim { overflow: hidden; transition: height .3s ease; }
+  /* Dec 20 (afternoon): trip fold / unfold as a view transition (toggleTripVt): everything moves, nothing dims */
+  html.vtTrip::view-transition-old(root) { animation: vtOut .3s both; }
+  html.vtTrip::view-transition-new(root) { animation: vtIn .3s both; }
+  html.vtTrip::view-transition-group(*) { animation-duration: .3s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  html.vtTrip::view-transition-group(tfirst) { z-index: 5; }
+  html.vtTrip::view-transition-image-pair(tfirst) { overflow: hidden; border-radius: 12px; background: var(--bg); }   /* solid: the pieces tuck under it, never show through */
+  html.vtTrip::view-transition-old(tfirst), html.vtTrip::view-transition-new(tfirst) { height: auto; }
+  html.vtTrip::view-transition-old(tfirst) { animation: vtOut .12s ease-out both; }
+  html.vtTrip::view-transition-new(tfirst) { animation: vtIn .15s ease-out .05s both; }
   .trip.anim .topen, .trip.anim .tshut { transition: opacity .3s ease; }
   .mc { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--text); background: var(--surface);
         border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: 12px; padding: 8px 12px; margin: 0 0 6px; font-weight: 400; }
@@ -5624,10 +5633,83 @@
     [].forEach.call(listView.querySelectorAll('.trip'), function (t) { if (tripRO) tripRO.observe(t); else drawTripRail(t); });
   }
   // fold / unfold with a smooth slide; the new state is kept, then the list is drawn again
+  // Dec 20 (afternoon): with view transitions, nothing fades as a whole any more: unfolding, the folded card stretches into
+  // the trip's top flight card, the other pieces (label, day lines, cards, layovers) slide out from under it with a light
+  // stagger (35 ms), and everything below glides down; folding is the reverse. The rail fades in once they've landed.
+  var tripVt = null;
+  function findTrip(key) { return [].filter.call(listView.querySelectorAll('.trip'), function (x) { return x.getAttribute('data-trip') === key; })[0]; }
+  function tripParts(t) {                              // open trip: [top card, the other pieces top to bottom]
+    var body = t.querySelector('.tbody'), first = body && body.querySelector(':scope > .mc');
+    var rest = [t.querySelector('.tripl')].concat([].slice.call(body ? body.children : []).filter(function (x) { return x !== first; }));
+    return { first: first, rest: rest.filter(Boolean) };
+  }
+  function toggleTripVt(key, t, shut) {
+    if (vtNow) { try { vtNow.skipTransition(); } catch (e) {} }
+    var named = [], vh = window.innerHeight;
+    function nm(el, n) { if (el) { el.style.viewTransitionName = n; named.push(el); } }
+    function clear() { named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = []; }
+    function after(tr) {                                // what's below the trip (the same pieces before and after)
+      var a = [], x = tr.nextElementSibling;
+      while (x && a.length < 40) { a.push(x); x = x.nextElementSibling; }
+      return a;
+    }
+    function nameAll(tr, open) {
+      var info = { first: null, rest: [] };
+      if (open) { var pp = tripParts(tr); info.first = pp.first; info.rest = pp.rest; nm(pp.first, 'tfirst'); pp.rest.forEach(function (el, i) { nm(el, 'tl' + i); }); }   // (not the rail: it re-draws a frame later, which would cut the transition off; it fades with the page)
+      else { info.first = tr.querySelector('.tshut .mc'); nm(info.first, 'tfirst'); }
+      var a = after(tr); a.forEach(function (el, i) { nm(el, 'tb' + i); });
+      return info;
+    }
+    var old = nameAll(t, shut), oldTop = old.first ? old.first.getBoundingClientRect().top : 0;
+    var oldTops = old.rest.map(function (el) { return el.getBoundingClientRect().top; });
+    var neu = null, newTop = 0, newTops = [];
+    document.documentElement.classList.add('vtTrip');
+    var vt;
+    try {
+      vt = document.startViewTransition(function () {
+        clear();
+        tripFold[key] = shut ? 1 : 0; saveTripFold();
+        renderList();
+        var t1 = findTrip(key);
+        if (!t1) return;
+        if (!shut) drawTripRail(t1);                     // the rail now, not after the ResizeObserver
+        neu = nameAll(t1, !shut);
+        newTop = neu.first ? neu.first.getBoundingClientRect().top : 0;
+        newTops = neu.rest.map(function (el) { return el.getBoundingClientRect().top; });
+      });
+    } catch (e) { clear(); document.documentElement.classList.remove('vtTrip'); return false; }
+    vtNow = tripVt = vt;
+    var EASE = 'cubic-bezier(.2,.8,.2,1)', D = 300, ST = 35, de = document.documentElement, anims = [];
+    vt.ready.then(function () {
+      var pieces = shut ? oldTops.map(function (y, i) { return { i: i, dy: newTop - y }; }) : newTops.map(function (y, i) { return { i: i, dy: newTop - y }; });
+      // stagger by distance from the top card: the nearest moves first (unfolding) / last (folding)
+      var order = pieces.slice().sort(function (a, b) { return Math.abs(a.dy) - Math.abs(b.dy); });
+      order.forEach(function (pc, n) {
+        var g = '::view-transition-group(tl' + pc.i + ')', delay = (shut ? order.length - 1 - n : n) * ST;
+        try {
+          if (shut) {                                    // folding: slide up under the card and fade out
+            anims.push(de.animate({ translate: ['0 0', '0 ' + pc.dy + 'px'] }, { duration: D, delay: delay, easing: EASE, fill: 'both', pseudoElement: g }));
+            anims.push(de.animate({ opacity: [1, 0] }, { duration: D * .45, delay: delay * .5, easing: 'ease-out', fill: 'both', pseudoElement: '::view-transition-old(tl' + pc.i + ')' }));   // gone before what's below slides over
+          } else {                                       // unfolding: slide out from under the card, fading in
+            anims.push(de.animate({ translate: ['0 ' + pc.dy + 'px', '0 0'] }, { duration: D, delay: delay, easing: EASE, fill: 'both', pseudoElement: g }));
+            anims.push(de.animate({ opacity: [0, 1] }, { duration: D * .6, delay: delay, easing: 'ease-out', fill: 'both', pseudoElement: '::view-transition-new(tl' + pc.i + ')' }));
+          }
+        } catch (e) {}
+      });
+    }, function () {});
+    vt.finished.then(function () {}, function () {}).then(function () {
+      clear(); de.classList.remove('vtTrip');
+      anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });   // (fill: both would carry over to the next one)
+      if (vtNow === vt) vtNow = null;
+      if (tripVt === vt) tripVt = null;
+    });
+    return true;
+  }
   function toggleTrip(key) {
-    var t = [].filter.call(listView.querySelectorAll('.trip'), function (x) { return x.getAttribute('data-trip') === key; })[0];
-    if (!t || t.classList.contains('anim')) return;
+    var t = findTrip(key);
+    if (!t || t.classList.contains('anim') || tripVt) return;
     var shut = !t.classList.contains('shut');
+    if (vtOK() && toggleTripVt(key, t, shut)) return;
     tripFold[key] = shut ? 1 : 0; saveTripFold();
     var from = t.querySelector(shut ? '.topen' : '.tshut'), to = t.querySelector(shut ? '.tshut' : '.topen');
     var h0 = t.offsetHeight;
