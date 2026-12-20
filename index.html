@@ -472,6 +472,10 @@
   #legTitle .ap small.late { color: var(--warn); }
   #legTitle .ap small.early { color: var(--early); }
   #legTitle .ap small .gt { height: 15px; line-height: 13px; font-size: 10.5px; margin-right: 6px; vertical-align: top; }   /* gate + time centred together under the code */
+  /* Dec 19 evening: early / late mode (tap a time): the minutes take the flight bar's colours wherever they show */
+  body.diffMode .clk[data-s="late"] { color: var(--warn); }
+  body.diffMode .clk[data-s="early"] { color: var(--early); }
+  body.diffMode #legTitle .ap small em { display: none; }             /* the landed "12 Early" note would repeat it */
   .clk .ampm { font-size: .68em; font-weight: 600; letter-spacing: .03em; margin-left: .14em; opacity: .62; }
   /* split-flap flip when switching 24/12 hour (see flapClock). Each half carries its own perspective, centred on itself,
      and a distant one (320px), so digits never lean (a close one makes the outer digits look italic mid-flip). */
@@ -529,10 +533,10 @@
   .dstats .dstat.big { flex: 1.35 1 0; }
   .dstat .v, .dstat .l { overflow: hidden; }
   /* Dec 12 redesign: the first number large on the left (like the flight card's Total), the other two stacked on the right;
-     a solid blue top edge (the old grey left edge, moved up), a faint blue border, and a soft band of light through the middle that fades up and down (a slightly rounded look) */
+     a solid blue top edge (the old grey left edge, moved up), a faint blue border. Dec 19 evening: the soft band of light through
+     the middle is gone (my call): just the plain blue background */
   .dash:not(.edit) { padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line)); border-top: 4px solid var(--primary);
-                     background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, .045) 50%, transparent 100%),
-                                 color-mix(in srgb, var(--primary) 9%, var(--surface)); }   /* the flight card's typing-row blue */
+                     background: color-mix(in srgb, var(--primary) 9%, var(--surface)); }   /* the flight card's typing-row blue */
   .dstats.nd { gap: 0; align-items: stretch; }
   .nd .dstat.big { flex: 1.25 1 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 16px 28px; position: relative; }
   .nd .dstat.big .l { order: -1; position: absolute; left: 16px; right: 16px; top: calc(50% - 35px); margin: 0; font-weight: 600; }
@@ -1586,7 +1590,7 @@
     var gi = l.info || {};
     // Dec 19: before or during the flight the colour says early / late, so the "N Early / Late" note only shows once it has landed
     if (l.endMs > Date.now()) ['dep', 'arr'].forEach(function (k) { if (bt[k]) bt[k] = Object.assign({}, bt[k], { note: '' }); });
-    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late' });   // your flight is late (FlightAware)
+    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late', t: setDiff(bt.dep.t, myDelay(l)) });   // your flight is late (FlightAware)
     legTitle.innerHTML = apHtml(l.from, bt.dep, gateBox(l, gi.gateOut)) + PLANE_SVG + apHtml(l.to, bt.arr, gateBox(l, gi.gateIn));
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status;
@@ -1711,6 +1715,7 @@
     if (legTitle.className === 'msg') return;          // a message wraps instead of shrinking
     // Dec 19: the codes stay full size (the card keeps its height); only a gate / time line too wide for its half shrinks
     [].forEach.call(legTitle.querySelectorAll('.ap small'), function (sm) {
+      if (sm.querySelector('.flapping')) return;        // mid-flip: the old text's halves would decide the size (flipClocks fits first)
       sm.style.fontSize = '';
       for (var fs = 12; sm.scrollWidth > sm.clientWidth + .5 && fs > 9; ) { fs -= 0.5; sm.style.fontSize = fs + 'px'; }
     });
@@ -2019,6 +2024,7 @@
     var t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, ms = Date.now() - swipe.t;
     swipe = null;
     if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(dy) || ms > 900) return;
+    listTopOnce = true;                                                 // Dec 19 evening: at the top, not centred on the next flight
     showView('list', true);                                             // either way: back to the dashboard
     swallowClickUntil = Date.now() + 400;
   }, { passive: true });
@@ -3547,26 +3553,52 @@
   //       (D-ATIS, TAF, NOTAMs, block times) always stay 24-hour.
   var CLOCK_KEY = 'logbookClock12', clock12 = false;
   try { clock12 = localStorage.getItem(CLOCK_KEY) === '1'; } catch (e) {}
+  // Dec 19 evening: a tap on a departure / arrival time (flight bar or dashboard card) flips EVERY such time in the app to
+  // how early or late it is ("12 Early" light blue, "8 Late" amber, "On Time"), and back. Those times carry data-d (minutes,
+  // + late / - early; 0 for a scheduled-only time); other clock times (Info, inbound...) have none and stay clocks.
+  // Not saved: the app always opens on clock times.
+  var diffMode = false;
+  function diffTxt(d) { d = +d; return d === 0 ? 'On Time' : Math.abs(d) + (d < 0 ? ' Early' : ' Late'); }
+  function clockHtml(el) { return diffMode && el.dataset.d !== undefined ? diffTxt(el.dataset.d) : clockInner(el.dataset.t); }
   function clockInner(hhmm) {
     if (!clock12) return hhmm.slice(0, 2) + ':' + hhmm.slice(2);
     var h = parseInt(hhmm.slice(0, 2), 10);
     return ((h % 12) || 12) + ':' + hhmm.slice(2) + '<span class="ampm">' + (h < 12 ? 'AM' : 'PM') + '</span>';
   }
-  function clock(hhmm) { return '<span class="clk" data-t="' + hhmm + '">' + clockInner(hhmm) + '</span>'; }
+  function clock(hhmm, d) {
+    if (d === undefined || d === null) return '<span class="clk" data-t="' + hhmm + '">' + clockInner(hhmm) + '</span>';
+    return '<span class="clk" data-t="' + hhmm + '" data-d="' + d + '" data-s="' + (d > 0 ? 'late' : d < 0 ? 'early' : '') + '">' +
+      (diffMode ? diffTxt(d) : clockInner(hhmm)) + '</span>';
+  }
+  function setDiff(t, d) {                              // a time's HTML with its early / late minutes replaced (your FlightAware delay)
+    return t.replace(/data-d="[^"]*" data-s="[^"]*"/, 'data-d="' + d + '" data-s="' + (d > 0 ? 'late' : d < 0 ? 'early' : '') + '"');
+  }
   function clockNode(hhmm) { var s = document.createElement('span'); s.innerHTML = clock(hhmm); return s.firstChild; }
   function toggleClock() {
     clock12 = !clock12;
     try { localStorage.setItem(CLOCK_KEY, clock12 ? '1' : '0'); } catch (e) {}
+    flipClocks(function () { clock12 = !clock12; });
+  }
+  function toggleDiff() {
+    diffMode = !diffMode; document.body.classList.toggle('diffMode', diffMode);
+    flipClocks(function () { diffMode = !diffMode; });
+  }
+  // Rewrite every clock time with a split-flap flip. undo() flips the setting back for a moment, to read what each showed.
+  // Dec 19 evening: all times get their new text and the flight bar is re-fitted BEFORE any flip starts, so the old (wider
+  // or narrower) text in the flip never decides the size (a 12-hour -> 24-hour switch used to leave the bar's times shrunk).
+  function flipClocks(undo) {
     try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
-    var vh = window.innerHeight, n = 0;
+    var vh = window.innerHeight, n = 0, flips = [];
     Array.prototype.forEach.call(document.querySelectorAll('.clk'), function (el) {
-      clock12 = !clock12; var old = clockInner(el.dataset.t); clock12 = !clock12;   // what it showed before
+      undo(); var old = clockHtml(el); undo();                            // what it showed before
       clearTimeout(el._flap); el.classList.remove('flapping');
-      el.innerHTML = clockInner(el.dataset.t);
+      el.innerHTML = clockHtml(el);
+      if (el.innerHTML === old) return;                                   // no change (e.g. an Info time in early/late mode)
       var r = el.getBoundingClientRect();
-      if (r.width && r.bottom > 0 && r.top < vh) flapClock(el, old, Math.min(n++, 10) * 30);   // only the ones on screen
+      if (r.width && r.bottom > 0 && r.top < vh) flips.push([el, old]);   // only the ones on screen
     });
     fitTitle();
+    flips.forEach(function (f) { flapClock(f[0], f[1], Math.min(n++, 10) * 30); });
   }
   // A split-flap flip, like an old departure board: the top half of the old time falls away, then the bottom half of the
   // new time drops into place. Times on screen flip one after another, top to bottom.
@@ -3576,21 +3608,26 @@
     el.innerHTML = '<span class="cv">' + now + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
     el.style.setProperty('--fd', delay + 'ms');
     el.classList.add('flapping');
-    el._flap = setTimeout(function () { el.classList.remove('flapping'); el.innerHTML = clockInner(el.dataset.t); }, delay + FLAP_MS + 40);
+    el._flap = setTimeout(function () { el.classList.remove('flapping'); el.innerHTML = clockHtml(el); }, delay + FLAP_MS + 40);
   }
   // What counts as "a time" for the long-press: the time itself, a flight card's times line, or the gate + time
   // under an airport code on the flight bar.
   var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
   function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .ibt, .mc .tm, #legTitle .ap small')); }
+  function isDiffTarget(el) {                          // a departure / arrival time that has early / late minutes
+    var box = el && el.closest && !el.closest('.ibt') && el.closest('.mc .tm, #legTitle .ap small');
+    return !!(box && box.querySelector('.clk[data-d]'));
+  }
   (function () {
-    var timer = null, x0 = 0, y0 = 0, fired = false;
+    var timer = null, x0 = 0, y0 = 0, fired = false, tapT = false, moved = false;
     function cancel() { clearTimeout(timer); timer = null; }
     document.addEventListener('touchstart', function (e) {
-      cancel();
+      cancel(); tapT = false; moved = false;
       if (e.touches.length !== 1 || !isClockTarget(e.target) || dashEdit >= 0) return;
       var isIb = !!e.target.closest('.ibt');            // inbound times: clock <-> time remaining (Dec 14)
       if (e.target.closest('#legTitle') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      tapT = !isIb && isDiffTarget(e.target);           // a quick tap here = early / late (Dec 19 evening)
       timer = setTimeout(function () {
         timer = null; fired = true; swipe = null; swallowClickUntil = Date.now() + 10000;   // until the finger lifts
         cancelTapFeedback();
@@ -3598,13 +3635,15 @@
       }, 550);
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
-      if (timer && (Math.abs(e.touches[0].clientX - x0) > 10 || Math.abs(e.touches[0].clientY - y0) > 10)) cancel();
+      if (Math.abs(e.touches[0].clientX - x0) > 10 || Math.abs(e.touches[0].clientY - y0) > 10) { moved = true; if (timer) cancel(); }
     }, { passive: true });
     document.addEventListener('touchend', function () {
-      cancel();
+      var tap = !!timer && tapT && !moved && !fired;      // lifted before the long-press fired, didn't move
+      cancel(); tapT = false;
       if (fired) { fired = false; swallowClickUntil = Date.now() + 350; }   // the lift isn't a tap
+      else if (tap) { swallowClickUntil = Date.now() + 350; cancelTapFeedback(); toggleDiff(); }   // and the card doesn't open
     }, { passive: true });
-    document.addEventListener('touchcancel', cancel, { passive: true });
+    document.addEventListener('touchcancel', function () { cancel(); tapT = false; }, { passive: true });
     document.addEventListener('contextmenu', function (e) { if (isClockTarget(e.target)) e.preventDefault(); });
   })();
   function schedActualLines(sched, actual) {
@@ -4157,9 +4196,9 @@
   }
   function oneTime(sched, actual) {
     if (!/^\d{4}$/.test(sched || '')) return null;
-    if (!/^\d{4}$/.test(actual || '')) return { t: clock(sched), cls: '' };   // t is HTML (a clock span)
+    if (!/^\d{4}$/.test(actual || '')) return { t: clock(sched, 0), cls: '' };   // t is HTML (a clock span); scheduled only = On Time
     var d = minDiff(sched, actual);
-    return { t: clock(actual), cls: d > 0 ? 'act late' : (d < 0 ? 'act early' : 'act'), note: d ? Math.abs(d) + (d < 0 ? ' Early' : ' Late') : '' };
+    return { t: clock(actual, d), cls: d > 0 ? 'act late' : (d < 0 ? 'act early' : 'act'), note: d ? Math.abs(d) + (d < 0 ? ' Early' : ' Late') : '' };
   }
   // The gate, in a small square, for a flight that hasn't arrived yet (amber when it changed). '' when there's no gate.
   function gateBox(l, g) {
@@ -4182,6 +4221,7 @@
   // List, Summary and Calendar views. Tap the middle of the flight bar for the list; tap a card to open that flight.
   // Android's Back gesture goes back a step (card -> list -> flight bar) instead of leaving the form.
   // ===================================================================================================================
+  var listTopOnce = false;                            // a swipe back from a flight: open the dashboard at the top
   var view = 'full', listView = byId('listView'), sumView = byId('sumView'), calView = byId('calView');
   var rmapView = byId('rmapView');
   var sumData = null, listLogOpen = false, calMonth = null, calSel = '';
@@ -4235,7 +4275,8 @@
     if (v === 'list') {
       renderList();
       var here = listView.querySelector('.mc.here');
-      if (here) here.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
+      if (here && !listTopOnce) here.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
+      listTopOnce = false;
       loadSummary(function () { if (view === 'list') renderDash(); });
     } else if (v === 'summary') {
       renderSummary(); window.scrollTo(0, 0);
@@ -4397,7 +4438,7 @@
     var st = legStatus(l), bt = barTimes(l);
     var gi = l.info || {};
     var next = k === nextFlightIndex(), late = next && !l.cx ? myDelay(l) : 0;
-    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + bt.dep.t + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
+    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + setDiff(bt.dep.t, late) + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
     var marks = '';
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
@@ -4430,6 +4471,20 @@
     });
     return best;
   }
+  // The later legs you fly the same day, if this is the day's first one (max 3): the server asks FlightAware about each
+  // once, early (Dec 19 evening). Same local date, flying (not deadhead), not cancelled or manual.
+  function laterToday(k) {
+    var l = sched.legs[k], out = [], day = function (x) { return x.ldate || x.date; };   // local date
+    if (!l || !day(l)) return [];
+    for (var j = k - 1; j >= 0; j--) { var e = sched.legs[j]; if (day(e) !== day(l)) break; if (!e.manual && isFlyingLeg(e) && !e.cx) return []; }
+    for (var m = k + 1; m < sched.legs.length && out.length < 3; m++) {
+      var n = sched.legs[m];
+      if (day(n) !== day(l)) break;
+      if (n.manual || !isFlyingLeg(n) || n.cx) continue;
+      out.push({ key: n.key, flt: n.flt, from: n.from, to: n.to, depMs: legDepMs(n) });
+    }
+    return out;
+  }
   function ibWindow(l, now) { var d = legDepMs(l); return now >= d - IB_BEFORE * 60000 && now <= d + IB_AFTER * 60000; }
   function askInbound(force) {
     var k = nextFlightIndex();
@@ -4444,6 +4499,9 @@
       if (!res || !res.ok) return;
       res.got = Date.now();
       ibData[res.key] = res;
+      if (res.pre) Object.keys(res.pre).forEach(function (x) {           // early calls for later legs today (Dec 19 evening)
+        if (!ibData[x] || ibData[x].pre) ibData[x] = { ok: true, key: x, pre: 1, my: res.pre[x], got: res.got };
+      });
       Object.keys(ibData).forEach(function (x) { if (!(ibData[x].got > Date.now() - 2 * 86400000)) delete ibData[x]; });
       try { localStorage.setItem(IB_KEY, JSON.stringify(ibData)); } catch (e) {}
       var ch = applyFaToLegs();
@@ -4454,7 +4512,7 @@
       } else if (ch && view === 'list' && dashEdit < 0) renderList();   // a cancellation or new gate shows on the dashboard at once
       else ibRefresh();
     }).withFailureHandler(function () { ibBusy = false; ibAsked[l.key] = 0; })
-      .getInbound({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), prev: p ? { flt: p.flt, inMs: p.endMs, key: p.key } : null });
+      .getInbound({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), prev: p ? { flt: p.flt, inMs: p.endMs, key: p.key } : null, later: laterToday(k) });
   }
   // FlightAware's tail and gates for your flight (gates sooner than the schedule, usually)
   // Tail: your flight's own registration, else the inbound's (the airplane coming in to fly your leg), else your own
@@ -4536,6 +4594,7 @@
     var l = sched.legs[k];
     if (!l || !ibData || !ibWindow(l, now)) return null;
     var d = ibData[l.key], myDep = (d && d.my && (d.my.eOut || d.my.sOut)) || legDepMs(l);
+    if (d && d.pre) d = null;                          // an early call's answer has no inbound yet: wait for the real one
     var p = prevLegInto(k);
     if ((d && d.self) || (!d && p && legDepMs(l) - p.endMs <= 3 * 3600000)) {
       if (!p) return null;
@@ -5148,7 +5207,7 @@
       var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '"' + (ifr ? ' data-thr="1"' : '') + '>' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
                 a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
       return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
-        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + t.t + '</span>' : t.t) : '') + '</span>' +
+        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + setDiff(t.t, late) + '</span>' : t.t) : '') + '</span>' +
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
         (bw.glyphs.length ? '<span class="bwx">' + bw.glyphs.map(wxGlyphHtml).join('') + '</span>' : '') + nt + '</span>';
     };
