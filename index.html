@@ -3650,17 +3650,16 @@
     // Departure and Arrival: scheduled local time; once the times are posted, the actual time too (like Flight Time).
     // (no "Local" tag: times on the form are local unless marked (Z))
     // (Departure and Arrival times are on the flight bar, under each airport)
-    if (info.schedMin) {
+    // Flight Time (Dec 19): wheels up to wheels down (block time is already the big number on the card). Only once
+    // FlightAware has given the filed time; after landing, the actual time from FlightAware's wheels up / down.
+    if (info.filedMin) {
       // laid out like the gates: small grey label in a fixed-width slot, so the times line up with the gate numbers
-      var lines = [labeledLine('Scheduled', hm(info.schedMin), '')];
-      var o = zuluMinutes(l.out), i = zuluMinutes(l.inn), before = l.endMs > Date.now();
-      var faEst = before && info.faMin ? info.faMin : null;   // before arrival, FlightAware's estimate (updated each call) wins
-      if (faEst || (l.posted && o !== null && i !== null)) {
-        var act = faEst || (i - o + 1440) % 1440, diff = act - info.schedMin;
-        // once the actual time is in, it takes the main (white) style and the scheduled time turns grey
+      var lines = [labeledLine('Filed', hm(info.filedMin), '')];
+      if (info.airMin) {
+        var act = info.airMin, diff = act - info.filedMin;
+        // once the actual time is in, it takes the main (white) style and the filed time turns grey
         // like the flight bar: light blue when shorter, amber when longer, white on time, then e.g. "3 Longer"
-        // until the flight's arrival time has passed, the updated time is still an estimate, so it's called Estimated
-        var line = labeledLine(l.endMs > Date.now() ? 'Estimated' : 'Actual', hm(act));
+        var line = labeledLine('Actual', hm(act));
         if (diff > 0) line.lastChild.className = 'late';
         else if (diff < 0) line.lastChild.className = 'early';
         if (diff) {
@@ -4486,8 +4485,8 @@
       }
       if ((my.tO || '') !== (gi.termOut || '') || (my.tI || '') !== (gi.termIn || '')) { gi.termOut = my.tO || ''; gi.termIn = my.tI || ''; ch = true; }
       if (!!my.cancelled !== !!l.cx) { l.cx = my.cancelled ? 1 : 0; ch = true; }
-      var fo = my.aOut || my.eOut, fi = my.eIn, fm = fo && fi && fi > fo ? Math.round((fi - fo) / 60000) : null;   // FlightAware's estimated block time
-      if (fm !== (gi.faMin || null)) { gi.faMin = fm; ch = true; }
+      var fe = my.ete > 0 ? Math.round(my.ete / 60) : null;                // FlightAware's filed flight time (wheels up to down), Dec 19
+      if (fe && fe !== gi.filedMin) { gi.filedMin = fe; ch = true; }
       [['gateOut', my.gO], ['gateIn', my.gI]].forEach(function (g) {
         if (!g[1] || (gi[g[0]] && gi[g[0]].e === g[1])) return;
         gi[g[0]] = { s: (gi[g[0]] && gi[g[0]].s) || g[1], e: g[1] }; ch = true;
