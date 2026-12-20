@@ -456,6 +456,7 @@
   #schedBar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* Dec 20: no text highlighting from a long-press anywhere (only the boxes you type in) */
   html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { overflow-x: clip; }   /* Dec 20: a sideways slide never makes the page wider than the screen (no scroll bars flashing) */
   input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }   /* long-press jumps, not select */
   #schedBar.isEditing { border-left-color: var(--primary); }   /* blue edge while editing */
   #skipBtn { display: none; margin: 0; }
@@ -2060,6 +2061,7 @@
 
   // Move to the previous (-1) or next (+1) flight, with a short slide. Used by the arrows and by swiping.
   function goLeg(step) { return goTo(sched.i + step, step); }
+  var slideAnims = [];
   function goTo(j, step) {
     if (navLocked() || j < 0 || j >= sched.legs.length || j === sched.i) return false;
     // moving to another flight: let go of the box you were typing in (closes the keyboard) and fold up the sections
@@ -2068,9 +2070,12 @@
     moreEl.open = false; logOpen = false;
     if (infoOpen) { infoOpen = false; infoPanel.classList.remove('show'); infoToggle.classList.remove('open'); }
     applyLeg(j);
-    var cls = step > 0 ? 'slideNext' : 'slidePrev';
-    [byId('legInfo'), legHead, form].forEach(function (el) {   // Dec 20: the date line, the card and the form slide together
-      el.classList.remove('slideNext', 'slidePrev'); void el.offsetWidth; el.classList.add(cls);
+    // Dec 20: the date line, the WHOLE top card (frame too, not just its inside) and the form slide together. Web Animations,
+    // so the card's class being re-set (renderLeg, FlightAware...) can't cut the slide off.
+    slideAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+    var dx = step > 0 ? 36 : -36;
+    slideAnims = [legHead, schedBar, form].map(function (el) {
+      return el.animate([{ transform: 'translateX(' + dx + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
     });
     return true;
   }
@@ -4391,6 +4396,7 @@
       t = document.startViewTransition(function () {
         var hadOld = named.length; named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = [];
         [byId('legInfo'), legHead, form, schedBar, listView].forEach(function (el) { el.classList.remove('slideNext', 'slidePrev', 'viewInR', 'viewInL'); });
+        slideAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} }); slideAnims = [];
         vtRun = true; try { showViewNow(v, push); } finally { vtRun = false; }
         if (toCard) nameIt(schedBar);
         if (toDash && hadOld && listLanding) {            // (nothing glides when D-ATIS was open: just the fades)
