@@ -453,7 +453,10 @@
   .pill.isEditing { color: var(--primary); background: var(--info-bg); }
   .pill.isManual { color: var(--primary); background: var(--info-bg); }
   #schedBar.isManual { border-left-color: var(--primary); }
-  #schedBar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* long-press jumps, not select */
+  #schedBar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Dec 20: no text highlighting from a long-press anywhere (only the boxes you type in) */
+  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }   /* long-press jumps, not select */
   #schedBar.isEditing { border-left-color: var(--primary); }   /* blue edge while editing */
   #skipBtn { display: none; margin: 0; }
   #skipBtn.show { display: flex; }
@@ -4394,6 +4397,9 @@
     });
   }
   var vtRun = false, listLanding = '';
+  document.addEventListener('contextmenu', function (e) {
+    if (!(e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) e.preventDefault();
+  });
   function afterVt(fn) { if (vtNow) vtNow.finished.then(fn, fn); else fn(); }
   function showViewNow(v, push) {
     if (v !== 'full' && !sched.legs.length) v = 'full';
@@ -4414,6 +4420,10 @@
     if (typeof syncTopBtn === 'function') setTimeout(syncTopBtn, 0);
     if (v !== 'list') dashEdit = -1;
     if (v === 'list') {
+      if (was === 'full') {                              // Dec 20: back from a flight inside a folded trip: unfold it (remembered)
+        var tg = tripGroups()[sched.i];
+        if (tg && tripShut(tg)) { tripFold[tg.key] = 0; saveTripFold(); }
+      }
       renderList();
       var how = closeHow; closeHow = '';
       var here = listView.querySelector('.mc.here:not(.dcopy)');   // (not the briefing copy at the top: item 2)
