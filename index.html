@@ -513,6 +513,42 @@
   #legTitle:not(.msg) .ap small { max-width: 100%; overflow: hidden; }
   #legTitle:not(.msg) > svg { align-self: start; margin-top: .161em; translate: none; vertical-align: 0; }
 
+  /* ===== Dec 20: the flight card's top card matches the dashboard cards (Take A). Route on the left with the gate +
+     times under it and the countdown after it; flight number and status pill on the right; the date is a day line
+     above the card (like the dashboard's); no arrows: a sideways swipe anywhere steps to the next / previous flight. ===== */
+  #legHead { margin: 0 2px 7px; }
+  #legHead:empty, body.vAlt #legHead { display: none !important; }
+  #schedBar { padding: 9px 12px; align-items: center; }
+  #schedBar > #prevLeg, #schedBar > #nextLeg { display: none !important; }
+  #legInfo { text-align: left; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+  #legTitle { grid-column: 1; grid-row: 1; font-size: 19px; margin-top: 0; line-height: 1.25; }
+  #legTitle:not(.msg) { display: block; }
+  #legTitle.msg { grid-column: 1 / -1; text-align: center; }
+  #legTitle .ap, #legTitle:not(.msg) .ap { display: inline-block; justify-self: auto; line-height: inherit; vertical-align: baseline; }
+  #legTitle svg, #legTitle:not(.msg) > svg, #legTitle .ap + svg { width: .8em; height: .8em; margin: 0 .3em; vertical-align: -.02em; translate: none; align-self: auto; }
+  #legTitle .nx { color: var(--future); font-weight: 600; font-size: 14px; margin-left: 9px; letter-spacing: 0; white-space: nowrap; }
+  #legTitle .dly { vertical-align: 2px; }
+  #legTimes { grid-column: 1; grid-row: 2; font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; line-height: 17px; height: 17px; }
+  #legTitle.msg ~ #legTimes { display: none; }
+  #legTimes small { font-size: inherit; color: var(--muted); }
+  #legTimes small.act { color: var(--text); }
+  #legTimes small.late { color: var(--warn); }
+  #legTimes small.early { color: var(--early); }
+  #legTimes small em { font-style: normal; color: var(--muted); font-size: .85em; margin-left: 4px; }
+  body.diffMode #legTimes small em { display: none; }
+  #legTimes .gt { vertical-align: 1px; }
+  #legTop { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 5px; height: auto; font-size: 13px; }
+  #legFlt { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  #legDate { display: none; }
+  #legTop .pill { font-size: 12px; }
+  #legSub { grid-column: 1 / -1; }
+  #legTimes, #legTitle .nx, #legTitle .dly { transition: opacity .25s; }
+  #schedBar.atisMode #legTimes, #schedBar.atisMode #legTitle .nx, #schedBar.atisMode #legTitle .dly { opacity: 0; }
+  #legTitle .aRole { top: 26px; }
+  /* swiping to another flight: the date line, the card and everything under it slide in together */
+  #legHead.slideNext, #f.slideNext { animation: fromRight .22s ease-out; }
+  #legHead.slidePrev, #f.slidePrev { animation: fromLeft .22s ease-out; }
+
   /* ===== List, Summary and Calendar views (tap the flight bar) ===== */
   #listView, #sumView, #calView, #lbView, #rmapView { display: none; }
   body.vList #listView, body.vSum #sumView, body.vCal #calView, body.vLb #lbView, body.vMap #rmapView { display: block; }
@@ -1174,9 +1210,10 @@
 
 </head>
 <body>
+<div id="legHead" class="dayh"></div>
 <div id="schedBar">
   <button type="button" id="prevLeg" aria-label="Previous flight">&#9664;</button>
-  <div id="legInfo"><div id="legTop"></div><div id="legTitle"></div><div id="legSub"></div></div>
+  <div id="legInfo"><div id="legTitle"></div><div id="legTimes"></div><div id="legTop"></div><div id="legSub"></div></div>
   <button type="button" id="nextLeg" aria-label="Next flight">&#9654;</button>
 </div>
 <div id="atisPanel"></div>
@@ -1295,6 +1332,7 @@
   var TAILS = (window.BOOT && BOOT.tails) || [];   // tails already logged, most used first
   var AIRPORTS = (window.BOOT && BOOT.knownAirports) || {};   // airports you use: {ICAO: {lat, lon, tz}}, for Night
   var schedBar = byId('schedBar'), prevLeg = byId('prevLeg'), nextLeg = byId('nextLeg'), legTitle = byId('legTitle'), legSub = byId('legSub'), legTop = byId('legTop');
+  var legTimes = byId('legTimes'), legHead = byId('legHead');
   var sched = { legs: [], i: -1, note: '' };
   // A blank card before your oldest scheduled flight, for logging any flight that isn't on your schedule.
   var NEW_FLIGHT = { manual: true, key: 'manual', flt: 'New Flight', logged: false, skipped: false, info: null };
@@ -1594,7 +1632,9 @@
     // Dec 19: before or during the flight the colour says early / late, so the "N Early / Late" note only shows once it has landed
     if (l.endMs > Date.now()) ['dep', 'arr'].forEach(function (k) { if (bt[k]) bt[k] = Object.assign({}, bt[k], { note: '' }); });
     if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late', t: setDiff(bt.dep.t, myDelay(l)) });   // your flight is late (FlightAware)
-    legTitle.innerHTML = apHtml(l.from, bt.dep, gateBox(l, gi.gateOut)) + PLANE_SVG + apHtml(l.to, bt.arr, gateBox(l, gi.gateIn));
+    legTitle.innerHTML = apHtml(l.from) + PLANE_SVG + apHtml(l.to) + '<span id="legNx"></span>';
+    legTimes.innerHTML = timeHtml(bt.dep, gateBox(l, gi.gateOut)) + ' \u2013 ' + timeHtml(bt.arr, gateBox(l, gi.gateIn));
+    fillNx(l);
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status;
     applyRefPulse();
@@ -1652,12 +1692,8 @@
     if (l.logged && l.timesUpdated) legTop.children[2].className = 'pill isUpdate';   // the edge stays green: it's still logged
     var waiting = !l.logged && !l.skipped && !l.cx && !upcoming && !l.posted;   // landed, block times not posted yet
     if (l.cx) {}
-    else if (upcoming) {   // a small calendar inside the tag
-      if (sched.legs.indexOf(l) === nextFlightIndex()) {   // Dec 14: the next flight's tag counts down instead ("In 3h 1m", "In Air")
-        legTop.children[2].textContent = nextCountdown(l); legTop.children[2].classList.add('pnx');
-        legTop.children[2].insertAdjacentHTML('afterend', delayChip(l));
-      }
-      legTop.children[2].insertAdjacentHTML('afterbegin', CAL_SVG);
+    else if (upcoming) {   // Dec 20: a hollow "Upcoming" tag like the dashboard's; the next flight's countdown sits after the route
+      legTop.children[2].className = 'pill up';
       legTop.children[2].title = 'Upcoming Flight';
     } else if (waiting) {   // a small clock inside the tag instead of an extra line, so the bar never changes height
       legTop.children[2].insertAdjacentHTML('afterbegin', CLOCK_SVG);
@@ -1667,7 +1703,16 @@
       legTop.children[2].insertAdjacentHTML('afterbegin', PENCIL_SVG);
       legTop.children[2].title = (legTop.children[2].title ? legTop.children[2].title + ' \u00B7 ' : '') + 'Entries In Progress';
     }
+    legHead.textContent = weekdayDate(l.ldate);
+    fillNx(l);
     return status;
+  }
+  // Dec 20: the next flight's countdown ("In 3h 1m", "In Air") and delay tag, after the route like the dashboard's card
+  function fillNx(l) {
+    var nx = byId('legNx');
+    if (!nx) return;
+    var upcoming = !l.logged && !l.skipped && !l.cx && l.endMs > Date.now();
+    nx.innerHTML = upcoming && sched.legs.indexOf(l) === nextFlightIndex() ? '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' + delayChip(l) : '';
   }
   // As soon as you change anything on a flight, keep it as an entry in progress and show the pencil right away.
   function markDraft() {
@@ -1710,18 +1755,17 @@
   }
   // Keep the flight bar's title on one line: shrink the text a little if the screen is too narrow for it.
   function fitTitle() {
-    legTop.style.fontSize = '';                          // the top line (flight, date, tag) shrinks a little if needed too
-    var dch = legTop.querySelector('.dly');               // Dec 19: the delay chip never squeezes the rest; no room = no chip
-    if (dch && legTop.scrollWidth > legTop.clientWidth) dch.parentNode.removeChild(dch);
-    for (var ts = 12.5; legTop.scrollWidth > legTop.clientWidth && ts > 10; ) { ts -= 0.5; legTop.style.fontSize = ts + 'px'; }
     legTitle.style.fontSize = '';
     if (legTitle.className === 'msg') return;          // a message wraps instead of shrinking
-    // Dec 19: the codes stay full size (the card keeps its height); only a gate / time line too wide for its half shrinks
-    [].forEach.call(legTitle.querySelectorAll('.ap small'), function (sm) {
-      if (sm.querySelector('.flapping')) return;        // mid-flip: the old text's halves would decide the size (flipClocks fits first)
-      sm.style.fontSize = '';
-      for (var fs = 12; sm.scrollWidth > sm.clientWidth + .5 && fs > 9; ) { fs -= 0.5; sm.style.fontSize = fs + 'px'; }
-    });
+    // Dec 20: the route stays full size; the delay chip goes if there's no room for it (never squeezes the rest), then the
+    // countdown shrinks a little; a gate / times line too wide for the card shrinks on its own
+    var dch = legTitle.querySelector('.dly'), nx = legTitle.querySelector('.nx');
+    if (nx) nx.style.fontSize = '';
+    if (dch) { dch.style.display = ''; if (legTitle.scrollWidth > legTitle.clientWidth + .5) dch.style.display = 'none'; }   // re-checked each time (fonts, 12/24)
+    for (var ns = 14; nx && legTitle.scrollWidth > legTitle.clientWidth + .5 && ns > 12; ) { ns -= 0.5; nx.style.fontSize = ns + 'px'; }
+    if (legTimes.querySelector('.flapping')) return;    // mid-flip: the old text's halves would decide the size (flipClocks fits first)
+    legTimes.style.fontSize = '';
+    for (var fs = 13; legTimes.scrollWidth > legTimes.clientWidth + .5 && fs > 10; ) { fs -= 0.5; legTimes.style.fontSize = fs + 'px'; }
   }
   window.addEventListener('resize', fitTitle);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
@@ -1955,7 +1999,9 @@
     if (drafts[l.key]) legTop.children[2].insertAdjacentHTML('afterbegin', PENCIL_SVG);
     legTitle.className = '';
     var f = (fromEl.value || '').toUpperCase().trim(), t = (toEl.value || '').toUpperCase().trim();
-    legTitle.innerHTML = apHtml(f || '\u2022\u2022\u2022\u2022', null) + PLANE_SVG + apHtml(t || '\u2022\u2022\u2022\u2022', null);
+    legTitle.innerHTML = apHtml(f || '\u2022\u2022\u2022\u2022') + PLANE_SVG + apHtml(t || '\u2022\u2022\u2022\u2022');
+    legTimes.innerHTML = '\u00A0';
+    legHead.textContent = dateEl.value ? weekdayDate(dateEl.value) : '\u00A0';   // no date yet: just the line
     legSub.textContent = sched.note || '';
     schedBar.className = 'isManual';
     renderToLog();
@@ -1991,7 +2037,7 @@
     if (infoOpen) { infoOpen = false; infoPanel.classList.remove('show'); infoToggle.classList.remove('open'); }
     applyLeg(j);
     var cls = step > 0 ? 'slideNext' : 'slidePrev';
-    [byId('legInfo')].forEach(function (el) {          // only the flight bar slides; the form just updates
+    [byId('legInfo'), legHead, form].forEach(function (el) {   // Dec 20: the date line, the card and the form slide together
       el.classList.remove('slideNext', 'slidePrev'); void el.offsetWidth; el.classList.add(cls);
     });
     return true;
@@ -2003,7 +2049,8 @@
   //             swipes starting near the screen's left/right edges are left to Android's Back gesture;
   //             nothing happens while the keyboard is up or when starting on the box you're typing in;
   //  In both: it must be a clearly sideways swipe (so scrolling never counts), and not while editing.
-  //  A swipe either way on the flight card goes back to the dashboard (the arrows still step through flights).
+  //  Dec 20: the arrows are gone. Swipe left = the next (later) flight, swipe right = the previous one. Back to the
+  //  dashboard: Android's Back gesture, or a tap on the top card (its middle, not an airport code or a time).
   var SWIPE_AREA = 'screen';
   var SWIPE_MIN = 60, SWIPE_EDGE = 32;
   var touched = false, unsaved = false, swipe = null, swallowClickUntil = 0;
@@ -2027,9 +2074,10 @@
     var t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, ms = Date.now() - swipe.t;
     swipe = null;
     if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(dy) || ms > 900) return;
-    listTopOnce = true;                                                 // Dec 19 evening: at the top, not centred on the next flight
-    showView('list', true);                                             // either way: back to the dashboard
     swallowClickUntil = Date.now() + 400;
+    if (typeof closeAtis === 'function' && atisOpen) closeAtis(true);
+    var step = dx < 0 ? 1 : -1;
+    if (!goLeg(step)) jump(-1);                                         // no flight that way: a double buzz
   }, { passive: true });
   document.addEventListener('touchcancel', function () { swipe = null; }, { passive: true });
   // a swipe that ends on a button or switch must not also press it
@@ -3624,9 +3672,9 @@
   // What counts as "a time" for the long-press: the time itself, a flight card's times line, or the gate + time
   // under an airport code on the flight bar.
   var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
-  function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .ibt, .mc .tm, #legTitle .ap small')); }
+  function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .ibt, .mc .tm, #legTimes small')); }
   function isDiffTarget(el) {                          // a departure / arrival time that has early / late minutes
-    var box = el && el.closest && !el.closest('.ibt') && el.closest('.mc .tm, #legTitle .ap small');
+    var box = el && el.closest && !el.closest('.ibt') && el.closest('.mc .tm, #legTimes small');
     return !!(box && box.querySelector('.clk[data-d]'));
   }
   (function () {
@@ -3636,7 +3684,7 @@
       cancel(); tapT = false; moved = false;
       if (e.touches.length !== 1 || !isClockTarget(e.target) || dashEdit >= 0) return;
       var isIb = !!e.target.closest('.ibt');            // inbound times: clock <-> time remaining (Dec 14)
-      if (e.target.closest('#legTitle') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
+      if (e.target.closest('#legTimes') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
       tapT = !isIb && isDiffTarget(e.target);           // a quick tap here = early / late (Dec 19 evening)
       timer = setTimeout(function () {
@@ -4222,10 +4270,9 @@
     return { dep: oneTime(i.depLocal, l.posted ? i.depActual : ''), arr: oneTime(i.arrLocal, l.posted ? i.arrActual : '') };
   }
   function vEsc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function apHtml(code, t, gate) {                     // an airport with its time underneath (a blank line keeps the height)
-    var small = t ? '<small class="' + t.cls + '">' + (gate || '') + t.t + (t.note ? '<em>' + vEsc(t.note) + '</em>' : '') + '</small>'
-                  : '<small>\u00A0</small>';
-    return '<span class="ap">' + vEsc(code) + small + '</span>';
+  function apHtml(code) { return '<span class="ap">' + vEsc(code) + '</span>'; }   // Dec 20: the code alone (times on their own line)
+  function timeHtml(t, gate) {                         // a gate + time on the card's times line, like the dashboard's
+    return t ? '<small class="' + t.cls + '">' + (gate || '') + t.t + (t.note ? '<em>' + vEsc(t.note) + '</em>' : '') + '</small>' : '<small>\u2014</small>';
   }
 
   // ===================================================================================================================
@@ -4256,7 +4303,7 @@
   function slideViewIn(v, was) {
     var els = v === 'full' ? [schedBar, form] : v === 'list' ? [listView] : [v === 'logbook' ? lbView : v === 'rmap' ? rmapView : sumView];
     var cls = v === 'full' || (v !== 'list' && was === 'list') || (v === 'logbook' && was === 'summary') ? 'viewInR' : 'viewInL';
-    if (v === 'full') byId('legInfo').classList.remove('slideNext', 'slidePrev');   // the whole screen slides instead
+    if (v === 'full') [byId('legInfo'), legHead, form].forEach(function (el) { el.classList.remove('slideNext', 'slidePrev'); });   // the whole screen slides instead
     els.forEach(function (el) {
       el.classList.remove('viewInR', 'viewInL'); void el.offsetWidth; el.classList.add(cls);
     });
@@ -4431,10 +4478,10 @@
   // keep the countdown current while the list is showing; when the next flight lands, the marker moves on
   setInterval(function () {
     if (view === 'full') {                                   // the flight card's countdown tag (Dec 14)
-      var pl = legTop.querySelector('.pill.pnx'), cur = sched.legs[sched.i];
+      var pl = legTitle.querySelector('#legNx .nx'), cur = sched.legs[sched.i];
       if (pl && cur) {
         if (sched.i !== nextFlightIndex() || !(cur.endMs > Date.now())) renderLegTop(cur);
-        else [].forEach.call(pl.childNodes, function (n) { if (n.nodeType === 3) n.textContent = nextCountdown(cur); });
+        else if (pl.textContent !== nextCountdown(cur)) { pl.textContent = nextCountdown(cur); fitTitle(); }
       }
       return;
     }
@@ -4708,7 +4755,7 @@
   function ibRefresh() {
     if (view === 'full') {
       var cur = sched.legs[sched.i];
-      if (cur && sched.i === nextFlightIndex() && legTop.querySelector('.pill.pnx')) renderLegTop(cur);   // delay tag + countdown
+      if (cur && sched.i === nextFlightIndex() && legTitle.querySelector('#legNx .nx')) { renderLegTop(cur); fitTitle(); }   // delay tag + countdown
       renderIbPanel();
     } else if (view === 'list') {
       var card = document.querySelector('.mc.nextUp');
@@ -6180,7 +6227,7 @@
     sched.legs = []; sched.i = -1;
     schedBar.className = '';
     schedBar.style.display = 'flex';
-    legTop.innerHTML = ''; legSub.textContent = '';
+    legTop.innerHTML = ''; legSub.textContent = ''; legTimes.innerHTML = ''; legHead.textContent = '';
     legTitle.className = 'msg'; legTitle.textContent = text;
     prevLeg.style.visibility = 'hidden'; nextLeg.style.visibility = 'hidden';
     updateActionButtons();
@@ -6612,7 +6659,7 @@
     atisOpen.l = l;                                   // the fresh copy of the flight
     var ap = legTitle.querySelectorAll('.ap')[atisOpen.which];
     if (!ap) { closeAtis(true); return; }
-    var still = [schedBar, legTop, legSub, prevLeg, nextLeg].concat(Array.prototype.slice.call(legTitle.querySelectorAll('.ap, .ap small, svg')));
+    var still = [schedBar, legTop, legSub, legTimes, prevLeg, nextLeg].concat(Array.prototype.slice.call(legTitle.querySelectorAll('.ap, svg, .nx, .dly')));
     still.forEach(function (el) { el.style.transition = 'none'; });
     markAtisAp(ap);
     schedBar.classList.add('atisMode');
