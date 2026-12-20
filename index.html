@@ -282,6 +282,8 @@
   .fc .fr input[type=date] { width: 10.5em; }
   /* Dec 14: times-card values (Night, Actual Instrument, Tail) and every Other Time value a bit larger; rows keep their height */
   .fc.tc .fr input[type=text], #otherTime .fr input[type=text], .fc .fr input#tail { font-size: 20.5px; width: 7.4em; }
+  /* Dec 19 night: the times card's value boxes only need room for "10:00" / "N468AS": narrower, so long labels (Actual Instrument) fit */
+  .fc.tc .fr input[type=text], .fc .fr input#tail { width: 4.6em; }
   .fc .fr input[type=date]::-webkit-calendar-picker-indicator { margin-left: 6px; }
   .fc input::placeholder { color: var(--muted); opacity: .6; font-weight: 500; }
   .fc input:focus { box-shadow: none; }
@@ -1140,6 +1142,7 @@
   .svk { display: inline-block; width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; opacity: 0; transition: opacity .3s; }
   .svk svg { display: block; width: 100%; height: 100%; fill: var(--ok); }
   .svk.show { opacity: 1; transition: opacity .12s; }
+  .fr > .svk.fl { position: absolute; top: 50%; margin: -7.5px 0 0; pointer-events: none; z-index: 1; }   /* floats after the label's text */
   .svk.wait svg { fill: var(--muted); }
   .svk.wait.show { opacity: .75; }
   .svk.bad svg { fill: var(--danger); }
@@ -2809,13 +2812,21 @@
       var row = rowFor(f), lab = row && row.querySelector('label, .k');
       if (!lab || seen.indexOf(lab) !== -1) return;
       seen.push(lab);
-      var ck = lab.querySelector('.svk');
-      if (!ck) { ck = document.createElement('span'); ck.innerHTML = CHECK_SVG; lab.appendChild(ck); }
-      clearTimeout(ck._t);
-      ck.className = 'svk ' + state;
+      // Dec 19 night: the check floats just after the label's text (absolute, in the row) and is removed once it fades.
+      // It used to sit inside the label and stay there invisible, so a long label (Actual Instrument) got cut off.
+      var ck = row.querySelector(':scope > .svk');
+      if (!ck) { ck = document.createElement('span'); ck.innerHTML = CHECK_SVG; row.appendChild(ck); }
+      clearTimeout(ck._t); clearTimeout(ck._rm);
+      ck.className = 'svk fl ' + state;
+      var rg = document.createRange(); rg.selectNodeContents(lab);                   // the text's own width (not the label box)
+      var tw = Math.min(rg.getBoundingClientRect().width, lab.clientWidth);
+      ck.style.left = (lab.offsetLeft + tw + 6) + 'px';
       void ck.offsetWidth;
       ck.classList.add('show');
-      if (state === 'ok') ck._t = setTimeout(function () { ck.classList.remove('show'); }, 1400);
+      if (state === 'ok') ck._t = setTimeout(function () {
+        ck.classList.remove('show');
+        ck._rm = setTimeout(function () { if (ck.parentNode) ck.parentNode.removeChild(ck); }, 400);
+      }, 1400);
     });
   }
   var autoMsgEl = byId('autoMsg');
