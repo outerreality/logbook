@@ -2224,7 +2224,8 @@
   }
   longPress(prevLeg, function () { return 0; });
   longPress(nextLeg, nextUpcoming);
-  longPress(schedBar, earliestUnlogged, function (e) { return !(e.target.closest && (e.target.closest('button') || isClockTarget(e.target))); });
+  // Dec 20 (afternoon): no long-press on the top card for the oldest unlogged flight (its halves switch the clocks now);
+  // a left swipe on the dashboard still opens it.
   schedBar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ----- Get Flight Data: refresh the schedule and (if set up) FlightAware for the flight shown above
@@ -3690,7 +3691,17 @@
     el._flap = setTimeout(function () { el.classList.remove('flapping'); el.innerHTML = clockHtml(el); }, delay + FLAP_MS + 40);
   }
   // What counts as "a time" for the long-press: the time itself, a flight card's times line, or the gate + time
-  // under an airport code on the flight bar.
+  // under an airport code on the flight bar. Dec 20 (afternoon): on a flight card (dashboard or the flight card's top
+  // card) the whole card counts, split in two: long-press the LEFT half = 12 / 24-hour, the RIGHT half = early / late.
+  // No more single tap for early / late (it fired by accident when opening / closing cards).
+  function halfCard(el) {                              // the card a long-press splits in halves, or null
+    if (!el || !el.closest) return null;
+    var c = el.closest('#schedBar');
+    if (c) return c.classList.contains('atisMode') || legTitle.className === 'msg' ? null : c;
+    c = el.closest('#listView .mc');
+    if (!c || c.dataset.trip !== undefined || c.dataset.k === undefined || c.closest('.dash')) return null;   // not folded trips / the briefing
+    var b = el.closest('button'); return b && b !== c ? null : c;
+  }
   var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
   function isClockTarget(el) { return !!(el && el.closest && el.closest('.clk, .ibt, .mc .tm, #legTimes small')); }
   function isDiffTarget(el) {                          // a departure / arrival time that has early / late minutes
@@ -3702,28 +3713,29 @@
     function cancel() { clearTimeout(timer); timer = null; }
     document.addEventListener('touchstart', function (e) {
       cancel(); tapT = false; moved = false;
-      if (e.touches.length !== 1 || !isClockTarget(e.target) || dashEdit >= 0) return;
-      var isIb = !!e.target.closest('.ibt');            // inbound times: clock <-> time remaining (Dec 14)
-      if (e.target.closest('#legTimes') && byId('schedBar').classList.contains('atisMode')) return;   // times hidden then
+      if (e.touches.length !== 1 || dashEdit >= 0) return;
+      var isIb = !!(e.target.closest && e.target.closest('.ibt'));   // inbound times: clock <-> time remaining (Dec 14)
+      var card = isIb ? null : halfCard(e.target);
+      if (!isIb && !card && !isClockTarget(e.target)) return;
+      if (!card && e.target.closest('#legTimes')) return;            // (the flight card's times while D-ATIS is open)
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
-      tapT = !isIb && isDiffTarget(e.target);           // a quick tap here = early / late (Dec 19 evening)
+      var act = isIb ? toggleIbRemain : toggleClock;
+      if (card) { var r = card.getBoundingClientRect(); if (x0 >= r.left + r.width / 2) act = toggleDiff; }
       timer = setTimeout(function () {
         timer = null; fired = true; swipe = null; swallowClickUntil = Date.now() + 10000;   // until the finger lifts
         cancelTapFeedback();
-        if (isIb) toggleIbRemain(); else toggleClock();
+        act();
       }, 550);
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (Math.abs(e.touches[0].clientX - x0) > 10 || Math.abs(e.touches[0].clientY - y0) > 10) { moved = true; if (timer) cancel(); }
     }, { passive: true });
     document.addEventListener('touchend', function () {
-      var tap = !!timer && tapT && !moved && !fired;      // lifted before the long-press fired, didn't move
       cancel(); tapT = false;
       if (fired) { fired = false; swallowClickUntil = Date.now() + 350; }   // the lift isn't a tap
-      else if (tap) { swallowClickUntil = Date.now() + 350; cancelTapFeedback(); toggleDiff(); }   // and the card doesn't open
     }, { passive: true });
     document.addEventListener('touchcancel', function () { cancel(); tapT = false; }, { passive: true });
-    document.addEventListener('contextmenu', function (e) { if (isClockTarget(e.target)) e.preventDefault(); });
+    document.addEventListener('contextmenu', function (e) { if (isClockTarget(e.target) || halfCard(e.target)) e.preventDefault(); });
   })();
   function schedActualLines(sched, actual) {
     var lines = [labeledLine('Scheduled', clockNode(sched))];
@@ -4337,23 +4349,42 @@
   // flights keep their slide. Browsers without view transitions (or reduced motion) keep the old slide.
   var vtFrom = null, vtNow = null;
   function vtOK() { return !!document.startViewTransition && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  // Dec 20 (afternoon): the tapped card is found again by its flight (opening another flight re-draws the dashboard, so
+  // the card you touched is gone: that's why the first tap on a card didn't glide). The briefing copy glides too.
+  // Back to the dashboard: a tap on the top card lands where you opened it from (same card in the same spot; the top
+  // if you opened it from the briefing); Android Back (and anything else) lands at the very top.
+  var openedFrom = null, closeHow = '';
+  function dashCardFor(k, brief) {
+    return listView.querySelector(brief ? '.mc.dcopy[data-k="' + k + '"]' : '.mc[data-k="' + k + '"]:not(.dcopy)');
+  }
   function showView(v, push) {
     var from = vtFrom; vtFrom = null;
-    var toCard = view === 'list' && v === 'full' && from, toDash = view === 'full' && v === 'list';
-    if (!viewSlideOn || !vtOK() || !(toCard || toDash) || !sched.legs.length) { showViewNow(v, push); return; }
+    var toCard = view === 'list' && v === 'full', toDash = view === 'full' && v === 'list';
+    if (toCard) {
+      openedFrom = null;
+      if (from && from.dataset && from.dataset.k !== undefined) {
+        var brief = from.classList.contains('dcopy'), el = listView.contains(from) ? from : dashCardFor(from.dataset.k, brief);
+        openedFrom = { k: +from.dataset.k, brief: brief, y: window.scrollY, off: el ? el.getBoundingClientRect().top : 0 };
+        from = el;
+      } else from = null;
+    }
+    if (!viewSlideOn || !vtOK() || !((toCard && from) || toDash) || !sched.legs.length) { showViewNow(v, push); return; }
     if (vtNow) { try { vtNow.skipTransition(); } catch (e) {} }
     var named = [];
     function nameIt(el) { if (el) { el.style.viewTransitionName = 'fcard'; named.push(el); } }
-    if (toCard && from.classList.contains('mc') && !from.classList.contains('dcopy') && listView.contains(from)) nameIt(from);
+    if (toCard) nameIt(from);
     if (toDash && !atisOpen) nameIt(schedBar);
     var t;
     try {
       t = document.startViewTransition(function () {
-        named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = [];
+        var hadOld = named.length; named.forEach(function (el) { el.style.viewTransitionName = ''; }); named = [];
         [byId('legInfo'), legHead, form, schedBar, listView].forEach(function (el) { el.classList.remove('slideNext', 'slidePrev', 'viewInR', 'viewInL'); });
         vtRun = true; try { showViewNow(v, push); } finally { vtRun = false; }
-        if (toCard && from && from.classList.contains('mc') && !from.classList.contains('dcopy')) nameIt(schedBar);
-        if (toDash) nameIt(listView.querySelector('.mc[data-k="' + sched.i + '"]:not(.dcopy)'));
+        if (toCard) nameIt(schedBar);
+        if (toDash && hadOld && listLanding) {            // (nothing glides when D-ATIS was open: just the fades)
+          var top = listLanding === 'top' || listLanding === 'brief';
+          nameIt((top && dashCardFor(sched.i, true)) || dashCardFor(sched.i, false));   // the briefing copy if it's this flight
+        }
       });
     } catch (e) { named.forEach(function (el) { el.style.viewTransitionName = ''; }); showViewNow(v, push); return; }
     vtNow = t;
@@ -4362,7 +4393,8 @@
       if (vtNow === t) vtNow = null;
     });
   }
-  var vtRun = false;
+  var vtRun = false, listLanding = '';
+  function afterVt(fn) { if (vtNow) vtNow.finished.then(fn, fn); else fn(); }
   function showViewNow(v, push) {
     if (v !== 'full' && !sched.legs.length) v = 'full';
     if (typeof closeAtis === 'function') closeAtis(true);
@@ -4383,10 +4415,18 @@
     if (v !== 'list') dashEdit = -1;
     if (v === 'list') {
       renderList();
-      var here = listView.querySelector('.mc.here');
-      if (here && !listTopOnce) here.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
+      var how = closeHow; closeHow = '';
+      var here = listView.querySelector('.mc.here:not(.dcopy)');   // (not the briefing copy at the top: item 2)
+      listLanding = 'center';
+      if (was === 'full' && how === 'tap' && openedFrom && !openedFrom.brief) {
+        listLanding = 'back';                                            // a tap on the top card: back where you were
+        if (sched.i === openedFrom.k) window.scrollTo(0, openedFrom.y);
+        else { var c = dashCardFor(sched.i, false); if (c) window.scrollTo(0, window.scrollY + c.getBoundingClientRect().top - openedFrom.off); else window.scrollTo(0, 0); }
+      } else if (was === 'full' && !(how === 'tap' && !openedFrom)) {
+        listLanding = how === 'tap' ? 'brief' : 'top'; window.scrollTo(0, 0);   // opened from the briefing, or Android Back
+      } else if (here && !listTopOnce) here.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
       listTopOnce = false;
-      loadSummary(function () { if (view === 'list') renderDash(); });
+      loadSummary(function () { afterVt(function () { if (view === 'list') renderDash(); }); });   // not mid-glide (it re-draws the briefing)
     } else if (v === 'summary') {
       renderSummary(); window.scrollTo(0, 0);
       loadSummary(function () { if (view === 'summary') renderSummary(); });
@@ -4461,6 +4501,7 @@
   }
   byId('legInfo').addEventListener('click', function () {
     if (navLocked() || view !== 'full' || sched.legs.length < 2) return;
+    closeHow = 'tap';                                    // Dec 20: back where you opened it from (Android Back = the top)
     showView('list', true);
   });
   // Swiping left on the list: the unlogged flight furthest back, or, if everything's logged, the next flight coming up.
@@ -5699,7 +5740,7 @@
   topBtn.type = 'button'; topBtn.id = 'toTop'; topBtn.setAttribute('aria-label', 'Back To Top');
   topBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>';
   document.body.appendChild(topBtn);
-  function syncTopBtn() { topBtn.classList.toggle('show', view === 'list' && window.scrollY > 700); }
+  function syncTopBtn() { topBtn.classList.toggle('show', view === 'list' && window.scrollY > 320); }   // Dec 20: sooner (the briefing made the top taller)
   window.addEventListener('scroll', syncTopBtn, { passive: true });
   topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
   // Top fade (Dec 14): a soft 18 px fade from the phone's black camera bar into the page, only once you've scrolled
