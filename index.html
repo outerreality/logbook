@@ -809,8 +809,11 @@
   svg.trail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
   .trip.anim { overflow: hidden; transition: height .3s ease; }
   /* Dec 20 (afternoon): trip fold / unfold as a view transition (toggleTripVt): everything moves, nothing dims */
-  html.vtTrip::view-transition-old(root) { animation: vtOut .3s both; }
-  html.vtTrip::view-transition-new(root) { animation: vtIn .3s both; }
+  /* Dec 20: the page's two copies add up (plus-lighter) instead of stacking half-faded over the dark backdrop, which
+     dimmed everything not moving (the top third of the screen) for a moment. Unchanged parts now stay exactly as they are. */
+  html.vtTrip::view-transition-image-pair(root) { isolation: isolate; }
+  html.vtTrip::view-transition-old(root) { animation: vtOut .3s both; mix-blend-mode: plus-lighter; }
+  html.vtTrip::view-transition-new(root) { animation: vtIn .3s both; mix-blend-mode: plus-lighter; }
   html.vtTrip::view-transition-group(*) { animation-duration: .3s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
   html.vtTrip::view-transition-group(tfirst) { z-index: 5; }
   html.vtTrip::view-transition-image-pair(tfirst) { overflow: hidden; border-radius: 12px; background: var(--bg); }   /* solid: the pieces tuck under it, never show through */
