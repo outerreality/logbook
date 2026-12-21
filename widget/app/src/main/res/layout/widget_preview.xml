@@ -31,13 +31,13 @@
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:baselineAlignedChildIndex="0"
-                android:layout_marginStart="9dp">
+                android:layout_marginStart="8dp">
                 <TextView android:id="@+id/from" style="@style/W.Big"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textColor="#B4BCC8" android:text="KSFO" />
                 <ImageView android:id="@+id/plane"
-                    android:layout_width="16dp" android:layout_height="16dp"
-                    android:layout_marginStart="6dp" android:layout_marginEnd="6dp"
+                    android:layout_width="14.5dp" android:layout_height="14.5dp"
+                    android:layout_marginStart="5.5dp" android:layout_marginEnd="5.5dp"
                     android:src="@drawable/plane" />
                 <TextView android:id="@+id/to" style="@style/W.Big"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -45,7 +45,7 @@
             </LinearLayout>
             <TextView android:id="@+id/countdown" style="@style/W"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="12dp" android:textSize="16.5sp" android:fontFamily="sans-serif-medium"
+                android:layout_marginStart="11dp" android:textSize="15.5sp" android:fontFamily="sans-serif-medium"
                 android:textColor="#E070CC" android:text="In 3h 12m" />
         </LinearLayout>
 
