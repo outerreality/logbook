@@ -368,7 +368,7 @@
   #otherTime > summary { display: flex; align-items: center; min-height: 50px; padding: 0 16px; font-size: 15.5px; font-weight: 600; list-style: none; cursor: pointer; }
   #otherTime > summary::-webkit-details-marker { display: none; }
   .fchev { margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; transition: transform .28s, stroke .2s; }
-  #otherTime[open] .fchev { transform: rotate(180deg); stroke: var(--primary); }
+  #otherTime[open]:not(.closing) .fchev { transform: rotate(180deg); stroke: var(--primary); }
   /* the main button sits right under the cards; Cancel under it while editing */
   #go { margin-top: 0; }
   /* even spacing: 10 px between the bar, the cards, Log Flight and the strip (the bar itself keeps its 6 px margin) */
@@ -456,6 +456,7 @@
   #schedBar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* Dec 20: no text highlighting from a long-press anywhere (only the boxes you type in) */
   html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  * { -webkit-tap-highlight-color: transparent; }   /* Dec 20: no Android blue tap flash (e.g. Landing / Approach rows); the app has its own feedback */
   html, body { overflow-x: clip; }   /* Dec 20: a sideways slide never makes the page wider than the screen (no scroll bars flashing) */
   input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }   /* long-press jumps, not select */
   #schedBar.isEditing { border-left-color: var(--primary); }   /* blue edge while editing */
@@ -883,7 +884,7 @@
   #ibPanel.show { display: block; }
   #ibPanel .ibh { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; background: transparent; color: var(--muted); text-align: left; border: 0; font: inherit; }
   #ibPanel .ibh .chev { flex: none; width: 18px; height: 18px; fill: var(--muted); transition: transform .28s, fill .2s; }
-  #ibPanel.open .ibh .chev { transform: rotate(180deg); fill: var(--primary); }
+  #ibPanel.open:not(.ibClosing) .ibh .chev { transform: rotate(180deg); fill: var(--primary); }
   #ibPanel .ibh .ttl { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
   #ibPanel .ibh .st { margin-left: auto; white-space: nowrap; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--future); background: color-mix(in srgb, var(--future) 16%, transparent); }
   #ibPanel .ibh .st.ok { color: var(--ok); background: var(--ok-bg); } #ibPanel .ibh .st.am { color: var(--warn); background: var(--warn-bg); }
@@ -2819,6 +2820,12 @@
   //       card (the bar already shows them); Tail sits in the times card, or with Date / From / To while editing. The tag
   //       on the times says Estimated, Not Final Yet or Final (the Ready To Log rule, from the server's leg.fin).
   var editCard = byId('editCard'), otherTimeEl = byId('otherTime'), tailRow = byId('tailRow'), timesTagEl = byId('timesTag');
+  otherTimeEl.querySelector('summary').addEventListener('click', function (e) {   // Dec 20: Other Time unfolds like Info
+    e.preventDefault();
+    var open = otherTimeEl._fa ? otherTimeEl.classList.contains('closing') : !otherTimeEl.open;
+    otherTimeEl.classList.toggle('closing', !open);
+    foldAnim(otherTimeEl, open, function (o) { otherTimeEl.open = o; }, function () { otherTimeEl.classList.remove('closing'); });
+  });
   var cancelEditBtn = byId('cancelEdit'), timesRows = tailRow.parentNode;
   function timesTagFor(l) {
     if (!l || l.manual || l.skipped || (editing && !editing.update)) return null;
@@ -3259,9 +3266,9 @@
   // goes from its folded height to its full height (only as far as the bottom of the screen; the rest appears unseen),
   // fading in when it starts from nothing; folding runs it backwards, then apply(false). apply(open) sets the real state
   // (a <details>' open, a class...). A tap mid-move turns it around from where it is.
-  function foldAnim(el, open, apply) {
+  function foldAnim(el, open, apply, done) {
     var prev = el._fa;
-    if (!el.animate) { apply(open); return; }
+    if (!el.animate) { apply(open); if (done) done(); return; }
     var cur = el.getBoundingClientRect().height;        // where it is now (part-way if it's still moving)
     if (prev) { prev.onfinish = null; prev.cancel(); el._fa = null; }
     apply(false); var shut = el.getBoundingClientRect().height;
@@ -3269,14 +3276,38 @@
     var vis = Math.max(shut + 60, window.innerHeight - el.getBoundingClientRect().top + 16);
     full = Math.min(full, vis);
     var from = prev ? Math.min(cur, vis) : (open ? shut : full), to = open ? full : shut;
-    if (Math.abs(from - to) < 1) { apply(open); return; }
+    if (Math.abs(from - to) < 1) { apply(open); if (done) done(); return; }
     var fade = shut < 2, k = [{ height: from + 'px' }, { height: to + 'px' }];
     if (fade) { k[0].opacity = open && !prev ? 0 : 1; k[1].opacity = open ? 1 : 0; }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
     var a = el._fa = el.animate(k, { duration: INFO_MS, easing: INFO_EASE });
     var clean = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
-    a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); };
+    a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); if (done) done(); };
     a.oncancel = clean;
+  }
+  // Dec 20 (evening): a box whose content just changed (the TAF row: short <-> full) glides from its old height to its
+  // new one (as far as the bottom of the screen), instead of jumping
+  function morphHeight(el, h0) {
+    if (!el.animate) return;
+    var r = el.getBoundingClientRect(), h1 = r.height, vis = Math.max(60, window.innerHeight - r.top + 16);
+    var a0 = Math.min(h0, vis), a1 = Math.min(h1, vis);
+    if (Math.abs(a0 - a1) < 1) return;
+    el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
+    var a = el.animate([{ height: a0 + 'px' }, { height: a1 + 'px' }], { duration: INFO_MS, easing: INFO_EASE });
+    a.onfinish = a.oncancel = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
+  }
+  // Dec 20 (evening): a page switch inside a strip (D-ATIS / NOTAMs, Summary / Logbook): the strip stays put and what's
+  // under it unfolds down (like Info) instead of the whole page sliding in from the side. box = the page, anchor = the
+  // strip; called once the new page is drawn and scrolled (a microtask, before anything is painted).
+  function unfoldBelow(box, anchor) {
+    if (!box || !anchor || !box.animate) return;
+    var br = box.getBoundingClientRect(), ab = anchor.getBoundingClientRect().bottom;
+    var hide = Math.max(0, br.bottom - ab), vis = Math.max(80, window.innerHeight - ab + 16), end = Math.max(0, hide - vis);
+    if (hide < 1) return;
+    box.animate([{ clipPath: 'inset(-40px -40px ' + hide + 'px -40px)' }, { clipPath: 'inset(-40px -40px ' + end + 'px -40px)' }],
+                { duration: INFO_MS, easing: INFO_EASE });
+    var x = anchor.nextElementSibling;
+    while (x) { x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: INFO_MS * .8, easing: 'ease-out' }); x = x.nextElementSibling; }
   }
   function infoVis() { return Math.max(60, window.innerHeight - infoPanel.getBoundingClientRect().top + 16); }
   function slideInfo(open, from) {
@@ -3600,7 +3631,7 @@
       if (ids.every(function (id) { return tafCache[id]; })) savedTag(Math.min(tafCache[l.from].at, tafCache[l.to].at));
       else savedTag(tafCache[l.to].at);
       var row = infoPanel.lastChild; row.classList.add('tafrow');
-      row.addEventListener('click', function () { tafFull = !tafFull; renderInfo(l); });
+      row.addEventListener('click', function () { var h0 = infoPanel.getBoundingClientRect().height; tafFull = !tafFull; renderInfo(l); morphHeight(infoPanel, h0); });
     } else if (!tafCache[l.to] && infoOpen && navigator.onLine && !(tafCache.failed && now - tafCache.failed < 60000) && arrMs - now < 30 * 3600000) {
       // nothing saved yet and it's still coming: Loading..., but only when the arrival is within reach of a TAF (30 h)
       var ld = document.createElement('div'); ld.className = 'taf msg'; ld.textContent = 'Loading...';
@@ -4430,6 +4461,11 @@
   // left), however you got there: swipe, tap, the flight bar or Back. Not when the app first opens.
   var viewSlideOn = false;
   function slideViewIn(v, was) {
+    if ((v === 'summary' && was === 'logbook') || (v === 'logbook' && was === 'summary')) {   // Dec 20: the strip stays, the page unfolds
+      var pg = v === 'logbook' ? lbView : sumView;
+      Promise.resolve().then(function () { unfoldBelow(pg, pg.querySelector('.lbSeg')); });
+      return;
+    }
     var els = v === 'full' ? [schedBar, form] : v === 'list' ? [listView] : [v === 'logbook' ? lbView : v === 'rmap' ? rmapView : sumView];
     var cls = v === 'full' || (v !== 'list' && was === 'list') || (v === 'logbook' && was === 'summary') ? 'viewInR' : 'viewInL';
     if (v === 'full') [byId('legInfo'), legHead, form].forEach(function (el) { el.classList.remove('slideNext', 'slidePrev'); });   // the whole screen slides instead
@@ -4969,7 +5005,8 @@
     os.open = open;
     if (!open && el.dataset.tight) os.ack = el.dataset.tight; else if (open) os.ack = '';
     try { localStorage.setItem(IB_OPEN_KEY, JSON.stringify(os)); } catch (x) {}
-    el.classList.toggle('open', open);
+    el.classList.toggle('ibClosing', !open);                // (its chevron turns at the tap)
+    foldAnim(el, open, function (o) { el.classList.toggle('open', o); }, function () { el.classList.remove('ibClosing'); });   // Dec 20: unfolds like Info
   });
   // repaint what's showing (no server call)
   function ibRefresh() {
@@ -7034,7 +7071,8 @@
     if (!pick && c.metar) { var fv = favoredRunway(c.metar.runways, parsed.wind); inUse = fv ? [fv.name] : []; }
     o.rwys = inUse.slice();
     o.metar = !pick;
-    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    atisPanel.innerHTML = '<div class="acard">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    if (o.slide) { var ac = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(ac, ac.querySelector('.aseg')); }); }   // Dec 20: unfold, not a side slide
     o.slide = '';
     updateNotamBtn();
     var role = legTitle.querySelector('.ap.atisSel .aRole'), cat = atisCat(parsed);       // the category beside Departure/Arrival
@@ -7408,7 +7446,8 @@
         h.push('</div>');
       }
     }
-    atisPanel.innerHTML = '<div class="acard' + (o.slide ? ' ' + o.slide : '') + '">' + h.join('') + '</div>';
+    atisPanel.innerHTML = '<div class="acard">' + h.join('') + '</div>';
+    if (o.slide) { var nc = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(nc, nc.querySelector('.aseg')); }); }   // Dec 20: unfold, not a side slide
     o.slide = '';
     updateNotamBtn();
   }
