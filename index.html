@@ -6102,7 +6102,13 @@
       });
       if (open) h.push('</div>');
     }
-    sumView.innerHTML = h.join('');
+    var keepPh = sumView.querySelector('.ph'), keepSeg = sumView.querySelector('.lbSeg');   // Dec 20: a redraw (totals arriving) keeps the
+    sumView.innerHTML = h.join('');                                                          // title and strip as they are (mid drop-in / spring-back)
+    if (keepPh && keepSeg && view === 'summary') {
+      var nph = sumView.querySelector('.ph'), nseg = sumView.querySelector('.lbSeg');
+      if (nph && nseg && nph.outerHTML === keepPh.outerHTML.replace(/ style="[^"]*"/g, '') ) nph.replaceWith(keepPh);
+      if (nseg) nseg.replaceWith(keepSeg);
+    }
   }
   sumView.addEventListener('click', function (e) {
     if (e.target.closest('[data-act="back"]')) goBack('list');
@@ -6474,6 +6480,13 @@
     if (v === view) return;
     showView(v, false);
     try { if (hist) hist.replace({ v: v }); } catch (e) {}
+    pressEcho((v === 'logbook' ? lbView : sumView).querySelector('.lbSeg [data-seg="' + v + '"]'));
+  }
+  // Dec 20: a strip button that switches the page is re-drawn on the new page, so the one you pressed is gone before it
+  // can spring back: play the spring-back (the same .released dip as every button) on the new one.
+  function pressEcho(b) {
+    if (!b) return;
+    b.classList.remove('pressed', 'released'); void b.offsetWidth; b.classList.add('released');
   }
   sumView.addEventListener('click', function (e) {
     var b = e.target.closest('[data-seg]');
@@ -7482,8 +7495,8 @@
     }
     if (!atisPanel.contains(b)) return;
     var act = b.getAttribute('data-nt');
-    if (act === 'open') { atisOpen.mode = 'notams'; atisOpen.slide = 'inR'; renderNotams(); window.scrollTo(0, 0); }
-    else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); }
+    if (act === 'open') { atisOpen.mode = 'notams'; atisOpen.slide = 'inR'; renderNotams(); window.scrollTo(0, 0); pressEcho(atisPanel.querySelector('.aseg button:last-child')); }
+    else if (act === 'back') { atisOpen.mode = 'atis'; atisOpen.slide = 'inL'; renderAtis(); window.scrollTo(0, 0); pressEcho(atisPanel.querySelector('.aseg button:first-child')); }
     else if (act === 'fold' || act === 'pick') {          // Dec 19: toggled in place so the chevron turns and the list glides
       var op = !b.classList.contains('open'), body = b.nextElementSibling;
       if (act === 'pick') atisOpen.pickOpen = op;
