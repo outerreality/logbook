@@ -2782,11 +2782,21 @@
   [['land', landRowEl], ['app', appRowEl]].forEach(function (p) {
     p[1].addEventListener('click', function () {
       var st = rowState(p[0]);
-      if (st === 'settled') { rowSettle = {}; rowSettle[p[0]] = 'open'; clearTimeout(rowAskTimer); }   // Dec 19: no "Update?" step: one tap = the switch
+      if (st === 'settled') { rowSettle = {}; rowSettle[p[0]] = 'open'; rowIdle(); }   // Dec 19: no "Update?" step: one tap = the switch
       else return;
       updateLanding(); updateApp();
     });
   });
+  // Dec 20: an open row left alone for 3.5 s settles back by itself; any touch inside it starts the wait again
+  var ROW_IDLE_MS = 3500;
+  function rowIdle() {
+    clearTimeout(rowAskTimer);
+    rowAskTimer = setTimeout(function () { if (rowSettle.land === 'open' || rowSettle.app === 'open') rowsSettle(); }, ROW_IDLE_MS);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var row = rowSettle.land === 'open' ? landRowEl : rowSettle.app === 'open' ? appRowEl : null;
+    if (row && row.contains(e.target)) rowIdle();
+  }, true);
   // a tap anywhere else settles an open row back
   document.addEventListener('pointerdown', function (e) {
     if (!rowSettle.land && !rowSettle.app) return;
@@ -6126,7 +6136,7 @@
           return;
         }
         if (!open) { h.push('<div class="lp">'); open = true; }
-        h.push('<div class="li' + (first ? ' top' : '') + '"><span>' + vEsc(/^PIC$/i.test(r.label) ? 'Pilot In Command' : r.label) + '</span><span class="v">' + vEsc(niceNum(total)) + '</span></div>');
+        h.push('<div class="li' + (first ? ' top' : '') + '"><span>' + vEsc(/^PIC$/i.test(r.label) ? 'Pilot In Command' : /^SIC$/i.test(r.label) ? 'Second In Command' : r.label.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); })) + '</span><span class="v">' + vEsc(niceNum(total)) + '</span></div>');
         first = false;
       });
       if (open) h.push('</div>');
