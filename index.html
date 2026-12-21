@@ -3294,7 +3294,25 @@
     var from = prev ? Math.min(cur, vis) : (open ? shut : full), to = open ? full : shut;
     if (Math.abs(from - to) < 1) { el.style.overflow = ''; el.style.boxSizing = ''; apply(open); if (done) done(); return; }
     var fade = shut < 2, k = [{ height: from + 'px' }, { height: to + 'px' }];
-    if (fade) { k[0].opacity = open && !prev ? 0 : 1; k[1].opacity = open ? 1 : 0; }
+    if (fade) {
+      k[0].opacity = open && !prev ? 0 : 1; k[1].opacity = open ? 1 : 0;
+      // Dec 21: a box that's hidden when shut loses its margins then too; they shrink with it instead of the gap
+      // closing in one jump at the end (NOTAM lists) or opening in one at the start
+      // The shut end is "0 tall, margins pulled in by however much the layout really closes up once it's hidden"
+      // (the margins next to it collapse differently then), measured on the parent.
+      var cs = getComputedStyle(el), mt = cs.marginTop, mb = cs.marginBottom, par = el.parentElement;
+      if (par) {
+        var sv = [el.style.height, el.style.marginTop, el.style.marginBottom];
+        el.style.height = '0px'; el.style.marginTop = '0px'; el.style.marginBottom = '0px';
+        var hz = par.getBoundingClientRect().height;
+        apply(false); var hn = par.getBoundingClientRect().height; apply(true);
+        el.style.height = sv[0]; el.style.marginTop = sv[1]; el.style.marginBottom = sv[2];
+        var fix = (hn - hz) + 'px', z = { marginTop: '0px', marginBottom: fix }, o = { marginTop: mt, marginBottom: mb };
+        if (Math.abs(hn - hz) > .5 || parseFloat(mt) || parseFloat(mb)) {
+          Object.assign(k[0], open && !prev ? z : o); Object.assign(k[1], open ? o : z);
+        }
+      }
+    }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
     var ms = !open && opts && opts.closeMs ? opts.closeMs : INFO_MS;
     var a = el._fa = el.animate(k, { duration: ms, easing: INFO_EASE });
