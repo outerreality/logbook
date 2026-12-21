@@ -910,6 +910,8 @@
                display: flex; align-items: center; justify-content: center; }
   .ph svg { width: 20px; height: 20px; fill: var(--text); }
   .ph h2 { margin: 0; font-size: 20px; font-weight: 700; }
+  .ph h2 .flap { display: inline-block; white-space: pre; transform-origin: 50% 55%; backface-visibility: hidden; }
+  .ph h2:has(.flap) { perspective: 220px; }
   .lp { padding: 2px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 12px; }
   .li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
   .li:first-child { border-top: 0; }
@@ -4462,13 +4464,40 @@
   // Dashboard <-> flight card: the screen coming in slides in (a flight card from the right, the dashboard from the
   // left), however you got there: swipe, tap, the flight bar or Back. Not when the app first opens.
   var viewSlideOn = false;
+  // Dec 20: split-flap title. Each letter is a flap: the old letter folds away (top edge toward you), the new one
+  // drops in from behind, left to right a beat apart. The title's own text is put back at the end.
+  var FLAP_MS = 150, FLAP_GAP = 32;
+  function splitFlap(h2, from) {
+    if (!h2 || !h2.animate) return;
+    if (h2._flapDone) h2._flapDone();
+    var to = h2.textContent, n = Math.max(from.length, to.length), cells = [];
+    h2.textContent = '';
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement('span'); c.className = 'flap'; c.textContent = from[i] || '';
+      h2.appendChild(c); cells.push(c);
+    }
+    var left = n, timers = [];
+    function done() { timers.forEach(clearTimeout); h2._flapDone = null; h2.textContent = to; }
+    h2._flapDone = done;
+    cells.forEach(function (c, i) {
+      var nx = to[i] || '', d = i * FLAP_GAP;
+      if (c.textContent === nx) { if (!--left) done(); return; }           // same letter: that flap stays put
+      c.animate([{ transform: 'rotateX(0)', filter: 'none' }, { transform: 'rotateX(-90deg)', filter: 'brightness(.45)' }],
+        { duration: FLAP_MS / 2, delay: d, easing: 'cubic-bezier(.5,0,1,1)', fill: 'backwards' });
+      timers.push(setTimeout(function () {
+        c.textContent = nx;
+        var a = c.animate([{ transform: 'rotateX(90deg)', filter: 'brightness(.45)' }, { transform: 'rotateX(0)', filter: 'none' }],
+          { duration: FLAP_MS / 2 + 40, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
+        a.onfinish = function () { if (!--left && h2._flapDone === done) done(); };
+      }, d + FLAP_MS / 2));
+    });
+  }
   function slideViewIn(v, was) {
     if ((v === 'summary' && was === 'logbook') || (v === 'logbook' && was === 'summary')) {   // Dec 20: the strip stays, the page unfolds
       var pg = v === 'logbook' ? lbView : sumView;
       Promise.resolve().then(function () {
         unfoldBelow(pg, pg.querySelector('.lbSeg'));
-        var h2 = pg.querySelector('.ph h2');                // Dec 20: the title drops in (from just above, fading in)
-        if (h2 && h2.animate) h2.animate([{ opacity: 0, transform: 'translateY(-7px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: INFO_EASE });
+        splitFlap(pg.querySelector('.ph h2'), v === 'logbook' ? 'Summary' : 'Logbook');   // Dec 20: the title flips over, letter by letter
       });
       return;
     }
@@ -6106,7 +6135,7 @@
     sumView.innerHTML = h.join('');                                                          // title and strip as they are (mid drop-in / spring-back)
     if (keepPh && keepSeg && view === 'summary') {
       var nph = sumView.querySelector('.ph'), nseg = sumView.querySelector('.lbSeg');
-      if (nph && nseg && nph.outerHTML === keepPh.outerHTML.replace(/ style="[^"]*"/g, '') ) nph.replaceWith(keepPh);
+      if (nph && nseg && (nph.outerHTML === keepPh.outerHTML.replace(/ style="[^"]*"/g, '') || (keepPh.querySelector('.flap') && nph.textContent === 'Summary'))) nph.replaceWith(keepPh);   // (mid-flip too)
       if (nseg) nseg.replaceWith(keepSeg);
     }
   }
@@ -7500,9 +7529,13 @@
     else if (act === 'fold' || act === 'pick') {          // Dec 19: toggled in place so the chevron turns and the list glides
       var op = !b.classList.contains('open'), body = b.nextElementSibling;
       if (act === 'pick') atisOpen.pickOpen = op;
-      if (op) { b.classList.add('open'); if (body) lbSlide(body, true); }
-      else if (body) { lbSlide(body, false, function () { if (!b.classList.contains('open')) body.style.display = ''; }); body.style.display = (act === 'pick' ? 'grid' : 'block'); b.classList.remove('open'); }
-      else b.classList.remove('open');
+      // Dec 20: the same unfold as Info / More (foldAnim: only the part on screen animates, so a long list doesn't just
+      // appear); the chevron turns at the tap, the list's own display is held inline while it moves
+      b.classList.toggle('open', op);
+      if (body) {
+        var shown = act === 'pick' ? 'grid' : 'block';
+        foldAnim(body, op, function (o) { body.style.display = o ? shown : 'none'; }, function () { body.style.display = ''; });
+      }
     }
     else if (act === 'atisrwy' || act === 'likelyrwy') {   // follow that one; tapped again = all runways
       var av = notamView(atisOpen), want = act === 'atisrwy' ? 'atis' : 'likely';
@@ -7547,7 +7580,8 @@
       var wait = Math.max(0, 80 - (Date.now() - shownAt));       // stay pressed long enough to be seen
       setTimeout(function () {
         el.classList.remove('pressed');
-        if (el.isConnected) { el.classList.remove('released'); void el.offsetWidth; el.classList.add('released'); }
+        el.classList.remove('released');
+        if (el.isConnected && el.getClientRects().length) { void el.offsetWidth; el.classList.add('released'); }   // (not on a page that's just been hidden: it would replay when shown)
       }, wait);
     }
     document.addEventListener('pointerdown', function (e) {
@@ -7568,7 +7602,17 @@
     }, true);
     document.addEventListener('pointercancel', cancel, true);
     cancelTapFeedback = cancel;                                    // a long-press on a time is not a tap
-    document.addEventListener('animationend', function (e) { if (e.animationName === 'tapOut') e.target.classList.remove('released'); }, true);
+    // Dec 20: any spring-back (tapOut, tapOutFill on strip buttons) clears .released when it ends, or is cut off by its page
+    // being hidden; a leftover .released replayed (several buttons at once) whenever a hidden page was shown again
+    ['animationend', 'animationcancel'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (!/^tapOut/.test(e.animationName)) return;
+        var b = e.target.closest && e.target.closest('.released'); if (!b) return;
+        // a cancel from a node merely moved (Summary keeps its strip through a redraw) restarts on its own: keep it then
+        if (e.type === 'animationcancel' && b.getClientRects().length) return;
+        b.classList.remove('released');
+      }, true);
+    });
   })();
 </script>
 <script>
