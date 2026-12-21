@@ -3245,15 +3245,23 @@
   // fades in (.28 s, the app's ease-out); closing runs it backwards, then hides it.
   var infoAnim = null;
   function infoH() { return infoPanel.classList.contains('show') ? parseFloat(getComputedStyle(infoPanel).height) || 0 : 0; }   // (content box, as height animates)
+  // Dec 20 (3): only the part you can SEE is animated. A long Info (the next flight's) runs off the bottom of the
+  // screen, and with the ease-out the on-screen part was covered in two or three frames (looked like it just appeared).
+  // Now the unfold goes from 0 to the bottom of the screen (the rest, off-screen, follows at the end unseen); folding
+  // starts from the bottom of the screen.
+  var INFO_MS = 340, INFO_EASE = 'cubic-bezier(.3, .05, .25, 1)';   // gentler start than the glides: an unfold should read as one
+  function infoVis() { return Math.max(60, window.innerHeight - infoPanel.getBoundingClientRect().top + 16); }
   function slideInfo(open, from) {
     if (!infoPanel.animate) { infoPanel.classList.toggle('show', open); return; }
     infoPanel.classList.add('show');
-    var to = open ? infoH() : 0;
+    var vis = infoVis();
+    var to = open ? Math.min(infoH(), vis) : 0;
+    if (!open) from = Math.min(from, vis);
     if (!open && !from) { infoPanel.classList.remove('show'); return; }
     infoPanel.style.overflow = 'hidden';
     var a = infoAnim = infoPanel.animate([{ height: from + 'px', opacity: open ? (from ? 1 : 0) : 1 },
                                           { height: to + 'px', opacity: open ? 1 : 0 }],
-                                         { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+                                         { duration: INFO_MS, easing: INFO_EASE });
     a.onfinish = function () {
       if (infoAnim === a) infoAnim = null;
       infoPanel.style.overflow = '';
@@ -3271,13 +3279,13 @@
   if (window.MutationObserver) new MutationObserver(function () {
     var a = infoAnim;
     if (!a || !a._open || a.playState !== 'running') return;
-    var to = infoNatural();
-    if (Math.abs(to - a._to) < 1) return;                 // same height (e.g. the tap's own fill): leave it be
+    var to = Math.min(infoNatural(), infoVis());
+    if (Math.abs(to - a._to) < 1) return;                 // same (visible) height (e.g. the tap's own fill): leave it be
     var cs = getComputedStyle(infoPanel), cur = parseFloat(cs.height) || 0, op = parseFloat(cs.opacity);
-    var left = Math.max(140, 280 - (a.currentTime || 0));
+    var left = Math.max(140, INFO_MS - (a.currentTime || 0));
     a.onfinish = null; a.oncancel = null; a.cancel();
     infoPanel.style.overflow = 'hidden';
-    var b = infoAnim = infoPanel.animate([{ height: cur + 'px', opacity: isNaN(op) ? 1 : op }, { height: to + 'px', opacity: 1 }], { duration: left, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    var b = infoAnim = infoPanel.animate([{ height: cur + 'px', opacity: isNaN(op) ? 1 : op }, { height: to + 'px', opacity: 1 }], { duration: left, easing: INFO_EASE });
     b._open = true; b._to = to;
     b.onfinish = function () { if (infoAnim === b) infoAnim = null; infoPanel.style.overflow = ''; };
     b.oncancel = function () { infoPanel.style.overflow = ''; };
