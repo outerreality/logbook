@@ -4667,7 +4667,7 @@
       backCatch = null;
       if (view === 'full' && atisOpen) closeAtis();                         // Dec 21: D-ATIS / NOTAMs: back to the flight (= tapping the code)
       else if (view === 'full') { closeHow = ''; showView('list', false); }      // = Android Back: the top, gliding down
-      else if (view === 'list') showView('full', false);
+      else if (view === 'list') { if (!openFromDash(true)) showView('full', false); }   // Dec 21: = tapping the briefing
       setTimeout(function () { syncBackCatch(); }, 0);                     // ready for the next Back
     };
   }
@@ -4746,9 +4746,9 @@
     }
     return sched.legs.length > 1 ? nextUpcoming() : -1;
   }
-  function openLeg(k) {
+  function openLeg(k, noPush) {
     if (k !== sched.i) goTo(k, k > sched.i ? 1 : -1);
-    showView('full', true);
+    showView('full', !noPush);
   }
 
   function weekdayDate(ymd) {                          // "2026-10-30" -> "Fri, Oct 30"
@@ -6126,12 +6126,18 @@
       if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
       if (view === 'calendar' || view === 'summary' || view === 'logbook' || view === 'rmap') { buzz(); goBack('list'); return; }   // either way: the dashboard
       // Dec 20: either way = the same as tapping the briefing (the next flight), with its glide; no briefing: as before
-      var bc = listView.querySelector('.mc.dcopy[data-k]');
-      if (bc && +bc.dataset.k >= 1) { buzz(); vtFrom = bc; openLeg(+bc.dataset.k); return; }
-      var k = listSwipeLeg();                                   // the oldest unlogged flight, else the next flight
-      if (k >= 1) { buzz(); openLeg(k); }
+      if (openFromDash()) buzz();
     }, { passive: true });
   })();
+  // Dec 20 / 21: the dashboard's swipes and Android Back: the same as tapping the briefing (the next flight), with its
+  // glide; no briefing: the oldest unlogged flight, else the next flight (as before)
+  function openFromDash(noPush) {
+    var bc = listView.querySelector('.mc.dcopy[data-k]');
+    if (bc && +bc.dataset.k >= 1) { vtFrom = bc; openLeg(+bc.dataset.k, noPush); return true; }
+    var k = listSwipeLeg();
+    if (k >= 1) { openLeg(k, noPush); return true; }
+    return false;
+  }
 
   // ----- Summary (grand totals, read live from the Summary tab)
   function loadSummary(done) {
