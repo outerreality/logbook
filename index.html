@@ -4466,7 +4466,30 @@
       window.scrollTo(0, 0); fitTitle();
     }
     if (push) { try { if (hist) hist.push({ v: v }); } catch (e) {} loopArmed = false; lastNav = Date.now(); }
+    syncBackCatch(was);
   }
+  // Dec 20: Android Back between the flight card and the dashboard. Chrome plays its own "peek at the previous page"
+  // animation when Back starts from the LEFT screen edge (not the right), and a page can't turn that off. A CloseWatcher
+  // catches Back (either edge) before it becomes a history step, so both edges run the app's own animations: flight
+  // card -> dashboard = the glide down to the top; dashboard -> flight card = the same as before. Only while you're on
+  // the flight card or the dashboard and came there from one of them (from Logbook / Calendar etc. Back works as before).
+  var backCatch = null, backFrom = '';
+  function syncBackCatch(was) {
+    if (was !== undefined && was !== view) backFrom = was;
+    var ok = !!window.CloseWatcher && (view === 'full' || view === 'list') && sched.legs.length > 1 && !lbEdit &&
+             (!backFrom || backFrom === 'full' || backFrom === 'list');
+    if (!ok) { dropBackCatch(); return; }
+    if (backCatch) return;
+    try { backCatch = new CloseWatcher(); } catch (e) { backCatch = null; return; }
+    backCatch.onclose = function () {
+      backCatch = null;
+      if (view === 'full') { closeHow = ''; showView('list', false); }      // = Android Back: the top, gliding down
+      else if (view === 'list') showView('full', false);
+      setTimeout(function () { syncBackCatch(); }, 0);                     // ready for the next Back
+    };
+  }
+  function dropBackCatch() { var c = backCatch; backCatch = null; if (c) { c.onclose = null; try { c.destroy(); } catch (e) {} } }
+  document.addEventListener('touchend', function () { setTimeout(function () { syncBackCatch(); }, 0); }, { passive: true });
   if (hist) {
     try {
       hist.replace({ v: 'full' });
@@ -5918,7 +5941,10 @@
       start = null;
       if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
       if (view === 'calendar' || view === 'summary' || view === 'logbook' || view === 'rmap') { buzz(); goBack('list'); return; }   // either way: the dashboard
-      var k = listSwipeLeg();                                   // either way: the oldest unlogged flight, else the next flight
+      // Dec 20: either way = the same as tapping the briefing (the next flight), with its glide; no briefing: as before
+      var bc = listView.querySelector('.mc.dcopy[data-k]');
+      if (bc && +bc.dataset.k >= 1) { buzz(); vtFrom = bc; openLeg(+bc.dataset.k); return; }
+      var k = listSwipeLeg();                                   // the oldest unlogged flight, else the next flight
       if (k >= 1) { buzz(); openLeg(k); }
     }, { passive: true });
   })();
