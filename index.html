@@ -3241,10 +3241,33 @@
   var infoOpen = false;                                // stays open (or closed) as you move between flights
   otherToggle.addEventListener('click', function () { moreEl.open = !moreEl.open; });
   moreEl.addEventListener('toggle', function () { otherToggle.classList.toggle('open', moreEl.open); });
+  // Dec 20: Info unfolds down (and folds back up) smoothly instead of just appearing: its height grows from 0 while it
+  // fades in (.28 s, the app's ease-out); closing runs it backwards, then hides it.
+  var infoAnim = null;
+  function infoH() { return infoPanel.classList.contains('show') ? parseFloat(getComputedStyle(infoPanel).height) || 0 : 0; }   // (content box, as height animates)
+  function slideInfo(open, from) {
+    if (!infoPanel.animate) { infoPanel.classList.toggle('show', open); return; }
+    infoPanel.classList.add('show');
+    var to = open ? infoH() : 0;
+    if (!open && !from) { infoPanel.classList.remove('show'); return; }
+    infoPanel.style.overflow = 'hidden';
+    var a = infoAnim = infoPanel.animate([{ height: from + 'px', opacity: open ? (from ? 1 : 0) : 1 },
+                                          { height: to + 'px', opacity: open ? 1 : 0 }],
+                                         { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    a.onfinish = function () {
+      if (infoAnim === a) infoAnim = null;
+      infoPanel.style.overflow = '';
+      if (!open) infoPanel.classList.remove('show');
+    };
+    a.oncancel = function () { infoPanel.style.overflow = ''; };
+  }
   infoToggle.addEventListener('click', function () {
+    var from = infoH();                                  // where it is now (part-way if it's still moving)
+    if (infoAnim) { try { infoAnim.cancel(); } catch (e) {} infoAnim = null; }
     infoOpen = !infoOpen;
-    infoPanel.classList.toggle('show', infoOpen); infoToggle.classList.toggle('open', infoOpen);
-    if (infoOpen && sched.legs.length) renderInfo(sched.legs[sched.i]);
+    infoToggle.classList.toggle('open', infoOpen);
+    if (infoOpen && sched.legs.length) renderInfo(sched.legs[sched.i]);   // (fill it first, so its full height is known)
+    slideInfo(infoOpen, from);
   });
 
   // Flight Info for the flight on the bar: flight time, gates, aircraft type, and the layover after it.
