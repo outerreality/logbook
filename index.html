@@ -3250,7 +3250,7 @@
   otherToggle.addEventListener('click', function () {
     var open = moreEl._fa ? !otherToggle.classList.contains('open') : !moreEl.open;   // mid-move: turn it around
     otherToggle.classList.toggle('open', open);
-    foldAnim(moreEl, open, function (o) { moreEl.open = o; });
+    foldAnim(moreEl, open, function (o) { moreEl.open = o; }, null, { closeMs: 230 });   // (its fold felt slow: quicker shut)
   });
   moreEl.addEventListener('toggle', function () { if (!moreEl._fa) otherToggle.classList.toggle('open', moreEl.open); });   // (mid-fold: the tap already set it)
   // Dec 20: Info unfolds down (and folds back up) smoothly instead of just appearing: its height grows from 0 while it
@@ -3266,21 +3266,23 @@
   // goes from its folded height to its full height (only as far as the bottom of the screen; the rest appears unseen),
   // fading in when it starts from nothing; folding runs it backwards, then apply(false). apply(open) sets the real state
   // (a <details>' open, a class...). A tap mid-move turns it around from where it is.
-  function foldAnim(el, open, apply, done) {
+  function foldAnim(el, open, apply, done, opts) {
     var prev = el._fa;
     if (!el.animate) { apply(open); if (done) done(); return; }
     var cur = el.getBoundingClientRect().height;        // where it is now (part-way if it's still moving)
     if (prev) { prev.onfinish = null; prev.cancel(); el._fa = null; }
+    el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';   // measured as it will move (margins don't leak out)
     apply(false); var shut = el.getBoundingClientRect().height;
     apply(true); var full = el.getBoundingClientRect().height;
     var vis = Math.max(shut + 60, window.innerHeight - el.getBoundingClientRect().top + 16);
     full = Math.min(full, vis);
     var from = prev ? Math.min(cur, vis) : (open ? shut : full), to = open ? full : shut;
-    if (Math.abs(from - to) < 1) { apply(open); if (done) done(); return; }
+    if (Math.abs(from - to) < 1) { el.style.overflow = ''; el.style.boxSizing = ''; apply(open); if (done) done(); return; }
     var fade = shut < 2, k = [{ height: from + 'px' }, { height: to + 'px' }];
     if (fade) { k[0].opacity = open && !prev ? 0 : 1; k[1].opacity = open ? 1 : 0; }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
-    var a = el._fa = el.animate(k, { duration: INFO_MS, easing: INFO_EASE });
+    var ms = !open && opts && opts.closeMs ? opts.closeMs : INFO_MS;
+    var a = el._fa = el.animate(k, { duration: ms, easing: INFO_EASE });
     var clean = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
     a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); if (done) done(); };
     a.oncancel = clean;
@@ -4463,7 +4465,11 @@
   function slideViewIn(v, was) {
     if ((v === 'summary' && was === 'logbook') || (v === 'logbook' && was === 'summary')) {   // Dec 20: the strip stays, the page unfolds
       var pg = v === 'logbook' ? lbView : sumView;
-      Promise.resolve().then(function () { unfoldBelow(pg, pg.querySelector('.lbSeg')); });
+      Promise.resolve().then(function () {
+        unfoldBelow(pg, pg.querySelector('.lbSeg'));
+        var h2 = pg.querySelector('.ph h2');                // Dec 20: the title drops in (from just above, fading in)
+        if (h2 && h2.animate) h2.animate([{ opacity: 0, transform: 'translateY(-7px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: INFO_EASE });
+      });
       return;
     }
     var els = v === 'full' ? [schedBar, form] : v === 'list' ? [listView] : [v === 'logbook' ? lbView : v === 'rmap' ? rmapView : sumView];
@@ -5879,8 +5885,8 @@
       h.push('<button type="button" class="dlog" data-k="' + first + '">' + V_ICONS.log + '<span>' + need.length + (need.length === 1 ? ' Flight' : ' Flights') +
              ' To Log</span>' + CARET_SVG.replace('class="caret"', 'class="go"') + '</button>');
     }
-    h.push('<div class="vrow"><button type="button" data-act="nextflt">' + V_ICONS.nxt + 'Next Flight</button>' +
-           '<button type="button" data-act="calendar">' + V_ICONS.cal + 'Calendar</button></div>');
+    h.push('<div class="vrow"><button type="button" data-act="nextflt">' + V_ICONS.nxt + '<span>Next Flight</span></button>' +
+           '<button type="button" data-act="calendar">' + V_ICONS.cal + '<span>Calendar</span></button></div>');
     // newest first: upcoming flights at the top, scrolling down goes back in time. Dec 15: grouped by trip (tripGroups).
     var now = Date.now(), lastDay = '', nowDone = false, groups = tripGroups();
     var nowCheck = function (endMs) {
@@ -6195,8 +6201,8 @@
     logbook: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-1.1-.35-2.3-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>'
   };
   function lbSegHtml(on) {
-    return '<div class="vrow lbSeg"><button type="button" data-seg="summary"' + (on === 'summary' ? ' class="on"' : '') + '>' + SEG_ICONS.summary + 'Summary</button>' +
-           '<button type="button" data-seg="logbook"' + (on === 'logbook' ? ' class="on"' : '') + '>' + SEG_ICONS.logbook + 'Logbook</button></div>';
+    return '<div class="vrow lbSeg"><button type="button" data-seg="summary"' + (on === 'summary' ? ' class="on"' : '') + '>' + SEG_ICONS.summary + '<span>Summary</span></button>' +
+           '<button type="button" data-seg="logbook"' + (on === 'logbook' ? ' class="on"' : '') + '>' + SEG_ICONS.logbook + '<span>Logbook</span></button></div>';
   }
   function renderLogbook() {
     if (!byId('lbList')) {
@@ -7357,8 +7363,8 @@
                  '<path d="M6 4.2 10 4.9v6.4l-4 .7zM11.6 5.2l3.6.6v4.9l-3.6.6zM16.8 6.1 20.5 6.7v2.9l-3.7.6z"/></svg>';
   function atisStripHtml(page, metar) {
     var nt = NOTAM_SVG.replace('<svg ', '<svg class="ic" ');
-    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + (metar ? 'METAR' : 'D-ATIS') + '</button>' +
-           '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + 'NOTAMs<span class="ncount" hidden></span></button></div>';
+    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + '<span>' + (metar ? 'METAR' : 'D-ATIS') + '</span></button>' +
+           '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + '<span>NOTAMs</span><span class="ncount" hidden></span></button></div>';
   }
   function notamBarHtml() { return atisStripHtml('atis', false); }
   function notamCritCount(v) {                        // the amber (critical) NOTAMs a page shows up front (the badge, the brief)
