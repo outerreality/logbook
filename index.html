@@ -4658,14 +4658,15 @@
   var backCatch = null, backFrom = '';
   function syncBackCatch(was) {
     if (was !== undefined && was !== view) backFrom = was;
-    var ok = !!window.CloseWatcher && (view === 'full' || view === 'list') && sched.legs.length > 1 && !lbEdit &&
+    var ok = !!window.CloseWatcher && (view === 'full' || view === 'list') && (sched.legs.length > 1 || (view === 'full' && atisOpen)) && !lbEdit &&
              (!backFrom || backFrom === 'full' || backFrom === 'list');
     if (!ok) { dropBackCatch(); return; }
     if (backCatch) return;
     try { backCatch = new CloseWatcher(); } catch (e) { backCatch = null; return; }
     backCatch.onclose = function () {
       backCatch = null;
-      if (view === 'full') { closeHow = ''; showView('list', false); }      // = Android Back: the top, gliding down
+      if (view === 'full' && atisOpen) closeAtis();                         // Dec 21: D-ATIS / NOTAMs: back to the flight (= tapping the code)
+      else if (view === 'full') { closeHow = ''; showView('list', false); }      // = Android Back: the top, gliding down
       else if (view === 'list') showView('full', false);
       setTimeout(function () { syncBackCatch(); }, 0);                     // ready for the next Back
     };
