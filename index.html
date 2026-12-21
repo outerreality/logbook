@@ -3260,7 +3260,28 @@
       if (!open) infoPanel.classList.remove('show');
     };
     a.oncancel = function () { infoPanel.style.overflow = ''; };
+    a._open = open; a._to = to;
   }
+  function infoNatural() {                             // its full content height right now, even while held by the animation
+    var cs = getComputedStyle(infoPanel);
+    return infoPanel.scrollHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  }
+  // Dec 20: the next flight's Info keeps refreshing (FlightAware, TAF, weather) and rows can arrive mid-unfold: then the
+  // unfold carries on from where it is to the NEW full height (instead of stopping short and snapping at the end).
+  if (window.MutationObserver) new MutationObserver(function () {
+    var a = infoAnim;
+    if (!a || !a._open || a.playState !== 'running') return;
+    var to = infoNatural();
+    if (Math.abs(to - a._to) < 1) return;                 // same height (e.g. the tap's own fill): leave it be
+    var cs = getComputedStyle(infoPanel), cur = parseFloat(cs.height) || 0, op = parseFloat(cs.opacity);
+    var left = Math.max(140, 280 - (a.currentTime || 0));
+    a.onfinish = null; a.oncancel = null; a.cancel();
+    infoPanel.style.overflow = 'hidden';
+    var b = infoAnim = infoPanel.animate([{ height: cur + 'px', opacity: isNaN(op) ? 1 : op }, { height: to + 'px', opacity: 1 }], { duration: left, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    b._open = true; b._to = to;
+    b.onfinish = function () { if (infoAnim === b) infoAnim = null; infoPanel.style.overflow = ''; };
+    b.oncancel = function () { infoPanel.style.overflow = ''; };
+  }).observe(infoPanel, { childList: true, subtree: true, characterData: true });
   infoToggle.addEventListener('click', function () {
     var from = infoH();                                  // where it is now (part-way if it's still moving)
     if (infoAnim) { try { infoAnim.cancel(); } catch (e) {} infoAnim = null; }
@@ -3815,7 +3836,7 @@
     infoPanel.classList.toggle('valuesFirst', INFO_VALUES_FIRST);
     var info = l && l.info;
     infoToggle.classList.toggle('none', !info);
-    infoPanel.classList.toggle('show', !!info && infoOpen); infoToggle.classList.toggle('open', !!info && infoOpen);
+    infoPanel.classList.toggle('show', !!info && (infoOpen || !!infoAnim)); infoToggle.classList.toggle('open', !!info && infoOpen);   // (a refresh mid-fold doesn't hide it early)
     if (!info) return;
     // Departure and Arrival: scheduled local time; once the times are posted, the actual time too (like Flight Time).
     // (no "Local" tag: times on the form are local unless marked (Z))
