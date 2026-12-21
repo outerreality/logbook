@@ -59,6 +59,9 @@ public class FlightWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.content, View.VISIBLE);
         v.setTextViewText(R.id.flt, s.flt);
         v.setTextViewText(R.id.from, s.from);
+        v.setTextViewText(R.id.to, s.to);
+        v.setViewVisibility(R.id.to, s.to.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.plane, s.to.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.countdown, Logic.countdown(s, now));
         if (s.gate.isEmpty()) {
             v.setViewVisibility(R.id.gate, View.GONE);

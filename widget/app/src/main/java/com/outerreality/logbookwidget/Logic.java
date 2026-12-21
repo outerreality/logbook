@@ -16,7 +16,7 @@ public final class Logic {
 
     /** One leg from the logbook's summary. */
     public static final class Leg {
-        public String key = "", flt = "", from = "", sched = "", gate = "", term = "", code = "", codeTerm = "", codeGates = "", alt = "";
+        public String key = "", flt = "", from = "", to = "", sched = "", gate = "", term = "", code = "", codeTerm = "", codeGates = "", alt = "";
         public long dep, showAt, until;
         public int late;
         public boolean gchg, out, codeRow = true;

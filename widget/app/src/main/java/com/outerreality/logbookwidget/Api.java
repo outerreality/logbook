@@ -119,7 +119,7 @@ public final class Api {
 
     static Logic.Leg leg(JSONObject j) {
         Logic.Leg l = new Logic.Leg();
-        l.key = j.optString("key"); l.flt = j.optString("flt"); l.from = j.optString("from");
+        l.key = j.optString("key"); l.flt = j.optString("flt"); l.from = j.optString("from"); l.to = j.optString("to");
         l.sched = j.optString("sched"); l.gate = j.optString("gate"); l.term = j.optString("term");
         l.code = j.optString("code"); l.codeTerm = j.optString("codeTerm"); l.codeGates = j.optString("codeGates"); l.alt = j.optString("alt");
         l.dep = j.optLong("dep"); l.showAt = j.optLong("showAt"); l.until = j.optLong("until");

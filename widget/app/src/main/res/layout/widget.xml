@@ -25,19 +25,34 @@
             <TextView android:id="@+id/flt" style="@style/W.Big"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#E8EBF0" android:text="" />
-            <TextView android:id="@+id/from" style="@style/W.Big"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="10dp" android:textColor="#B4BCC8" android:text="" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:baselineAlignedChildIndex="0"
+                android:layout_marginStart="9dp">
+                <TextView android:id="@+id/from" style="@style/W.Big"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#B4BCC8" android:text="" />
+                <ImageView android:id="@+id/plane"
+                    android:layout_width="16dp" android:layout_height="16dp"
+                    android:layout_marginStart="6dp" android:layout_marginEnd="6dp"
+                    android:src="@drawable/plane" />
+                <TextView android:id="@+id/to" style="@style/W.Big"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#B4BCC8" android:text="" />
+            </LinearLayout>
             <TextView android:id="@+id/countdown" style="@style/W"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="14dp" android:textSize="18sp" android:fontFamily="sans-serif-medium"
+                android:layout_marginStart="12dp" android:textSize="16.5sp" android:fontFamily="sans-serif-medium"
                 android:textColor="#E070CC" android:text="" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
             <TextView android:id="@+id/gate" style="@style/W"
