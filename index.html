@@ -3239,8 +3239,13 @@
   // ----- Other Time and Flight Info toggles
   var otherToggle = byId('otherToggle'), infoToggle = byId('infoToggle'), infoPanel = byId('infoPanel');
   var infoOpen = false;                                // stays open (or closed) as you move between flights
-  otherToggle.addEventListener('click', function () { moreEl.open = !moreEl.open; });
-  moreEl.addEventListener('toggle', function () { otherToggle.classList.toggle('open', moreEl.open); });
+  // Dec 20: More unfolds / folds like Info (foldAnim, below)
+  otherToggle.addEventListener('click', function () {
+    var open = moreEl._fa ? !otherToggle.classList.contains('open') : !moreEl.open;   // mid-move: turn it around
+    otherToggle.classList.toggle('open', open);
+    foldAnim(moreEl, open, function (o) { moreEl.open = o; });
+  });
+  moreEl.addEventListener('toggle', function () { if (!moreEl._fa) otherToggle.classList.toggle('open', moreEl.open); });   // (mid-fold: the tap already set it)
   // Dec 20: Info unfolds down (and folds back up) smoothly instead of just appearing: its height grows from 0 while it
   // fades in (.28 s, the app's ease-out); closing runs it backwards, then hides it.
   var infoAnim = null;
@@ -3250,6 +3255,29 @@
   // Now the unfold goes from 0 to the bottom of the screen (the rest, off-screen, follows at the end unseen); folding
   // starts from the bottom of the screen.
   var INFO_MS = 340, INFO_EASE = 'cubic-bezier(.3, .05, .25, 1)';   // gentler start than the glides: an unfold should read as one
+  // Dec 20: the same unfold for any fold (More now; Info has its own slideInfo because it refreshes itself): el's height
+  // goes from its folded height to its full height (only as far as the bottom of the screen; the rest appears unseen),
+  // fading in when it starts from nothing; folding runs it backwards, then apply(false). apply(open) sets the real state
+  // (a <details>' open, a class...). A tap mid-move turns it around from where it is.
+  function foldAnim(el, open, apply) {
+    var prev = el._fa;
+    if (!el.animate) { apply(open); return; }
+    var cur = el.getBoundingClientRect().height;        // where it is now (part-way if it's still moving)
+    if (prev) { prev.onfinish = null; prev.cancel(); el._fa = null; }
+    apply(false); var shut = el.getBoundingClientRect().height;
+    apply(true); var full = el.getBoundingClientRect().height;
+    var vis = Math.max(shut + 60, window.innerHeight - el.getBoundingClientRect().top + 16);
+    full = Math.min(full, vis);
+    var from = prev ? Math.min(cur, vis) : (open ? shut : full), to = open ? full : shut;
+    if (Math.abs(from - to) < 1) { apply(open); return; }
+    var fade = shut < 2, k = [{ height: from + 'px' }, { height: to + 'px' }];
+    if (fade) { k[0].opacity = open && !prev ? 0 : 1; k[1].opacity = open ? 1 : 0; }
+    el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
+    var a = el._fa = el.animate(k, { duration: INFO_MS, easing: INFO_EASE });
+    var clean = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
+    a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); };
+    a.oncancel = clean;
+  }
   function infoVis() { return Math.max(60, window.innerHeight - infoPanel.getBoundingClientRect().top + 16); }
   function slideInfo(open, from) {
     if (!infoPanel.animate) { infoPanel.classList.toggle('show', open); return; }
