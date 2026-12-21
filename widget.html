@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101318">
+<title>Logbook Widget</title>
+<style>
+  html, body { background: #101318; color: #E8EBF0; margin: 0; }
+  body { font-family: Inter, Roboto, Arial, sans-serif; padding: 24px 18px; max-width: 480px; -webkit-font-smoothing: antialiased; }
+  h1 { font-size: 24px; margin: 0 0 18px; }
+  .card { background: #181C23; border: 1px solid #2B323C; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .n { font-size: 12.5px; font-weight: 600; color: #98A1B0; margin-bottom: 8px; }
+  a.btn { display: block; text-align: center; text-decoration: none; font-size: 16px; font-weight: 600; padding: 13px; border-radius: 10px;
+          color: #E8EBF0; background: #181C23; border: 1px solid #46505E; }
+  a.btn.p { background: #4A7BD6; border-color: #4A7BD6; color: #fff; }
+  .msg { color: #F2B636; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Logbook Widget</h1>
+<div class="card">
+  <div class="n">Step 1</div>
+  <a class="btn" href="https://github.com/outerreality/logbook/releases/download/widget/LogbookWidget.apk">Download The Widget App</a>
+</div>
+<div class="card">
+  <div class="n">Step 2</div>
+  <a class="btn p" id="go" href="#">Connect The Widget</a>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+  // The key comes in this page's address (#w=...) and goes straight to the widget app on this phone; it's never sent anywhere.
+  var m = /[#&]w=([0-9a-f]{20,})/i.exec(location.hash), go = document.getElementById('go');
+  if (m) {
+    go.href = 'intent://setup?w=' + m[1] + '#Intent;scheme=logbookwidget;package=com.outerreality.logbookwidget;end';
+  } else {
+    go.removeAttribute('href');
+    go.style.opacity = '.45';
+    document.getElementById('msg').textContent = 'Open This Page From The Setup Link (Logbook > Set Up Widget Key).';
+  }
+</script>
+</body>
+</html>

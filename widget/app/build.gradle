@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+// The version number goes up with every GitHub build, so each new APK installs over the last one.
+def vCode = (project.findProperty('vCode') ?: '1') as Integer
+
+android {
+    namespace 'com.outerreality.logbookwidget'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.outerreality.logbookwidget'
+        minSdk 31
+        targetSdk 34
+        versionCode vCode
+        versionName "1.${vCode}"
+    }
+    signingConfigs {
+        release {
+            // The signing key comes from the WIDGET_KEYSTORE secret (GitHub workflow); the same key every build.
+            storeFile file('../release.jks')
+            storePassword 'logbookwidget'
+            keyAlias 'widget'
+            keyPassword 'logbookwidget'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
