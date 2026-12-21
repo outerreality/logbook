@@ -121,7 +121,7 @@ public final class Api {
         Logic.Leg l = new Logic.Leg();
         l.key = j.optString("key"); l.flt = j.optString("flt"); l.from = j.optString("from");
         l.sched = j.optString("sched"); l.gate = j.optString("gate"); l.term = j.optString("term");
-        l.code = j.optString("code"); l.codeTerm = j.optString("codeTerm"); l.alt = j.optString("alt");
+        l.code = j.optString("code"); l.codeTerm = j.optString("codeTerm"); l.codeGates = j.optString("codeGates"); l.alt = j.optString("alt");
         l.dep = j.optLong("dep"); l.showAt = j.optLong("showAt"); l.until = j.optLong("until");
         l.late = j.optInt("late"); l.gchg = j.optBoolean("gchg"); l.out = j.optBoolean("out");
         l.codeRow = j.optBoolean("codeRow", true);
@@ -129,7 +129,7 @@ public final class Api {
     }
 
     /** Puts a new code into the kept summary at once (the next download confirms it). */
-    static void patchCode(Context c, String ap, String term, String code) {
+    static void patchCode(Context c, String ap, String term, String gates, String code) {
         try {
             SharedPreferences p = prefs(c);
             JSONObject o = new JSONObject(p.getString(K_DATA, "{}"));

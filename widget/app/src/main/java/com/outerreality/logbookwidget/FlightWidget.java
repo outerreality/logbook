@@ -84,7 +84,9 @@ public class FlightWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.root, activity(c, 11, open));
         Intent codes = new Intent(c, CodesActivity.class)
             .putExtra(CodesActivity.EXTRA_AP, s.from)
-            .putExtra(CodesActivity.EXTRA_TERM, s.code.isEmpty() ? s.term : s.codeTerm)
+            .putExtra(CodesActivity.EXTRA_TERM, s.codeTerm)
+            .putExtra(CodesActivity.EXTRA_GATES, s.codeGates)
+            .putExtra(CodesActivity.EXTRA_GATE, s.gate)
             .putExtra(CodesActivity.EXTRA_FA_TERM, s.term)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         v.setOnClickPendingIntent(R.id.codeBox, activity(c, 12, codes));
