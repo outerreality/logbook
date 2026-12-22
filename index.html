@@ -1093,7 +1093,7 @@
   #atisPanel .rm1 { font-size: 15px; min-height: 30px; } #atisPanel .rm2 { font-size: 14px; min-height: 26px; }
   #atisPanel .rm2:not(:has(button)):not(:has(.rmnote)):not(:has(.rmx b)) { display: none; }
   #atisPanel .rm1 > span, #atisPanel .rm2 > span:first-child { margin-right: 4px; }
-  #atisPanel .rmr { width: auto; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; font-weight: 600; transition: opacity .3s; }
+  #atisPanel .rmr { width: auto; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; font-weight: 600; transition: opacity .45s; }
   #atisPanel .rm1 .rmr { height: 30px; font-size: 18px; } #atisPanel .rm2 .rmr { height: 26px; font-size: 14.5px; }
   #atisPanel .rmr span { display: inline-block; line-height: 1.2; border-bottom: 2px solid transparent; }
   #atisPanel .rmr.sel span { border-bottom-color: currentColor; }
@@ -7166,14 +7166,14 @@
       live.forEach(function (g) {
         if (now || !g.animate) { g.remove(); return; }
         g._out = true;
-        var a = g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+        var a = g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
         a.onfinish = function () { g.remove(); };
       });
       if (now) [].slice.call(gWind.childNodes).forEach(function (g) { if (g._out) g.remove(); });
       want.forEach(function (h) {
         var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g._h = h; g.innerHTML = h; gWind.appendChild(g);
-        if (!now && g.animate) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wait, easing: 'ease-in-out', fill: 'backwards' });
+        if (!now && g.animate) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: wait, easing: 'ease-in-out', fill: 'backwards' });
       });
     }
     // the runway numbers: each at its runway's end, in the first spot that's clear of the runways, other numbers and wind
@@ -7244,13 +7244,13 @@
       if (now || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { gNum.style.opacity = ''; draw(v, ops, true); setWind(v, place(v, ops), true); return; }
       var f = cur, dh = ((v.h - f.h + 540) % 360 + 360) % 360 - 180, t0 = null;
       var still = Math.abs(dh) < 1 && Math.abs(v.x - f.x) + Math.abs(v.y - f.y) < 3 && gNum.style.opacity === '';   // parallel runways: nothing turns
-      setWind(v, place(v, ops), false, still ? 90 : 230);
-      if (still) { gNum.innerHTML = names(place(v, ops), v); } else { gNum.style.transition = 'opacity .12s'; gNum.style.opacity = '0'; }
+      setWind(v, place(v, ops), false, still ? 130 : 340);
+      if (still) { gNum.innerHTML = names(place(v, ops), v); } else { gNum.style.transition = 'opacity .18s'; gNum.style.opacity = '0'; }
       (function step(ts) {
         if (!svg.isConnected) return;
         if (ts !== undefined && t0 === null) t0 = ts;
-        var p = t0 === null ? 0 : Math.min(1, (ts - t0) / 380);
-        if (p >= 1) { draw(v, ops, true); if (!still) { void gNum.getBoundingClientRect(); gNum.style.transition = 'opacity .2s'; gNum.style.opacity = ''; } return; }
+        var p = t0 === null ? 0 : Math.min(1, (ts - t0) / 560);
+        if (p >= 1) { draw(v, ops, true); if (!still) { void gNum.getBoundingClientRect(); gNum.style.transition = 'opacity .32s'; gNum.style.opacity = ''; } return; }
         var e = p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p), mix = function (a, b) { return a + (b - a) * e; };
         draw({ n: n, h: f.h + dh * e, x: mix(f.x, v.x), y: mix(f.y, v.y), z: mix(f.z, v.z) }, ops.map(function (x, i) { return mix(f.o[i], x); }), false);
         raf = requestAnimationFrame(step);
