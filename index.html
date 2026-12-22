@@ -1085,6 +1085,24 @@
   #atisPanel .wlab .wg { font-weight: 500; font-size: 12px; }
   #atisPanel .wsub { font: 500 11.5px Inter, system-ui, sans-serif; fill: #98A1B0; }
   #atisPanel .rcclab { font: 700 13px Inter, system-ui, sans-serif; }
+  /* runway diagram (Dec 21): two tight rows of runways I can tap, the north button, the drawing */
+  #atisPanel .rmcard { padding: 7px 0 4px; }
+  #atisPanel .rmh { display: flex; align-items: flex-start; gap: 8px; padding: 0 8px 0 16px; }
+  #atisPanel .rml { flex: 1; min-width: 0; }
+  #atisPanel .rm1, #atisPanel .rm2 { display: flex; flex-wrap: wrap; align-items: center; color: var(--muted); }
+  #atisPanel .rm1 { font-size: 15px; min-height: 30px; } #atisPanel .rm2 { font-size: 14px; min-height: 26px; }
+  #atisPanel .rm2:not(:has(button)):not(:has(.rmnote)):not(:has(.rmx b)) { display: none; }
+  #atisPanel .rm1 > span, #atisPanel .rm2 > span:first-child { margin-right: 4px; }
+  #atisPanel .rmr { width: auto; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; font-weight: 600; transition: opacity .3s; }
+  #atisPanel .rm1 .rmr { height: 30px; font-size: 18px; } #atisPanel .rm2 .rmr { height: 26px; font-size: 14.5px; }
+  #atisPanel .rmr span { display: inline-block; line-height: 1.2; border-bottom: 2px solid transparent; }
+  #atisPanel .rmr.sel span { border-bottom-color: currentColor; }
+  #atisPanel .rmx:not(:empty) { margin-left: 6px; } #atisPanel .rm2 > .rmx:first-child { margin-left: 0; }
+  #atisPanel .rmx b { color: #F0625F; font-weight: 600; }
+  #atisPanel .rmn { flex: none; width: 40px; height: 40px; margin: 0; padding: 0; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  #atisPanel .rmn svg { width: 24px; height: 24px; } #atisPanel .rmn path { fill: #98A1B0; } #atisPanel .rmn text { font: 600 8px Inter, system-ui, sans-serif; fill: #E8EBF0; }
+  #atisPanel .rmsvg { display: block; width: 100%; height: auto; fill: none; }
+  #atisPanel .rmt { font: 500 12px Inter, system-ui, sans-serif; } #atisPanel .rmt.on { font-weight: 700; }
   #atisPanel .arcc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
   #atisPanel .arcc div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; display: grid; grid-template-columns: 1fr auto; row-gap: 1px; }
   #atisPanel .arcc span { font-size: 11.5px; color: var(--muted); }
@@ -6953,6 +6971,288 @@
     s.push('</svg>');
     return s.join('');
   }
+  // ---------- D-ATIS runway diagram (Dec 21) ----------
+  // The airport's real runways, drawn to scale (coordinates from OurAirports, checked against the FAA's runway data Dec 21
+  // 2026), north up or turned so a tapped runway faces up. Landing green, departing violet, both = half and half, closed by
+  // NOTAM around my time there = red, the rest gray. Airports not in RWY_MAP keep the old runway picture.
+  // RWY_MAP: ICAO: [magnetic variation (east +), [end, lat, lon, other end, lat, lon], ...]
+  var RWY_MAP = {
+    KABQ: [7.8,['3',35.02225,-106.6306,'21',35.0417,-106.607],['8',35.04435,-106.62159,'26',35.04406,-106.57552],['12',35.04353,-106.62075,'30',35.0332,-106.605]],
+    PANC: [13.9,['7L',61.16976,-150.00833,'25R',61.16981,-149.9483],['7R',61.16781,-150.04287,'25L',61.16788,-149.97265],['15',61.19973,-150.01453,'33',61.17104,-149.99847]],
+    KATL: [-5.6,['8L',33.6495,-84.439,'26R',33.6495,-84.4095],['8R',33.6468,-84.4384,'26L',33.6468,-84.4055],['9L',33.6347,-84.448,'27R',33.6347,-84.40727],['9R',33.6318,-84.448,'27L',33.6318,-84.4184],['10',33.6203,-84.4479,'28',33.6203,-84.4183]],
+    KAUS: [3.0,['18L',30.2038,-97.6579,'36R',30.1791,-97.6572],['18R',30.2136,-97.6794,'36L',30.1799,-97.6785]],
+    KBWI: [-10.9,['10',39.1747,-76.6896,'28',39.1726,-76.6527],['15L',39.1874,-76.6635,'33R',39.1762,-76.6532],['15R',39.1854,-76.682,'33L',39.1642,-76.6624]],
+    KBOI: [12.6,['10L',43.5702,-116.237,'28R',43.5586,-116.203],['10R',43.57003,-116.24262,'28L',43.55866,-116.20928]],
+    KBOS: [-13.9,['4L',42.358,-71.01434,'22R',42.37832,-71.00451],['4R',42.35106,-71.0118,'22L',42.37692,-70.99929],['9',42.3558,-71.0129,'27',42.3602,-70.9877],['14',42.3566,-71.0233,'32',42.3486,-71.0082],['15L',42.3732,-71.00861,'33R',42.36822,-71.00195],['15R',42.3743,-71.0179,'33L',42.3546,-70.9916]],
+    KBZN: [11.2,['3',45.76885,-111.15255,'21',45.77392,-111.14512],['11',45.78149,-111.15215,'29',45.77157,-111.13835],['12',45.78809,-111.16648,'30',45.77041,-111.14189]],
+    KCHS: [-8.3,['3',32.8848,-80.0456,'21',32.9023,-80.0362],['15',32.913,-80.0481,'33',32.8922,-80.0323]],
+    KORD: [-4.0,['4L',41.9817,-87.9139,'22R',41.9975,-87.8964],['4R',41.9533,-87.8994,'22L',41.9699,-87.8798],['9C',41.98831,-87.93158,'27C',41.98833,-87.89021],['9L',42.00283,-87.92667,'27R',42.00283,-87.89909],['9R',41.98389,-87.93157,'27L',41.9839,-87.89015],['10C',41.9657,-87.9315,'28C',41.9657,-87.8918],['10L',41.969,-87.9315,'28R',41.9691,-87.8837],['10R',41.9572,-87.9279,'28L',41.95724,-87.90029]],
+    KCVG: [-6.0,['9',39.0464,-84.6951,'27',39.0463,-84.6528],['18C',39.0647,-84.6686,'36C',39.0345,-84.6687],['18L',39.0559,-84.6467,'36R',39.0284,-84.6468],['18R',39.0709,-84.6837,'36L',39.0489,-84.6838]],
+    KCLE: [-8.2,['10',41.41702,-81.85423,'28',41.41607,-81.83237],['6L',41.39989,-81.87348,'24R',41.41576,-81.8484],['6R',41.39774,-81.86982,'24L',41.41531,-81.84207]],
+    KCMH: [-7.3,['10L',40.0032,-82.9076,'28R',40.0016,-82.8792],['10R',39.99365,-82.90918,'28L',39.99161,-82.87318]],
+    KDFW: [2.7,['13L',32.9126,-97.0215,'31R',32.895,-97.0008],['13R',32.9096,-97.0831,'31L',32.8903,-97.0633],['17C',32.9157,-97.026,'35C',32.8789,-97.0262],['17L',32.8983,-97.0098,'35R',32.875,-97.0099],['17R',32.9157,-97.0299,'35L',32.8789,-97.0301],['18L',32.9158,-97.0507,'36R',32.879,-97.0509],['18R',32.9158,-97.0546,'36L',32.879,-97.0548]],
+    KDAL: [2.6,['13L',32.8573,-96.8568,'31R',32.842,-96.8391],['13R',32.8513,-96.8635,'31L',32.834,-96.8434]],
+    PASC: [13.8,['6',70.1925,-148.49,'24',70.1971,-148.44]],
+    KDEN: [7.3,['7',39.84094,-104.72666,'25',39.8407,-104.684],['8',39.87756,-104.66223,'26',39.87724,-104.61949],['16L',39.897,-104.687,'34R',39.8641,-104.687],['16R',39.8958,-104.696,'34L',39.85189,-104.69659],['17L',39.86495,-104.6413,'35R',39.83202,-104.64171],['17R',39.8612,-104.66,'35L',39.82831,-104.66055]],
+    KDTW: [-7.3,['3L',42.2078,-83.3512,'21R',42.2283,-83.3361],['3R',42.1956,-83.3518,'21L',42.2197,-83.3341],['4L',42.2022,-83.384,'22R',42.2262,-83.3663],['4R',42.2023,-83.3713,'22L',42.2312,-83.35],['9L',42.217,-83.3632,'27R',42.2175,-83.331],['9R',42.199,-83.3617,'27L',42.1995,-83.3304]],
+    CYEG: [13.5,['2',53.3089,-113.596,'20',53.3342,-113.568],['12',53.3064,-113.595,'30',53.2867,-113.562]],
+    KELP: [7.4,['4',31.8015,-106.4,'22',31.82278,-106.37022],['8L',31.80704,-106.36983,'26R',31.8062,-106.352],['8R',31.80204,-106.38865,'26L',31.80061,-106.35965]],
+    KEUG: [14.2,['16L',44.13297,-123.20273,'34R',44.11652,-123.20248],['16R',44.1354,-123.219,'34L',44.1135,-123.219]],
+    KPAE: [14.9,['16L',47.90643,-122.27171,'34R',47.8982,-122.27162],['16R',47.92134,-122.28587,'34L',47.89664,-122.28532]],
+    PAFA: [14.7,['2',64.81606,-147.84655,'20',64.8223,-147.83501],['2L',64.8026,-147.886,'20R',64.828,-147.839],['2R',64.8002,-147.87601,'20L',64.80995,-147.85779]],
+    KFLL: [-7.5,['10L',26.0769,-80.1665,'28R',26.0768,-80.1391],['10R',26.06589,-80.15835,'28L',26.06574,-80.13399]],
+    KRSW: [-6.5,['6',26.5265,-81.77,'24',26.5458,-81.7403]],
+    KFAT: [12.1,['11L',36.784,-119.73009,'29R',36.76884,-119.70352],['11R',36.78306,-119.73242,'29L',36.77033,-119.71012]],
+    MMGL: [5.5,['11L',20.53102,-103.32666,'29R',20.518,-103.29567],['11R',20.52879,-103.3277,'29L',20.51407,-103.29266]],
+    PHNL: [9.3,['4L',21.31833,-157.92332,'22R',21.3298,-157.907],['4R',21.3139,-157.927,'22L',21.3288,-157.90601],['8L',21.32524,-157.94338,'26R',21.3252,-157.907],['8R',21.3068,-157.946,'26L',21.3068,-157.9106]],
+    KIAH: [1.7,['8L',30.0072,-95.3588,'26R',30.0072,-95.3304],['8R',29.9934,-95.355,'26L',29.9934,-95.3253],['9',29.9776,-95.3341,'27',29.9776,-95.3025],['15L',29.9879,-95.3579,'33R',29.9588,-95.34],['15R',29.9878,-95.3614,'33L',29.9635,-95.3465]],
+    KIND: [-4.9,['5L',39.7064,-86.3208,'23R',39.7283,-86.2929],['5R',39.7002,-86.3044,'23L',39.7198,-86.2795],['14',39.7342,-86.2888,'32',39.72021,-86.27039]],
+    PAJN: [17.5,['8',58.35785,-134.59697,'26',58.35163,-134.5524]],
+    PHOG: [9.3,['2',20.88914,-156.43632,'20',20.90493,-156.42457],['5',20.898,-156.437,'23',20.9038,-156.424]],
+    KMCI: [1.1,['1L',39.2933,-94.7293,'19R',39.3222,-94.7208],['1R',39.2815,-94.709,'19L',39.3069,-94.7015],['9',39.2909,-94.7266,'27',39.2881,-94.6932]],
+    PAKT: [17.2,['11',55.3614,-131.724,'29',55.34674,-131.69861]],
+    KLAS: [10.9,['1L',36.07533,-115.17036,'19R',36.09966,-115.15643],['1R',36.07417,-115.1675,'19L',36.0985,-115.1535],['8L',36.07633,-115.17133,'26R',36.07633,-115.121],['8R',36.07363,-115.16143,'26L',36.0737,-115.126]],
+    PHLI: [9.2,['3',21.9729,-159.349,'21',21.98556,-159.33525],['17',21.9817,-159.336,'35',21.9638,-159.336]],
+    KLAX: [11.3,['6L',33.94912,-118.43119,'24R',33.95211,-118.40195],['6R',33.94682,-118.43469,'24L',33.95047,-118.39906],['7L',33.93556,-118.42209,'25R',33.93988,-118.37979],['7R',33.93366,-118.41907,'25L',33.93737,-118.3827]],
+    KMIA: [-7.3,['8L',25.8029,-80.3015,'26R',25.804,-80.2754],['8R',25.8007,-80.3014,'26L',25.802,-80.2695],['9',25.7861,-80.3148,'27',25.7877,-80.2754],['12',25.7993,-80.3023,'30',25.7866,-80.2775]],
+    KMKE: [-4.1,['1L',42.9305,-87.89764,'19R',42.9577,-87.893],['1R',42.9394,-87.8924,'19L',42.9508,-87.8904],['7L',42.9527,-87.9053,'25R',42.9569,-87.8883],['7R',42.93907,-87.91775,'25L',42.94624,-87.88833],['13',42.9581,-87.9034,'31',42.94792,-87.88811]],
+    KMSP: [-0.2,['4',44.8723,-93.2383,'22',44.8936,-93.2083],['12L',44.8929,-93.221,'30R',44.8813,-93.194],['12R',44.8878,-93.2341,'30L',44.8735,-93.2012],['17',44.8878,-93.2422,'35',44.8662,-93.2366]],
+    KMSO: [12.5,['8',46.91601,-114.09661,'26',46.9162,-114.078],['12',46.92484,-114.10656,'30',46.90794,-114.07764]],
+    KBNA: [-4.3,['2C',36.1033,-86.688,'20C',36.1242,-86.6796],['2L',36.1177,-86.6865,'20R',36.1378,-86.6786],['2R',36.1127,-86.6676,'20L',36.1336,-86.6593],['13',36.1413,-86.6954,'31',36.1205,-86.6682]],
+    KEWR: [-12.4,['11',40.70282,-74.18075,'29',40.7012,-74.1565],['4L',40.67539,-74.17946,'22R',40.70257,-74.16217],['4R',40.67759,-74.17425,'22L',40.7023,-74.15854]],
+    KMSY: [-1.5,['2',29.9845,-90.2514,'20',30.0031,-90.2455],['11',29.9966,-90.2817,'29',29.9892,-90.251]],
+    KJFK: [-12.5,['4L',40.622,-73.7856,'22R',40.65051,-73.76332],['4R',40.6254,-73.7703,'22L',40.6452,-73.7549],['13L',40.6578,-73.7902,'31R',40.6437,-73.7593],['13R',40.6484,-73.8167,'31L',40.6279,-73.7716]],
+    KOAK: [12.8,['10L',37.7305,-122.222,'28R',37.72481,-122.20471],['10R',37.7287,-122.226,'28L',37.7223,-122.206],['12',37.72006,-122.24211,'30',37.70149,-122.21426],['15',37.7403,-122.223,'33',37.73136,-122.21967]],
+    KOKC: [3.0,['13',35.4046,-97.6159,'31',35.3894,-97.5974],['17L',35.4052,-97.5889,'35R',35.3782,-97.5889],['17R',35.4059,-97.6057,'35L',35.379,-97.6057],['18',35.3935,-97.6077,'36',35.38509,-97.60772]],
+    KOMA: [1.9,['14L',41.3135,-95.9004,'32R',41.2946,-95.8824],['14R',41.3138,-95.9061,'32L',41.2926,-95.8859],['18',41.3134,-95.8945,'36',41.291,-95.8946]],
+    KONT: [11.2,['8L',34.0569,-117.623,'26R',34.0569,-117.58256],['8R',34.05496,-117.61623,'26L',34.05497,-117.58255]],
+    KMCO: [-7.0,['17L',28.4437,-81.2826,'35R',28.4189,-81.2823],['17R',28.4356,-81.2959,'35L',28.4081,-81.2956],['18L',28.4483,-81.3223,'36R',28.4153,-81.322],['18R',28.4483,-81.327,'36L',28.4153,-81.3266]],
+    KPSP: [10.9,['13L',33.83517,-116.50968,'31R',33.82425,-116.49996],['13R',33.84069,-116.51746,'31L',33.81863,-116.49783]],
+    KPHL: [-11.8,['8',39.8783,-75.23,'26',39.8818,-75.2128],['9L',39.8687,-75.2557,'27R',39.8752,-75.2229],['9R',39.8608,-75.2752,'27L',39.86907,-75.23381],['17',39.88766,-75.23609,'35',39.87099,-75.22781]],
+    KPHX: [9.6,['7L',33.4311,-112.027,'25R',33.43104,-111.99335],['7R',33.4289,-112.027,'25L',33.42884,-112.00154],['8',33.4409,-112.03,'26',33.4408,-111.992]],
+    KPIT: [-9.1,['10C',40.48992,-80.24793,'28C',40.4889,-80.20922],['10L',40.5023,-80.2712,'28R',40.5014,-80.2334],['10R',40.4867,-80.2519,'28L',40.4856,-80.2106],['14',40.496,-80.2249,'32',40.4799,-80.2048]],
+    KPDX: [14.5,['10L',45.59654,-122.60006,'28R',45.58343,-122.56644],['10R',45.59515,-122.62151,'28L',45.58051,-122.5839],['3',45.58241,-122.61686,'21',45.59406,-122.60026]],
+    MMPR: [6.1,['4',20.6705,-105.265,'22',20.6896,-105.243]],
+    KRDU: [-9.3,['5L',35.8745,-78.802,'23R',35.8938,-78.778],['5R',35.8646,-78.7973,'23L',35.8792,-78.7794],['14',35.875,-78.7827,'32',35.8681,-78.7742]],
+    KRNO: [12.7,['8',39.4963,-119.779,'26',39.4962,-119.757],['17L',39.51384,-119.76674,'35R',39.4891,-119.767],['17R',39.5138,-119.769,'35L',39.48365,-119.7693]],
+    KSMF: [12.9,['17L',38.70714,-121.58008,'35R',38.68352,-121.58047],['17R',38.70735,-121.6011,'35L',38.68372,-121.60149]],
+    KSTL: [-1.9,['6',38.74668,-90.38122,'24',38.75622,-90.3575],['11',38.75995,-90.40987,'29',38.74679,-90.38316],['12L',38.75179,-90.36632,'30R',38.73861,-90.33958],['12R',38.7539,-90.37916,'30L',38.73778,-90.34646]],
+    KSLC: [10.7,['14',40.78572,-111.97125,'32',40.77376,-111.96324],['16L',40.80746,-111.97695,'34R',40.77465,-111.97315],['16R',40.80778,-111.9993,'34L',40.77498,-111.99549],['17',40.79892,-111.96209,'35',40.77259,-111.96209]],
+    KSAT: [3.4,['4',29.5232,-98.4699,'22',29.54094,-98.45244],['13L',29.5403,-98.4777,'31R',29.5302,-98.4647],['13R',29.5427,-98.4855,'31L',29.5272,-98.4656]],
+    KSAN: [10.9,['9',32.73713,-117.20437,'27',32.73,-117.17499]],
+    KSFO: [12.8,['10L',37.62874,-122.39341,'28R',37.61354,-122.35716],['10R',37.6263,-122.39312,'28L',37.61172,-122.35837],['1L',37.6079,-122.38295,'19R',37.62648,-122.37063],['1R',37.60633,-122.38106,'19L',37.62735,-122.36712]],
+    KSJC: [12.7,['12L',37.375,-121.94,'30R',37.35226,-121.91526],['12R',37.3737,-121.942,'30L',37.351,-121.917]],
+    MMSD: [7.6,['16',23.1653,-109.723,'34',23.1384,-109.719]],
+    KSBP: [12.0,['7',35.23686,-120.65027,'25',35.23689,-120.6419],['11',35.24222,-120.64957,'29',35.23266,-120.63279]],
+    KSNA: [11.2,['2L',33.66781,-117.87385,'20R',33.68165,-117.86508],['2R',33.674,-117.86807,'20L',33.68101,-117.86363]],
+    KSBA: [11.7,['7',34.42751,-119.85466,'25',34.42793,-119.8346],['15L',34.43079,-119.84039,'33R',34.41966,-119.83696],['15R',34.43055,-119.84156,'33L',34.41941,-119.83812]],
+    KSEA: [14.8,['16C',47.4638,-122.311,'34C',47.438,-122.311],['16L',47.4638,-122.308,'34R',47.4312,-122.308],['16R',47.4638,-122.318,'34L',47.4405,-122.318]],
+    PASI: [17.2,['11',57.05387,-135.37373,'29',57.0398,-135.3484]],
+    KGEG: [13.8,['3',47.61008,-117.55008,'21',47.63122,-117.51827],['8',47.61696,-117.55327,'26',47.6168,-117.52]],
+    KTPA: [-6.2,['10',27.9708,-82.5361,'28',27.9702,-82.5144],['19L',27.9871,-82.5282,'1R',27.9643,-82.529],['19R',27.9935,-82.5413,'1L',27.9633,-82.5424]],
+    CYYZ: [-10.0,['5',43.67417,-79.66408,'23',43.69516,-79.6336],['6L',43.66105,-79.62343,'24R',43.67937,-79.59685],['6R',43.6583,-79.62193,'24L',43.67529,-79.59724],['15L',43.69282,-79.64331,'33R',43.67081,-79.61455],['15R',43.68608,-79.6527,'33L',43.66799,-79.62909]],
+    KTUS: [9.1,['4',32.1172,-110.959,'22',32.1308,-110.943],['12',32.1234,-110.9479,'30',32.102,-110.9228]],
+    CYVR: [15.3,['8L',49.205,-123.201,'26R',49.2006,-123.16],['8R',49.1901,-123.208,'26L',49.1844,-123.161],['13',49.1999,-123.201,'31',49.1842,-123.182]],
+    KDCA: [-10.7,['1',38.84157,-77.03675,'19',38.8612,-77.0387],['4',38.84113,-77.04145,'22',38.85351,-77.03388],['15',38.86116,-77.0433,'33',38.8498,-77.03221]],
+    KIAD: [-10.5,['1C',38.9391,-77.4598,'19C',38.9706,-77.4593],['1L',38.945,-77.47482,'19R',38.97078,-77.47445],['1R',38.9238,-77.4364,'19L',38.9553,-77.436],['12',38.9438,-77.4904,'30',38.9336,-77.4559]],
+    PHKO: [9.2,['17',19.75386,-156.04429,'35',19.7237,-156.047]]
+  };
+  var RM_G = '#5FD08A', RM_V = '#B79CFF', RM_X = '#F0625F', RM_D = '#465064', RM_T = '#98A1B0', RM_UP_KEY = 'logbookRwyUp', rmCur = null;
+  var RM_Z = Math.PI / 180;
+  // "4" in an ATIS means 4L and 4R; a name that's on the map is itself. -> names on the map, in order
+  function rmNames(id, list) {
+    var ends = [], out = [];
+    (RWY_MAP[id] || []).slice(1).forEach(function (r) { ends.push(r[0], r[3]); });
+    (list || []).forEach(function (u) {
+      u = rwyNorm(u);
+      (ends.indexOf(u) >= 0 ? [u] : ends.filter(function (e) { return rwyInUse(e, [u]); })).forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); });
+    });
+    return out;
+  }
+  // m: {id, land:[...], dep:[...], landing (my side), wind, trueWind (METAR), label, note, onSel}. '' when it can't be drawn.
+  function rmHtml(m) {
+    var map = RWY_MAP[m.id], mine = m.landing ? m.land : m.dep, oth = m.landing ? m.dep : m.land;
+    if (!map || !mine.length) { rmCur = null; return ''; }
+    var btn = function (land) { return function (n) { return '<button type="button" class="rmr" data-rm="' + vEsc(n) + '" data-side="' + (land ? 'l' : 'd') + '" style="color:' + (land ? RM_G : RM_V) + '"><span>' + vEsc(n) + '</span></button>'; }; };
+    rmCur = m;
+    return '<div class="arwy rmcard"><div class="rmh"><div class="rml"><div class="rm1"><span>' + (m.label || (m.landing ? 'Landing' : 'Departing')) + '</span>' + mine.map(btn(m.landing)).join('') + '</div>' +
+           '<div class="rm2">' + (oth.length ? '<span>' + (m.landing ? 'Departing' : 'Landing') + '</span>' + oth.map(btn(!m.landing)).join('') : '') +
+           (m.note ? '<span class="rmnote">' + m.note + '</span>' : '') + '<span class="rmx"></span></div></div>' +
+           '<button type="button" class="rmn" data-rm="" aria-label="North Up"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g><path d="M0-3 4 9 0 6-4 9Z"/><text y="-5" text-anchor="middle">N</text></g></svg></button></div>' +
+           '<svg class="rmsvg" role="img" aria-label="' + vEsc(m.id) + ' Runways"></svg></div>';
+  }
+  // Runway pairs closed at some point in my window at this airport (same window as the NOTAMs page): {'10R': true, '28L': true}
+  function rmClosed(o) {
+    var c = o && notamCache[o.id], d = c && c.data, out = {};
+    if (!d) return out;
+    var w = notamWindow(o);
+    d.items.forEach(function (n) {
+      if (n.k === 'rwy' && /^Closed(?: Except Crossing)?$/.test(n.t) && notamActive(n, w)) n.r.forEach(function (r) { out[rwyNorm(r)] = true; });
+    });
+    return out;
+  }
+  // after the card is in the page: work out the views, draw, and listen for taps
+  function rmMount(o) {
+    var m = rmCur, card = atisPanel.querySelector('.rmcard');
+    if (!m || !card) return;
+    var map = RWY_MAP[m.id], svg = card.querySelector('.rmsvg'), needle = card.querySelector('.rmn g'), btns = [].slice.call(card.querySelectorAll('.rmr'));
+    var la = map[1][1], lo = map[1][2], k = Math.cos(la * RM_Z), use = m.land.concat(m.dep), closed = rmClosed(o);
+    var rs = map.slice(1).map(function (r) {                     // q: [near end, far end] in one flat scale (x east, y south)
+      var q = [[(r[2] - lo) * k, la - r[1]], [(r[5] - lo) * k, la - r[4]]], n = [r[0], r[3]];
+      if (use.indexOf(n[1]) >= 0 && use.indexOf(n[0]) < 0) { q.reverse(); n.reverse(); }
+      return { q: q, n: n, l: m.land.indexOf(n[0]) >= 0, d: m.dep.indexOf(n[0]) >= 0, x: !!(closed[r[0]] || closed[r[3]]) };
+    });
+    var hdgOf = function (n) {
+      for (var i = 0; i < rs.length; i++) { var s = rs[i].n.indexOf(n); if (s < 0) continue; var a = rs[i].q[s], b = rs[i].q[1 - s]; return Math.atan2(b[0] - a[0], a[1] - b[1]) / RM_Z; }
+      return 0;
+    };
+    var W = 350, H = rs.length > 5 ? 340 : 250, wind = m.wind, blow = wind && wind.dir !== null && wind.spd > 0;
+    var wt = blow ? wind.dir + (m.trueWind ? 0 : map[0]) : 0;    // the wind, true (an ATIS gives magnetic)
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    function view(n, side) {                                     // '' = north up
+      var h = n ? hdgOf(n) : 0, c = Math.cos(h * RM_Z), s = Math.sin(h * RM_Z), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      rs.forEach(function (r) { r.q.forEach(function (p) { var x = p[0] * c + p[1] * s, y = p[1] * c - p[0] * s; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); });
+      var v = { n: n, side: side, h: h, f: [] };
+      if (n) v.f = (side === 'l' ? m.land : m.dep).filter(function (o2) { return Math.cos((hdgOf(o2) - h) * RM_Z) >= Math.cos(10.01 * RM_Z); });
+      if (n && blow) v.w = windParts(wt, wind.spd, n, h), v.g = wind.gust ? windParts(wt, wind.gust, n, h) : null;
+      v.rt = !n || !v.w || v.w.cross >= 0;
+      var bx = !n ? [30, 258] : v.rt ? [30, 240] : [110, 320], by = [n ? 84 : 26, H - 24];
+      v.z = Math.min((bx[1] - bx[0]) / Math.max(x1 - x0, 1e-6), (by[1] - by[0]) / Math.max(y1 - y0, 1e-6));
+      v.x = (bx[0] + bx[1]) / 2 - v.z * (x0 + x1) / 2; v.y = (by[0] + by[1]) / 2 - v.z * (y0 + y1) / 2;
+      return v;
+    }
+    var far = function (r, n) { return r.n[0] === n ? r.q[1] : r.q[0]; };
+    var foc = function (v, r) { return !v.n || r.n.some(function (e) { return v.f.indexOf(e) >= 0; }) ? 1 : .42; };
+    var seg = function (a, b, col, w) { return '<path d="M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'L' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + '" stroke="' + col + '" stroke-width="' + w + '"/>'; };
+    var txt = function (x, y, t, cls, fill, anchor) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (anchor || 'middle') + '" class="' + cls + '"' + (fill ? ' fill="' + fill + '"' : '') + '>' + t + '</text>'; };
+    var arrow = function (x, y, len, deg, col) { return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')"><path d="M0 0V' + (len - 13) + '" stroke="' + col + '" stroke-width="3"/><path d="M-7 ' + (len - 14) + 'H7L0 ' + len + 'Z" fill="' + col + '"/></g>'; };
+    var kt = function (n, g) { return Math.abs(n) + (g !== null && g !== undefined ? '<tspan class="wg"> G' + Math.abs(g) + '</tspan>' : '') + ' KT'; };
+    var cur = { h: 0, x: 0, y: 0, z: 1, o: [] }, sel = null, raf = 0;
+    function draw(v, ops, done) {
+      var c = Math.cos(v.h * RM_Z), s = Math.sin(v.h * RM_Z), o2 = [];
+      var pt = function (p) { return [(p[0] * c + p[1] * s) * v.z + v.x, (p[1] * c - p[0] * s) * v.z + v.y]; };
+      var L = rs.map(function (r, i) { return { r: r, a: pt(r.q[0]), b: pt(r.q[1]), o: ops[i] }; });
+      L.slice().sort(function (a, b) { return ((a.r.l || a.r.d || a.r.x) ? 1 : 0) - ((b.r.l || b.r.d || b.r.x) ? 1 : 0) || a.o - b.o; }).forEach(function (t) {
+        var r = t.r, at = function (f) { return [t.a[0] + (t.b[0] - t.a[0]) * f, t.a[1] + (t.b[1] - t.a[1]) * f]; }, on = (r.l || r.d) && !r.x;
+        if (on || r.x) o2.push(seg(t.a, t.b, 'var(--surface)', 10));
+        o2.push('<g opacity="' + t.o.toFixed(2) + '">');
+        if (on && r.l && r.d) o2.push(seg(t.a, at(.5), RM_G, 6) + seg(at(.5), t.b, RM_V, 6));
+        else o2.push(seg(t.a, t.b, r.x ? RM_X : r.l ? RM_G : r.d ? RM_V : RM_D, 6));
+        if (on) {
+          var len = Math.hypot(t.b[0] - t.a[0], t.b[1] - t.a[1]), q = at(Math.min(16 / Math.max(len, 1), .3));
+          o2.push('<path d="M-2-2.4 1 0-2 2.4" transform="translate(' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ') rotate(' + (Math.atan2(t.b[1] - t.a[1], t.b[0] - t.a[0]) / RM_Z).toFixed(1) + ')" stroke="#0F1217" stroke-width="1.6"/>');
+        }
+        o2.push('</g>');
+      });
+      if (done) {
+        o2.push(names(L, v));
+        if (v.n) o2.push(comps(v, L)); else o2.push(windNorth());
+      }
+      svg.innerHTML = o2.join('');
+      needle.setAttribute('transform', 'rotate(' + (-v.h).toFixed(1) + ')');
+      cur = { h: v.h, x: v.x, y: v.y, z: v.z, o: ops.slice() };
+    }
+    // the runway numbers: each at its runway's end, in the first spot that's clear of the runways, other numbers and wind
+    function names(L, v) {
+      var placed = [], jobs = [], out = [], busy = [];
+      if (v.n && v.w) {
+        var sr = L.filter(function (t) { return t.r.n.indexOf(v.n) >= 0; })[0], fx = sr.r.n[0] === v.n ? sr.b[0] : sr.a[0], hx = Math.max(20, Math.min(fx, 250));
+        if (v.w.head) busy.push([hx - 10, 0, hx + 95, 56]);
+        if (v.w.cross) busy.push(v.rt ? [268, 124, W, 178] : [0, 124, 82, 178]);
+      } else if (!v.n) busy.push([272, 16, W, 122]);
+      L.forEach(function (t) { [0, 1].forEach(function (j) { jobs.push({ t: t, j: j, use: j === 0 && (t.r.l || t.r.d) }); }); });
+      jobs.sort(function (a, b) { return (b.use ? 1 : 0) - (a.use ? 1 : 0); });
+      var lay = null;                                            // place them in a few different orders; keep the best result
+      for (var turn = 0; turn < 6; turn++) {
+        var js = jobs.slice();
+        if (turn) js = js.map(function (g, i) { return [((i + 1) * (turn * 7 + 3)) % 31, g]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+        var tot = 0; placed = []; out = [];
+        js.forEach(put);
+        if (!lay || tot < lay.tot) lay = { tot: tot, out: out };
+        if (tot < 60 && !turn) break;
+      }
+      return lay.out.join('');
+      function put(g) {
+        var u = g.j ? g.t.b : g.t.a, e = g.j ? g.t.a : g.t.b, len = Math.max(Math.hypot(u[0] - e[0], u[1] - e[1]), 1), dx = (u[0] - e[0]) / len, dy = (u[1] - e[1]) / len, best = null;
+        var hw = g.t.r.n[g.j].length * 3.6 + 2;
+        [[17, 0], [15, 9], [15, -9], [15, 17], [15, -17], [-6, 18], [-6, -18], [-14, 18], [-14, -18], [-26, 19], [-26, -19], [27, 0], [24, 16], [24, -16], [30, 26], [30, -26], [38, 0], [36, 14], [36, -14], [6, 22], [6, -22], [10, 30], [10, -30], [-36, 20], [-36, -20], [-48, 20], [-48, -20], [48, 0], [44, 22], [44, -22]].forEach(function (f, i) {
+          var x = u[0] + dx * f[0] - dy * f[1], y = u[1] + (dy * f[0] + dx * f[1]) * .86, cost = i;
+          L.forEach(function (t) { for (var n = 0; n <= 40; n++) if (Math.abs(t.a[0] + (t.b[0] - t.a[0]) * n / 40 - x) < hw + 3 && Math.abs(t.a[1] + (t.b[1] - t.a[1]) * n / 40 - y) < 9) cost += 14; });
+          placed.forEach(function (p) { if (Math.abs(p[0] - x) < p[2] + hw + 2 && Math.abs(p[1] - y) < 12.5) cost += 120; });
+          busy.forEach(function (b) { if (x + hw > b[0] && x - hw < b[2] && y + 6 > b[1] && y - 6 < b[3]) cost += 90; });
+          if (x - hw < 2 || x + hw > W - 2 || y < 8 || y > H - 7) cost += 90;
+          if (!best || cost < best[3]) best = [x, y, hw, cost];
+        });
+        placed.push(best); tot += best[3];
+        out.push('<g opacity="' + (g.t.o < 1 ? .55 : 1) + '">' + txt(best[0], best[1] + 4.2, vEsc(g.t.r.n[g.j]), 'rmt' + (g.use ? ' on' : ''), g.t.r.x ? RM_X : g.use ? (g.t.r.l ? RM_G : RM_V) : RM_T) + '</g>');
+      }
+    }
+    function windNorth() {
+      if (!wind) return '';
+      if (!blow) return txt(305, 58, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0') + txt(305, 74, wind.spd ? 'Variable' : 'Wind', 'wsub');
+      var a = wt * RM_Z;
+      return arrow(305 + 28 * Math.sin(a), 50 - 28 * Math.cos(a), 56, wt, '#C8CED8') + txt(305, 102, kt(wind.spd, wind.gust), 'wlab', '#E8EBF0') + txt(305, 118, 'Wind', 'wsub');
+    }
+    function comps(v, L) {                                       // head / tail wind, crosswind and the small wind arrow, as before
+      if (!v.w) return wind ? txt(W - 12, 60, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0', 'end') + txt(W - 12, 76, wind.spd ? 'Variable' : 'Wind', 'wsub', '', 'end') : '';
+      var out = '', t = L.filter(function (y) { return y.r.n.indexOf(v.n) >= 0; })[0], fx = t.r.n[0] === v.n ? t.b[0] : t.a[0], hx = Math.max(20, Math.min(fx, 250)), head = v.w.head > 0;
+      if (v.w.head) {
+        var col = head ? '#6CB6FF' : '#F2B636';
+        out += arrow(hx, head ? 2 : 54, 52, head ? 0 : 180, col) + txt(hx + 12, 20, kt(v.w.head, v.g && v.g.head), 'wlab', col, 'start') + txt(hx + 12, 36, head ? 'Headwind' : 'Tailwind', 'wsub', '', 'start');
+      }
+      var ex = v.rt ? W - 12 : 12, an = v.rt ? 'end' : 'start';
+      if (v.w.cross) out += arrow(ex, 150, 66, v.rt ? 90 : -90, '#C8CED8') + txt(ex, 139, kt(v.w.cross, v.g && v.g.cross), 'wlab', '#E8EBF0', an) + txt(ex, 172, 'Crosswind', 'wsub', '', an);
+      var g = wt - v.h, a = g * RM_Z;
+      return out + arrow((v.rt ? 310 : 40) + 20 * Math.sin(a), 60 - 20 * Math.cos(a), 40, g, '#5A6170');
+    }
+    function go(n, side, now) {
+      if (sel && sel.n === n && sel.side === side && !now) return;
+      var v = sel = view(n, side), ops = rs.map(function (r) { return foc(v, r); });
+      o.rsel = { n: n, side: side };
+      btns.forEach(function (b) {
+        var bn = b.getAttribute('data-rm'), bs = b.getAttribute('data-side'), mineSel = bn === n && bs === side;
+        b.style.opacity = !n || (bs === side && v.f.indexOf(bn) >= 0) ? 1 : .42;
+        b.classList.toggle('sel', mineSel); b.setAttribute('aria-pressed', mineSel ? 'true' : 'false');
+      });
+      if (m.onSel) m.onSel(n);
+      cancelAnimationFrame(raf);
+      if (now || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { draw(v, ops, true); return; }
+      var f = cur, dh = ((v.h - f.h + 540) % 360 + 360) % 360 - 180, t0 = null;
+      (function step(ts) {
+        if (!svg.isConnected) return;
+        if (ts !== undefined && t0 === null) t0 = ts;
+        var p = t0 === null ? 0 : Math.min(1, (ts - t0) / 380);
+        if (p >= 1) { draw(v, ops, true); return; }
+        var e = p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p), mix = function (a, b) { return a + (b - a) * e; };
+        draw({ n: n, h: f.h + dh * e, x: mix(f.x, v.x), y: mix(f.y, v.y), z: mix(f.z, v.z) }, ops.map(function (x, i) { return mix(f.o[i], x); }), false);
+        raf = requestAnimationFrame(step);
+      })();
+    }
+    card.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-rm]');
+      if (!b) return;
+      var n = b.getAttribute('data-rm');
+      try { localStorage.setItem(RM_UP_KEY, n ? '1' : '0'); } catch (x) {}      // opens this way next time, at any airport
+      go(n, b.getAttribute('data-side') || '');
+    });
+    var x = rs.filter(function (r) { return r.x; }).map(function (r) { return r.n.slice().sort(function (a, b) { return rwySortKey([a]) < rwySortKey([b]) ? -1 : 1; }).join('/'); });
+    card.querySelector('.rmx').innerHTML = x.length ? 'Closed <b>' + x.map(vEsc).join(', ') + '</b>' : '';
+    // how it opens: what's showing (a refresh), else the way I last left it: a runway up (my first one) or north up
+    var mySide = m.landing ? 'l' : 'd', mine = m.landing ? m.land : m.dep, was = o.rsel, up = false;
+    try { up = localStorage.getItem(RM_UP_KEY) === '1'; } catch (x2) {}
+    if (was && was.n && (was.side === 'l' ? m.land : m.dep).indexOf(was.n) < 0) was = null;     // that runway isn't in use any more
+    if (was) go(was.n, was.side, true); else if (up) go(mine[0], mySide, true); else go('', '', true);
+  }
+  // the NOTAMs arrived after the diagram was drawn: redraw it only if the closures changed
+  function rmNotams() {
+    var o = atisOpen, card = atisPanel.querySelector('.rmcard');
+    if (!o || o.mode !== 'atis' || !card || !rmCur) return;
+    var key = Object.keys(rmClosed(o)).sort().join();
+    if (key === (o.rmX || '')) return;
+    o.rmX = key;
+    var fresh = card.cloneNode(true); card.replaceWith(fresh);      // (drops the old tap listener)
+    rmMount(o);
+  }
   function cloudsHtml(a) {
     var COVER = { FEW: [1, 'Few'], SCT: [2, 'Scattered'], BKN: [3, 'Broken'], OVC: [4, 'Overcast'], VV: [4, 'Sky Obscured'] };
     if (!a.clouds.length) return '<div class="acl none">' + (a.clear ? 'Sky Clear' : 'No Clouds Reported') + '</div>';
@@ -6966,13 +7266,20 @@
     }).join('');
   }
   function atisHtml(id, a, landing, metar) {
+    rmCur = null;
     if (metar) return metarHtml(id, a, landing, metar);
     var rwys = landing ? a.land : a.dep;
     if (!rwys.length) rwys = landing ? a.dep : a.land;                 // one list for both
     var rwy = rwys[0] || '', h = [];
-    if (rwy) {
+    // Dec 21: the runway diagram; the old picture only where the airport or its runway isn't on the map
+    var oth = (landing ? a.land : a.dep).length ? (landing ? a.dep : a.land) : [], mineM = rmNames(id, rwys), othM = rmNames(id, oth.length ? oth : (a.other || []));
+    var dia = rmHtml({ id: id, landing: landing, land: landing ? mineM : othM, dep: landing ? othM : mineM, wind: a.wind });
+    if (dia) h.push(dia);
+    else if (rwy) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (landing ? 'Landing' : 'Departing') + '</span> <b>Runway ' + vEsc(rwy) + '</b>' +
              (rwys.length > 1 ? '<span class="aalso">Also ' + rwys.slice(1).map(vEsc).join(', ') + '</span>' : '') + '</div>' + runwaySvg(a, rwy, landing) + '</div>');
+    }
+    if (rwy) {
       var rc = a.rcc[rwy];
       if (rc) h.push('<div class="arcc">' + ['Touchdown', 'Midpoint', 'Rollout'].map(function (p, n) {
         return '<div><span>' + p + '</span><b style="color:' + RCC_COLORS[rc[n]] + '">' + rc[n] + '</b><em>' + RCC_WORDS[rc[n]] + '</em></div>'; }).join('') + '</div>');
@@ -6986,7 +7293,11 @@
   }
   function metarHtml(id, a, landing, metar) {
     var fav = favoredRunway(metar.runways, a.wind), h = [];
-    if (fav) {
+    var favM = fav ? rmNames(id, [fav.name]) : [];               // Dec 21: the diagram here too (METAR wind is true)
+    var dia = favM.length ? rmHtml({ id: id, landing: landing, land: landing ? favM : [], dep: landing ? [] : favM, wind: a.wind, trueWind: true,
+                                     label: fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind', note: 'Not From ATC' }) : '';
+    if (dia) h.push(dia);
+    else if (fav) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind') + '</span> <b>Runway ' + vEsc(fav.name) + '</b>' +
              '<span class="aalso">Not From ATC</span></div>' + runwaySvg(a, fav.name, landing, fav.hdg) + '</div>');
     }
@@ -7062,7 +7373,7 @@
     atisPanel.classList.remove('closing'); void atisPanel.offsetWidth; atisPanel.classList.add('show');
     window.scrollTo(0, 0);
     loadAtis(id, function () { if (atisOpen && atisOpen.id === id && atisOpen.mode === 'atis') renderAtis(); });
-    loadNotams(id, function () { if (atisOpen && atisOpen.id === id) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); } });
+    loadNotams(id, function () { if (atisOpen && atisOpen.id === id) { if (atisOpen.mode === 'notams') renderNotams(); else { updateNotamBtn(); rmNotams(); } } });
     notamLikelyRwy(l);
   }
   // Dec 15: the NOTAMs follow the Likely RWY between the D-ATIS's hour and the end of the TAF, so make sure it's there
@@ -7151,6 +7462,9 @@
                c.list.filter(function (x) { return x.type === 'combined'; })[0] || c.list[0];
     var parsed = pick ? parseAtis(pick.text) : (c.metar ? parseAtis(c.metar.raw) : null);
     if (!parsed) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">No D-ATIS Or METAR For ' + vEsc(o.id) + '</div>'; updateNotamBtn(); return; }
+    // Dec 21: separate arrival / departure ATIS: the other one gives the other side's runways for the diagram
+    var pair = pick && pick.type !== 'combined' ? c.list.filter(function (x) { return x !== pick && x.type === (landing ? 'dep' : 'arr'); })[0] : null;
+    if (pair) { var pp = parseAtis(pair.text); parsed.other = landing ? pp.dep : pp.land; }
     // the runways in use, for putting their NOTAMs first
     var inUse = landing ? parsed.land : parsed.dep;
     if (!inUse.length) inUse = landing ? parsed.dep : parsed.land;
@@ -7158,6 +7472,7 @@
     o.rwys = inUse.slice();
     o.metar = !pick;
     atisPanel.innerHTML = '<div class="acard">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
+    o.rmX = Object.keys(rmClosed(o)).sort().join(); rmMount(o);
     if (o.slide) { var ac = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(ac, ac.querySelector('.aseg')); }); }   // Dec 20: unfold, not a side slide
     o.slide = '';
     updateNotamBtn();
