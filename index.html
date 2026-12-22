@@ -1677,6 +1677,16 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function prettyDate(d) { var p = d.split('-'); return MONTHS[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10); }
   function isFlyingLeg(l) { return !l.pos || l.pos === 'FO' || l.pos === 'CA'; }
+  var legTimesDelay = 0;                              // the delay the times line was drawn with (ibRefresh redraws it when that changes)
+  function renderLegTimes(l) {
+    var bt = barTimes(l);
+    var gi = l.info || {};
+    // Dec 19: before or during the flight the colour says early / late, so the "N Early / Late" note only shows once it has landed
+    if (l.endMs > Date.now()) ['dep', 'arr'].forEach(function (k) { if (bt[k]) bt[k] = Object.assign({}, bt[k], { note: '' }); });
+    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late', t: delayedDep(l, myDelay(l)) });   // your flight is late (FlightAware)
+    legTimes.innerHTML = timeHtml(bt.dep, gateBox(l, gi.gateOut)) + ' \u2013 ' + timeHtml(bt.arr, gateBox(l, gi.gateIn));
+    legTimesDelay = myDelay(l);
+  }
   function renderLeg() {
     if (!sched.legs.length) return;
     if (typeof applyFaToLegs === 'function') applyFaToLegs();
@@ -1684,13 +1694,8 @@
     if (l.manual) { renderNewFlight(l); return; }
     var status = renderLegTop(l);
     legTitle.className = '';
-    var bt = barTimes(l);
-    var gi = l.info || {};
-    // Dec 19: before or during the flight the colour says early / late, so the "N Early / Late" note only shows once it has landed
-    if (l.endMs > Date.now()) ['dep', 'arr'].forEach(function (k) { if (bt[k]) bt[k] = Object.assign({}, bt[k], { note: '' }); });
-    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late', t: setDiff(bt.dep.t, myDelay(l)) });   // your flight is late (FlightAware)
     legTitle.innerHTML = apHtml(l.from) + PLANE_SVG + apHtml(l.to) + '<span id="legNx"></span>';
-    legTimes.innerHTML = timeHtml(bt.dep, gateBox(l, gi.gateOut)) + ' \u2013 ' + timeHtml(bt.arr, gateBox(l, gi.gateIn));
+    renderLegTimes(l);
     fillNx(l);
     legSub.textContent = sched.note || '';            // only a schedule-wide note (the same on every flight)
     schedBar.className = status + (status === 'isUpcoming' && sched.legs.indexOf(l) === nextFlightIndex() ? ' isNext' : '');
@@ -3837,8 +3842,10 @@
     return '<span class="clk" data-t="' + hhmm + '" data-d="' + d + '" data-s="' + (d > 0 ? 'late' : d < 0 ? 'early' : '') + '">' +
       (diffMode ? diffTxt(d) : clockInner(hhmm)) + '</span>';
   }
-  function setDiff(t, d) {                              // a time's HTML with its early / late minutes replaced (your FlightAware delay)
-    return t.replace(/data-d="[^"]*" data-s="[^"]*"/, 'data-d="' + d + '" data-s="' + (d > 0 ? 'late' : d < 0 ? 'early' : '') + '"');
+  // Dec 22: your departure time when FlightAware shows a delay = scheduled + the delay (it used to turn amber but keep the old time)
+  function delayedDep(l, d) {
+    var t = l.info.depLocal, m = (parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(2), 10) + d) % 1440;
+    return clock(('0' + Math.floor(m / 60)).slice(-2) + ('0' + m % 60).slice(-2), d);
   }
   function clockNode(hhmm) { var s = document.createElement('span'); s.innerHTML = clock(hhmm); return s.firstChild; }
   function toggleClock() {
@@ -4843,7 +4850,7 @@
     var st = legStatus(l), bt = barTimes(l);
     var gi = l.info || {};
     var next = k === nextFlightIndex(), late = next && !l.cx ? myDelay(l) : 0;
-    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + setDiff(bt.dep.t, late) + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
+    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + delayedDep(l, late) + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
     var marks = '';
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
@@ -5103,7 +5110,7 @@
   function ibRefresh() {
     if (view === 'full') {
       var cur = sched.legs[sched.i];
-      if (cur && sched.i === nextFlightIndex() && legTitle.querySelector('#legNx .nx')) { renderLegTop(cur); fitTitle(); }   // delay tag + countdown
+      if (cur && sched.i === nextFlightIndex() && legTitle.querySelector('#legNx .nx')) { renderLegTop(cur); if (myDelay(cur) !== legTimesDelay) renderLegTimes(cur); fitTitle(); }   // delay tag + countdown
       renderIbPanel();
     } else if (view === 'list') {
       var card = document.querySelector('.mc.nextUp');
@@ -5667,7 +5674,7 @@
       var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '"' + (ifr ? ' data-thr="1"' : '') + '>' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
                 a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
       return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
-        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + setDiff(t.t, late) + '</span>' : t.t) : '') + '</span>' +
+        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + delayedDep(l, late) + '</span>' : t.t) : '') + '</span>' +
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
         (bw.glyphs.length ? '<span class="bwx">' + bw.glyphs.map(wxGlyphHtml).join('') + '</span>' : '') + nt + '</span>';
     };
