@@ -625,7 +625,7 @@
   .bsec { flex-basis: 100%; width: 100%; position: relative; margin-top: 9px; padding-top: 8px; text-align: left; }
   .bsec .bk { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 16px; }
   .bsec .bt { display: block; font-size: 14px; font-weight: 600; color: var(--text); margin-top: 3px; line-height: 19px; }
-  .bsec .bt .dlt { color: var(--warn); }
+  .bsec .bt .dlt { color: var(--warn); } .bsec .bt .dle { color: var(--early); }
   .bsec .bw { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bw b { color: var(--text); font-weight: 600; }
   .bsec .bw.bc { margin-top: 0; }
@@ -848,6 +848,7 @@
   .dly { display: inline-block; font-size: 12px; font-weight: 600; margin-left: 7px; padding: 0 6px; line-height: 18px; border-radius: 9px; letter-spacing: 0;
          white-space: nowrap; color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); vertical-align: 2px; }
   #legTop .dly { align-self: center; vertical-align: 0; margin-left: 0; }
+  .mc .tm .dle { color: var(--early); }
   .mc .tm .dlt { color: var(--warn); }   /* next to the airport codes, so the times line never wraps */
   /* Back To Top (dashboard): a small round button, bottom right, fades in once you're a ways down */
   #toTop { position: fixed; left: calc(50% - 22px); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: 44px; height: 44px; padding: 0;
@@ -1677,15 +1678,18 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function prettyDate(d) { var p = d.split('-'); return MONTHS[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10); }
   function isFlyingLeg(l) { return !l.pos || l.pos === 'FO' || l.pos === 'CA'; }
-  var legTimesDelay = 0;                              // the delay the times line was drawn with (ibRefresh redraws it when that changes)
+  var legTimesDelay = '';                              // the delay the times line was drawn with (ibRefresh redraws it when that changes)
   function renderLegTimes(l) {
     var bt = barTimes(l);
     var gi = l.info || {};
     // Dec 19: before or during the flight the colour says early / late, so the "N Early / Late" note only shows once it has landed
     if (l.endMs > Date.now()) ['dep', 'arr'].forEach(function (k) { if (bt[k]) bt[k] = Object.assign({}, bt[k], { note: '' }); });
-    if (bt.dep && sched.legs.indexOf(l) === nextFlightIndex() && myDelay(l)) bt.dep = Object.assign({}, bt.dep, { cls: (bt.dep.cls || '') + ' late', t: delayedDep(l, myDelay(l)) });   // your flight is late (FlightAware)
+    if (sched.legs.indexOf(l) === nextFlightIndex()) ['dep', 'arr'].forEach(function (k, w) {   // your flight is late (FlightAware)
+      var d = bt[k] ? shiftMin(l, w) : 0;
+      if (d) bt[k] = { t: shiftClock(w === 0 ? gi.depLocal : gi.arrLocal, d), cls: d > 0 ? 'act late' : 'act early', note: '' };
+    });
     legTimes.innerHTML = timeHtml(bt.dep, gateBox(l, gi.gateOut)) + ' \u2013 ' + timeHtml(bt.arr, gateBox(l, gi.gateIn));
-    legTimesDelay = myDelay(l);
+    legTimesDelay = shiftKey(l);
   }
   function renderLeg() {
     if (!sched.legs.length) return;
@@ -3842,10 +3846,26 @@
     return '<span class="clk" data-t="' + hhmm + '" data-d="' + d + '" data-s="' + (d > 0 ? 'late' : d < 0 ? 'early' : '') + '">' +
       (diffMode ? diffTxt(d) : clockInner(hhmm)) + '</span>';
   }
-  // Dec 22: your departure time when FlightAware shows a delay = scheduled + the delay (it used to turn amber but keep the old time)
-  function delayedDep(l, d) {
-    var t = l.info.depLocal, m = (parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(2), 10) + d) % 1440;
+  // Dec 22: your next flight's times when it's running late (FlightAware): scheduled + the change, in place of the scheduled time.
+  // Departure = the estimated out (the actual out once you've left); arrival = FlightAware's own estimated in, so time made up counts.
+  function shiftMin(l, which) {                        // minutes late (+) / early (-); 0 = show the scheduled time
+    var d = l && ibData && ibData[l.key], my = d && d.my;
+    if (!my || !my.sOut || my.cancelled || l.cx || l.posted) return 0;
+    var dep = Math.round(((my.aOut || my.eOut || my.sOut) - my.sOut) / 60000);
+    if (dep < DELAY_MIN) return 0;
+    if (which === 0) return dep;
+    var inn = my.aIn || my.eIn;
+    return my.sIn && inn ? Math.round((inn - my.sIn) / 60000) : 0;
+  }
+  function shiftKey(l) { return shiftMin(l, 0) + '/' + shiftMin(l, 1); }
+  function shiftClock(hhmm, d) {
+    var m = ((parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(2), 10) + d) % 1440 + 1440) % 1440;
     return clock(('0' + Math.floor(m / 60)).slice(-2) + ('0' + m % 60).slice(-2), d);
+  }
+  // a departure (0) / arrival (1) time for the dashboard card and the briefing: amber when late, light blue when early
+  function liveTime(l, which, t) {
+    var d = t ? shiftMin(l, which) : 0;
+    return d ? '<span class="' + (d > 0 ? 'dlt' : 'dle') + '">' + shiftClock(which === 0 ? l.info.depLocal : l.info.arrLocal, d) + '</span>' : t ? t.t : '';
   }
   function clockNode(hhmm) { var s = document.createElement('span'); s.innerHTML = clock(hhmm); return s.firstChild; }
   function toggleClock() {
@@ -4846,11 +4866,13 @@
     if (nx && l) nx.textContent = nextCountdown(l);
     if (view === 'list') refreshDashNext();
   }, 30000);
+  var cardShift = '';                                 // the next flight's late / early minutes its dashboard card was drawn with
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
     var gi = l.info || {};
-    var next = k === nextFlightIndex(), late = next && !l.cx ? myDelay(l) : 0;
-    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (late ? '<span class="dlt">' + delayedDep(l, late) + '</span>' : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + bt.arr.t : '';
+    var next = k === nextFlightIndex();
+    var times = bt.dep && bt.arr ? gateBox(l, gi.gateOut) + (next ? liveTime(l, 0, bt.dep) : bt.dep.t) + ' \u2013 ' + gateBox(l, gi.gateIn) + (next ? liveTime(l, 1, bt.arr) : bt.arr.t) : '';
+    if (next) cardShift = shiftKey(l);
     var marks = '';
     if (st.c === 'nl' && !l.posted) marks += CLOCK_SVG;
     if (!l.logged && !l.skipped && drafts[l.key]) marks += PENCIL_SVG;
@@ -5110,13 +5132,13 @@
   function ibRefresh() {
     if (view === 'full') {
       var cur = sched.legs[sched.i];
-      if (cur && sched.i === nextFlightIndex() && legTitle.querySelector('#legNx .nx')) { renderLegTop(cur); if (myDelay(cur) !== legTimesDelay) renderLegTimes(cur); fitTitle(); }   // delay tag + countdown
+      if (cur && sched.i === nextFlightIndex() && legTitle.querySelector('#legNx .nx')) { renderLegTop(cur); if (shiftKey(cur) !== legTimesDelay) renderLegTimes(cur); fitTitle(); }   // delay tag + countdown
       renderIbPanel();
     } else if (view === 'list') {
       var card = document.querySelector('.mc.nextUp');
       if (card && dashEdit < 0) {                                   // the delay tag changed (or came / went): redraw the list
         var dl0 = card.querySelector('.dly'), dm = myDelay(sched.legs[+card.dataset.k]);
-        if ((dl0 ? dl0.textContent : '') !== (dm ? delayTxt(dm) : '')) { renderList(); return; }
+        if ((dl0 ? dl0.textContent : '') !== (dm ? delayTxt(dm) : '') || shiftKey(sched.legs[+card.dataset.k]) !== cardShift) { renderList(); return; }
       }
       if (card) {
         var nx0 = card.querySelector('.nx'); if (nx0) nx0.textContent = nextCountdown(sched.legs[+card.dataset.k]);
@@ -5242,7 +5264,7 @@
     setTimeout(wxAhead, 0);                              // TAFs (redraws the brief when they arrive)
   }
   function briefAp(l, which) {                         // {cat, catTxt, rwy, wind, notams, nCrit}
-    var id = which === 0 ? l.from : l.to, ms = which === 0 ? (myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l)) : l.endMs;
+    var id = which === 0 ? l.from : l.to, ms = which === 0 ? (myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l)) : l.endMs + shiftMin(l, 1) * 60000;   // weather at the time shown
     var out = { id: id, cat: null, rwy: '', wind: '', nCrit: null, nAll: 0, at: null };
     var c = tafCache[id], at = c && c.taf ? tafAt(c.taf, ms) : null;
     if (at && !at.outside) { out.cat = Math.max(at.cat, at.tempoCat || 0); out.at = at; }
@@ -5674,7 +5696,7 @@
       var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '"' + (ifr ? ' data-thr="1"' : '') + '>' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
                 a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
       return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
-        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + (t ? (which === 0 && late ? '<span class="dlt">' + delayedDep(l, late) + '</span>' : t.t) : '') + '</span>' +
+        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + liveTime(l, which, t) + '</span>' +
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
         (bw.glyphs.length ? '<span class="bwx">' + bw.glyphs.map(wxGlyphHtml).join('') + '</span>' : '') + nt + '</span>';
     };
