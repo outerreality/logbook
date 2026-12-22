@@ -694,7 +694,8 @@
   #rmapView .rmChips { display: flex; gap: 6px; margin: 12px 0 9px; }
   #rmapView .rmChips button { flex: none; width: auto; min-width: 0; height: auto; margin: 0; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); }
   #rmapView .rmChips button.on { color: var(--text); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); }
-  #rmapView svg.rmMap { display: block; width: 100%; height: auto; background: #0B0E12; border: 1px solid var(--line); border-radius: 12px; touch-action: manipulation; }
+  #rmapView svg.rmMap { display: block; width: 100%; height: auto; background: #0B0E12; border: 1px solid var(--line); border-radius: 12px; touch-action: pan-y; }
+  #rmapView svg.rmMap.zoomed { touch-action: none; }
   #rmapView .rmRo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 11px 2px 6px; }
   #rmapView .rmT { font-size: 14.5px; font-weight: 600; color: var(--text); white-space: nowrap; }
   #rmapView .rmS { font-size: 12.5px; font-weight: 600; text-align: right; }
@@ -5465,16 +5466,17 @@
     if (!rmap.layers.wx || !mp || !mp.wx || !mp.wx.c || !svg) return null;
     var rc = svg.getBoundingClientRect(), f = rmap.W / rc.width, tx = (e.clientX - rc.left) * f, ty = (e.clientY - rc.top) * f;
     var w = mp.wx, cv = w.c, cr = rmapCruise(mp), best = null;
+    var c0 = rmap.P(w.lat0, w.lon0), c1 = rmap.P(w.lat0 + w.d, w.lon0 + w.d), reach = Math.max(12, Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / 2);   // (zoomed in, a box is bigger than a fingertip)
     for (var j = 0; j + 2 < cv.length; j += 3) {
       var ft = cv[j + 2] * 100;
       if (!rmapWxTier(ft, cr)) continue;
       var la = w.lat0 + (cv[j] + 0.5) * w.d, lo = w.lon0 + (cv[j + 1] + 0.5) * w.d, q = rmap.P(la, lo);
       var dd = Math.hypot(q[0] - tx, q[1] - ty);
-      if (dd <= 12 && (!best || ft > best.ft)) best = { la: la, lo: lo, ft: ft };
+      if (dd <= reach && (!best || ft > best.ft)) best = { la: la, lo: lo, ft: ft };
     }
     return best;
   }
-  var rmap = { key: '', t: 0, sel: -1, layers: { wx: 1, gtg: 1, adv: 1, pir: 1 }, wsel: null, base: null, P: null, W: 0, H: 0 };
+  var rmap = { key: '', t: 0, sel: -1, layers: { wx: 1, gtg: 1, adv: 1, pir: 1 }, wsel: null, base: null, P: null, W: 0, H: 0, k: 1, z: 1, zMax: 8, ox: 0, oy: 0, g: null, late: false };
   function rmapLines(str) {                             // 'dx,dy,dx,dy;...' (hundredths of a degree) -> [{p: [[lon, lat]], b: [w, s, e, n]}]
     return str.split(';').map(function (ln) {
       var v = ln.split(','), x = 0, y = 0, p = [], b = [999, 999, -999, -999];
@@ -5485,7 +5487,7 @@
       return { p: p, b: b };
     });
   }
-  function openRideMap(key) { rmap.key = key; rmap.t = 0; rmap.sel = -1; rmap.wsel = null; showView('rmap', true); }
+  function openRideMap(key) { rmap.key = key; rmap.t = 0; rmap.sel = -1; rmap.wsel = null; rmap.z = 1; rmap.ox = rmap.oy = 0; rmap.g = null; showView('rmap', true); }
   // Dec 22: while the map is open, keep asking on the outlook's own rhythm (every 10 min, or 2 while new radar is on its way)
   function rmapPoll() { if (view === 'rmap' && !document.hidden) { var D = rmapData(); if (D.l) rideFetch(D.l); } }
   setInterval(rmapPoll, 30000);
@@ -5496,6 +5498,7 @@
     return { l: l, r: r, mp: r && r.map };
   }
   function renderRideMap() {
+    if (rmap.g && rmap.g.on) { rmap.late = true; return; }   // fingers on the map: redraw when they lift
     var D = rmapData(), l = D.l, r = D.r, mp = D.mp;
     if (!l || !mp || !mp.prof || mp.prof.length < 2) { rmapView.innerHTML = '<div class="rmNone">Map Not Available Yet</div>'; return; }
     if (!rmap.base) rmap.base = { c: rmapLines(RMAP_BASE.c), s: rmapLines(RMAP_BASE.s), n: rmapLines(RMAP_BASE.n) };
@@ -5508,16 +5511,20 @@
     if (sx / sy > W / H) { var ey = sx * H / W - sy; S -= ey / 2; N += ey / 2; sy = N - S; }
     else { var ex = sy * W / H - sx; Wl -= ex / 2 / k; E += ex / 2 / k; sx = (E - Wl) * k; }
     var sc = W / sx;
-    rmap.P = function (la, lo) { return [Math.round((lo - Wl) * k * sc * 10) / 10, Math.round((N - la) * sc * 10) / 10]; };
+    // P0 = the whole-route map; P adds the zoom (rmap.z, moved by rmap.ox / oy). Only places zoom: text, markers and lines keep their size.
+    var P0 = function (la, lo) { return [Math.round((lo - Wl) * k * sc * 100) / 100, Math.round((N - la) * sc * 100) / 100]; };
+    rmap.P = function (la, lo) { return [Math.round(((lo - Wl) * k * sc * rmap.z + rmap.ox) * 10) / 10, Math.round(((N - la) * sc * rmap.z + rmap.oy) * 10) / 10]; };
+    rmap.k = k; rmap.zMax = Math.max(3, Math.min(8, 160 / sc));             // (closer than this the coastline gets blocky)
+    rmap.z = Math.min(rmap.z, rmap.zMax);
     rmap.view = [Wl, S, E, N]; rmap.W = W; rmap.H = H;
     var base = '';
     [['n', '#323A46', 1], ['s', '#2B323C', 1], ['c', '#5F6A79', 1.3]].forEach(function (z) {
       var d = '';
       rmap.base[z[0]].forEach(function (ln) {
         if (ln.b[2] < Wl - 1 || ln.b[0] > E + 1 || ln.b[3] < S - 1 || ln.b[1] > N + 1) return;
-        d += 'M' + ln.p.map(function (q) { return rmap.P(q[1], q[0]).join(','); }).join('L');
+        d += 'M' + ln.p.map(function (q) { return P0(q[1], q[0]).join(','); }).join('L');
       });
-      if (d) base += '<path d="' + d + '" fill="none" stroke="' + z[1] + '" stroke-width="' + z[2] + '"' + (z[0] === 's' ? ' stroke-dasharray="3 3"' : '') + ' stroke-linejoin="round"/>';
+      if (d) base += '<path d="' + d + '" fill="none" stroke="' + z[1] + '" stroke-width="' + z[2] + '"' + (z[0] === 's' ? ' stroke-dasharray="3 3"' : '') + ' stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
     });
     var air = Math.max(1, mp.air), segs = (r.segs || []).map(function (g) { return '<span class="' + g.lv + '" style="width:' + ((g.b - g.a) / air * 100).toFixed(3) + '%"></span>'; }).join('');
     var tk = '<span style="left:0">0:00</span>';
@@ -5528,7 +5535,7 @@
       '<div class="rmSub">Enroute Map \u00B7 ' + (r.est ? 'Estimated Route' : 'FL' + ('00' + r.fl).slice(-3)) + ' \u00B7 Hazards Near Your Altitude</div></div>' +
       '<div class="rmFl">' + vEsc(l.flt) + '</div></div>' +
       (chips.length ? '<div class="rmChips">' + chips.map(function (c) { return '<button type="button" data-rml="' + c[0] + '"' + (rmap.layers[c[0]] ? ' class="on"' : '') + '>' + c[1] + '</button>'; }).join('') + '</div>' : '<div style="height:10px"></div>') +
-      '<svg class="rmMap" viewBox="0 0 ' + W + ' ' + H + '"><g>' + base + '</g><g class="rmO"></g></svg>' +
+      '<svg class="rmMap" viewBox="0 0 ' + W + ' ' + H + '"><g class="rmB">' + base + '</g><g class="rmO"></g><rect class="rmHit" width="' + W + '" height="' + H + '" fill="transparent"/></svg>' +
       '<div class="rmRo"><span class="rmT"></span><span class="rmS"></span></div>' +
       '<input type="range" class="rmSl" min="0" max="' + air + '" step="1" value="' + Math.min(rmap.t, air) + '" aria-label="Time Into Flight">' +
       '<div class="rmBarW"><div class="rmBar">' + segs + '</div><div class="rmPh"></div></div><div class="rmTk">' + tk + '</div>';
@@ -5552,6 +5559,9 @@
   function drawRideMap() {
     var D = rmapData(), r = D.r, mp = D.mp, o = rmapView.querySelector('.rmO');
     if (!mp || !o) return;
+    rmapClamp();
+    rmapView.querySelector('.rmB').setAttribute('transform', 'translate(' + rmap.ox.toFixed(2) + ' ' + rmap.oy.toFixed(2) + ') scale(' + rmap.z.toFixed(4) + ')');
+    rmapView.querySelector('svg.rmMap').classList.toggle('zoomed', rmap.z > 1);
     var P = rmap.P, t = rmap.t, at = rmapAt(mp, t), ms = mp.off + t * 60000, h = '', W = rmap.W, H = rmap.H;
     var inView = function (la, lo) { var q = P(la, lo); return q[0] > 8 && q[0] < W - 8 && q[1] > 8 && q[1] < H - 8; };
     // GTG boxes at the altitude you'll be at, for the forecast time nearest
@@ -5560,6 +5570,7 @@
       for (var j = 0; j + 2 < c.length; j += 3) {
         var la = g.lat0 + c[j] * g.d, lo = g.lon0 + c[j + 1] * g.d, e = c[j + 2] / 100;
         var lv = e >= 0.34 ? 'x' : e >= 0.22 ? 'm' : 'l', a1 = P(la + g.d, lo), b1 = P(la, lo + g.d);
+        if (b1[0] < 0 || a1[0] > W || b1[1] < 0 || a1[1] > H) continue;         // off the part you're looking at
         h += '<rect x="' + a1[0] + '" y="' + a1[1] + '" width="' + Math.max(0.5, b1[0] - a1[0]).toFixed(1) + '" height="' + Math.max(0.5, b1[1] - a1[1]).toFixed(1) + '" fill="' + RMAP_C[lv] + '" fill-opacity=".3"/>';
       }
     }
@@ -5572,6 +5583,7 @@
         var tier = rmapWxTier(cv[j2 + 2] * 100, cr);
         if (!tier) continue;
         var wa = P(w.lat0 + (cv[j2] + 1) * w.d, w.lon0 + cv[j2 + 1] * w.d), wb = P(w.lat0 + cv[j2] * w.d, w.lon0 + (cv[j2 + 1] + 1) * w.d);
+        if (wb[0] < 0 || wa[0] > W || wb[1] < 0 || wa[1] > H) continue;
         var ww = Math.max(1.2, wb[0] - wa[0]), wh = Math.max(1.2, wb[1] - wa[1]);
         paths[tier] += 'M' + wa[0] + ' ' + wa[1] + 'h' + ww.toFixed(1) + 'v' + wh.toFixed(1) + 'h-' + ww.toFixed(1) + 'z';
       }
@@ -5639,12 +5651,13 @@
              '<text x="' + q[0] + '" y="' + (q[1] + 15) + '" fill="' + col + '" font-size="9.5" font-weight="700" text-anchor="middle">' + vEsc(p.tag) + '</text></g>';
       });
     }
-    // the aircraft, pointing along the route
-    var nq = P(at.nx[1], at.nx[2]), ang = Math.atan2(nq[1] - pos[1], nq[0] - pos[0]) * 180 / Math.PI + 90;
-    if (nq[0] === pos[0] && nq[1] === pos[1]) ang = 0;
+    // the aircraft, pointing along the route: its heading is the line from 3 minutes back to 3 minutes ahead (Dec 22: measured
+    // to the next route point before, which was itself whenever the slider sat right on one, so it kept flicking to straight up)
+    var bk = rmapAt(mp, Math.max(0, t - 3)), fw = rmapAt(mp, Math.min(mp.prof[mp.prof.length - 1][0], t + 3));
+    var ang = Math.atan2((fw.lo - bk.lo) * rmap.k, fw.la - bk.la) * 180 / Math.PI;
     h += '<g transform="translate(' + pos[0] + ',' + pos[1] + ') rotate(' + Math.round(ang) + ')" pointer-events="none"><circle r="11" fill="#101318" stroke="#D65BBE" stroke-width="1.5"/>' +
          '<path d="M0 -7 L2 -2 L7 0.5 L7 2 L2 1 L1.5 5 L3.5 6.5 L3.5 7.5 L0 6.6 L-3.5 7.5 L-3.5 6.5 L-1.5 5 L-2 1 L-7 2 L-7 0.5 L-2 -2 Z" fill="#E8EBF0"/></g>';
-    if (rmap.layers.pir && mp.pir && mp.pir[rmap.sel]) {               // the tapped PIREP's full report
+    if (rmap.layers.pir && mp.pir && mp.pir[rmap.sel] && inView(mp.pir[rmap.sel].la, mp.pir[rmap.sel].lo)) {               // the tapped PIREP's full report
       var sp = mp.pir[rmap.sel], sq = P(sp.la, sp.lo), txt = vEsc(sp.t), w = Math.round(sp.t.length * 5.7 + 18);
       var x = Math.max(4, Math.min(W - w - 4, sq[0] - w / 2)), y = sq[1] - 40 < 4 ? sq[1] + 22 : sq[1] - 40;
       h += '<g pointer-events="none"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="23" rx="6" fill="#1C2029" stroke="#46505E"/>' +
@@ -5653,7 +5666,7 @@
     if (wxOn) {
       var age = Math.max(0, Math.round((Date.now() - mp.wx.at) / 60000)), atx = 'Radar \u00B7 ' + (age < 1 ? 'Now' : rideAgo(age));
       h += '<text x="8" y="' + (H - 8) + '" fill="' + (age > 20 ? RMAP_C.m : '#7D8696') + '" font-size="10.5" pointer-events="none">' + atx + '</text>';
-      if (rmap.wsel && rmap.sel < 0) {                                  // the tapped storm: its top and how it sits against your altitude
+      if (rmap.wsel && rmap.sel < 0 && inView(rmap.wsel.la, rmap.wsel.lo)) {                                  // the tapped storm: its top and how it sits against your altitude
         var ws = rmap.wsel, wq = P(ws.la, ws.lo), tc = RMAP_WX[rmapWxTier(ws.ft, rmapCruise(mp)) || 'lo'];
         var wt = 'Tops ' + rmapFl(ws.ft) + ' \u00B7 ' + rmapVs(ws.ft, rmapCruise(mp)), ww2 = Math.round(rmapTextW(wt, '400 11px') + 18);
         var wx0 = Math.max(4, Math.min(W - ww2 - 4, wq[0] - ww2 / 2)), wy0 = wq[1] - 36 < 4 ? wq[1] + 14 : wq[1] - 36;
@@ -5672,15 +5685,85 @@
   }
   rmapView.addEventListener('input', function (e) {
     if (!e.target.classList.contains('rmSl')) return;
-    rmap.t = +e.target.value; drawRideMap();
+    rmap.t = +e.target.value;
+    if (rmap.z > 1) rmapFollow();
+    drawRideMap();
   });
+  // ---------- Pinch to zoom (Dec 22) ----------
+  // Two fingers zoom around the spot between them (and move it); one finger moves the map while it's zoomed in. Zoomed out,
+  // one finger is left alone (scroll, swipe back to the dashboard). The clear .rmHit sheet on top keeps the touches coming
+  // while everything under it is redrawn.
+  function rmapClamp() {                                  // never past the edges of the whole-route map
+    if (rmap.z < 1.02) rmap.z = 1;
+    rmap.ox = Math.min(0, Math.max(rmap.W * (1 - rmap.z), rmap.ox));
+    rmap.oy = Math.min(0, Math.max(rmap.H * (1 - rmap.z), rmap.oy));
+  }
+  function rmapFollow() {                                 // moving the slider while zoomed in: keep the airplane on the map
+    var mp = rmapData().mp; if (!mp) return;
+    var a = rmapAt(mp, rmap.t), q = rmap.P(a.la, a.lo), m = 56;
+    rmap.ox += q[0] < m ? m - q[0] : q[0] > rmap.W - m ? rmap.W - m - q[0] : 0;
+    rmap.oy += q[1] < m ? m - q[1] : q[1] > rmap.H - m ? rmap.H - m - q[1] : 0;
+  }
+  function rmapPirPick(e) {                               // the PIREP marker under a tap (-1 = none)
+    var mp = rmapData().mp, svg = rmapView.querySelector('svg.rmMap'), best = -1, bd = 1e9;
+    if (!rmap.layers.pir || !mp || !mp.pir || !svg) return -1;
+    var rc = svg.getBoundingClientRect(), f = rmap.W / rc.width, tx = (e.clientX - rc.left) * f, ty = (e.clientY - rc.top) * f;
+    mp.pir.forEach(function (p, i) {
+      var q = rmap.P(p.la, p.lo), dx = tx - q[0], dy = ty - q[1] - 4, d = Math.hypot(dx, dy);
+      if (Math.abs(dx) <= 16 && Math.abs(dy) <= 14 && d <= bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  (function () {
+    var raf = 0;
+    function pts(e) {                                     // the fingers on the map, in map units: middle + spread
+      var svg = rmapView.querySelector('svg.rmMap'), rc = svg.getBoundingClientRect(), f = rmap.W / rc.width, a = e.targetTouches[0], b = e.targetTouches[1];
+      var x = (a.clientX - rc.left) * f, y = (a.clientY - rc.top) * f;
+      if (!b) return { x: x, y: y, d: 0 };
+      var x2 = (b.clientX - rc.left) * f, y2 = (b.clientY - rc.top) * f;
+      return { x: (x + x2) / 2, y: (y + y2) / 2, d: Math.max(20, Math.hypot(x2 - x, y2 - y)) };
+    }
+    function begin(e) {                                   // (again whenever a finger is added or lifted, so nothing jumps)
+      var p = pts(e);
+      rmap.g = { on: true, n: Math.min(2, e.targetTouches.length), x: p.x, y: p.y, d: p.d, z: rmap.z, ox: rmap.ox, oy: rmap.oy, moved: !!(rmap.g && rmap.g.moved) };
+    }
+    function onMap(e) { return e.target.closest && e.target.closest('svg.rmMap'); }
+    rmapView.addEventListener('touchstart', function (e) {
+      if (!onMap(e) || !e.targetTouches.length) return;
+      if (e.targetTouches.length === 1) { rmap.g = null; if (rmap.z === 1) return; e.stopPropagation(); }   // moving a zoomed map isn't a swipe or a pull to refresh
+      begin(e);
+    }, { passive: true });
+    rmapView.addEventListener('touchmove', function (e) {
+      var g = rmap.g;
+      if (!g || !g.on || !onMap(e)) return;
+      if (e.cancelable) e.preventDefault();
+      if (e.targetTouches.length < 2) e.stopPropagation();
+      if (Math.min(2, e.targetTouches.length) !== g.n) { begin(e); return; }
+      var p = pts(e);
+      if (!g.moved && g.n === 1 && Math.hypot(p.x - g.x, p.y - g.y) < 6) return;   // still a tap
+      g.moved = true;
+      rmap.z = g.n === 2 ? Math.max(1, Math.min(rmap.zMax, g.z * p.d / g.d)) : g.z;
+      rmap.ox = p.x - (g.x - g.ox) * rmap.z / g.z; rmap.oy = p.y - (g.y - g.oy) * rmap.z / g.z;
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (view === 'rmap') drawRideMap(); });
+    }, { passive: false });
+    function lift(e) {
+      var g = rmap.g;
+      if (!g || !onMap(e)) return;
+      if (e.targetTouches.length) { begin(e); return; }
+      if (g.moved) swallowClickUntil = Date.now() + 250;  // lifting off isn't a tap
+      rmap.g = null;
+      if (rmap.late) { rmap.late = false; if (view === 'rmap') renderRideMap(); }
+    }
+    rmapView.addEventListener('touchend', lift, { passive: true });
+    rmapView.addEventListener('touchcancel', lift, { passive: true });
+  })();
   rmapView.addEventListener('click', function (e) {
     var c = e.target.closest('[data-rml]');
     if (c) { var k = c.dataset.rml; rmap.layers[k] = rmap.layers[k] ? 0 : 1; c.classList.toggle('on', !!rmap.layers[k]); drawRideMap(); return; }
     if (e.target.closest('svg.rmMap')) {
-      var g = e.target.closest('[data-rpi]'), had = rmap.sel >= 0 || !!rmap.wsel;   // a tap with a callout open just closes it
-      rmap.sel = g ? (+g.dataset.rpi === rmap.sel ? -1 : +g.dataset.rpi) : -1;
-      rmap.wsel = g || had ? null : rmapWxPick(e);
+      var g = rmapPirPick(e), had = rmap.sel >= 0 || !!rmap.wsel;   // a tap with a callout open just closes it
+      rmap.sel = g === rmap.sel ? -1 : g;
+      rmap.wsel = g >= 0 || had ? null : rmapWxPick(e);
       drawRideMap();
     }
   });
