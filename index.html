@@ -5685,8 +5685,9 @@
   }
   rmapView.addEventListener('input', function (e) {
     if (!e.target.classList.contains('rmSl')) return;
+    var t0 = rmap.t;
     rmap.t = +e.target.value;
-    if (rmap.z > 1) rmapFollow();
+    if (rmap.z > 1) rmapFollow(t0);
     drawRideMap();
   });
   // ---------- Pinch to zoom (Dec 22) ----------
@@ -5698,11 +5699,16 @@
     rmap.ox = Math.min(0, Math.max(rmap.W * (1 - rmap.z), rmap.ox));
     rmap.oy = Math.min(0, Math.max(rmap.H * (1 - rmap.z), rmap.oy));
   }
-  function rmapFollow() {                                 // moving the slider while zoomed in: keep the airplane on the map
+  // Moving the slider while zoomed in: the airplane heads for the middle of the map, then stays there while the map moves
+  // under it (Dec 22: it used to ride to the far side first). Each step brings it closer by as much as it flew, so nothing
+  // jumps; if it was off the map it comes straight to the middle. At the ends of the route the map stops at its edge
+  // (rmapClamp) and the airplane goes on from the middle.
+  function rmapFollow(t0) {
     var mp = rmapData().mp; if (!mp) return;
-    var a = rmapAt(mp, rmap.t), q = rmap.P(a.la, a.lo), m = 56;
-    rmap.ox += q[0] < m ? m - q[0] : q[0] > rmap.W - m ? rmap.W - m - q[0] : 0;
-    rmap.oy += q[1] < m ? m - q[1] : q[1] > rmap.H - m ? rmap.H - m - q[1] : 0;
+    var a = rmapAt(mp, t0), b = rmapAt(mp, rmap.t), q = rmap.P(a.la, a.lo), n = rmap.P(b.la, b.lo), cx = rmap.W / 2, cy = rmap.H / 2;
+    var ex = q[0] - cx, ey = q[1] - cy, off = Math.hypot(ex, ey), went = Math.hypot(n[0] - q[0], n[1] - q[1]);
+    var on = Math.abs(ex) <= cx && Math.abs(ey) <= cy, keep = on && off > went ? 1 - went / off : 0;
+    rmap.ox += cx + ex * keep - n[0]; rmap.oy += cy + ey * keep - n[1];
   }
   function rmapPirPick(e) {                               // the PIREP marker under a tap (-1 = none)
     var mp = rmapData().mp, svg = rmapView.querySelector('svg.rmMap'), best = -1, bd = 1e9;
