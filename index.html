@@ -178,7 +178,6 @@
   #infoPanel .rwl b { font-weight: 600; }
   #infoPanel .rwl .rws { font-size: 11px; font-weight: 600; color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
                          border-radius: 5px; padding: 0 4px; align-self: center; line-height: 15px; }   /* Dec 19: centred on the runways, not sitting low on the baseline */
-  #infoPanel .ilab .isaved { display: block; font-size: 11px; line-height: 1.3; margin-top: 2px; color: var(--muted); opacity: .85; }
   #infoPanel .ival { flex: 1; min-width: 0; }
 
   /* Captain ratings (Dec 14): one line when folded; tap for the rating strip and the Notes fold */
@@ -261,7 +260,9 @@
   #infoPanel .fcat.ifr, #legTitle .fcat.ifr { color: #FF6B6B; background: rgba(255, 107, 107, .15); }
   #infoPanel .fcat.lifr, #legTitle .fcat.lifr { color: #E06BD0; background: rgba(224, 107, 208, .16); }
   #infoPanel .fcat.tempo { box-shadow: inset 0 0 0 .75px var(--warn); }   /* a TEMPO/PROB at that time is worse */
-  #infoPanel .tafall { margin-top: 2px; }
+  /* folded: only the group(s) for your time, without the FM; open (.full): the whole TAF, your group's FM back */
+  #infoPanel .tafrow:not(.full) .tfold, #infoPanel .tafrow:not(.full) .tlab { display: none; }
+  #infoPanel .tlab { display: inline-block; white-space: nowrap; margin-right: 1ch; }
   #infoPanel .gate { font-weight: 400; }        /* regular weight, like the other values */
   /* option: values first, then the small grey label ("22B Departure") */
   #infoPanel.valuesFirst .gline > :nth-child(2) { order: -1; flex: none; width: 48px; }
@@ -3312,7 +3313,7 @@
     var prev = el._fa;
     if (!el.animate) { apply(open); if (done) done(); return; }
     var cur = el.getBoundingClientRect().height;        // where it is now (part-way if it's still moving)
-    if (prev) { prev.onfinish = null; prev.cancel(); el._fa = null; }
+    if (prev) { prev.onfinish = prev.oncancel = null; prev.cancel(); el._fa = null; }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';   // measured as it will move (margins don't leak out)
     apply(false); var shut = el.getBoundingClientRect().height;
     apply(true); var full = el.getBoundingClientRect().height;
@@ -3346,17 +3347,6 @@
     var clean = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
     a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); if (done) done(); };
     a.oncancel = clean;
-  }
-  // Dec 20 (evening): a box whose content just changed (the TAF row: short <-> full) glides from its old height to its
-  // new one (as far as the bottom of the screen), instead of jumping
-  function morphHeight(el, h0) {
-    if (!el.animate) return;
-    var r = el.getBoundingClientRect(), h1 = r.height, vis = Math.max(60, window.innerHeight - r.top + 16);
-    var a0 = Math.min(h0, vis), a1 = Math.min(h1, vis);
-    if (Math.abs(a0 - a1) < 1) return;
-    el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
-    var a = el.animate([{ height: a0 + 'px' }, { height: a1 + 'px' }], { duration: INFO_MS, easing: INFO_EASE });
-    a.onfinish = a.oncancel = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
   }
   // Dec 20 (evening): a page switch inside a strip (D-ATIS / NOTAMs, Summary / Logbook): the strip stays put and what's
   // under it unfolds down (like Info) instead of the whole page sliding in from the side. box = the page, anchor = the
@@ -3466,7 +3456,6 @@
     var line = document.createElement('span'); line.className = 'wxline';   // one line; shrinks a little if needed
     line.textContent = wx ? weatherText(wx) : (!navigator.onLine ? 'Not Saved Before Going Offline' : infoOpen ? 'Loading...' : '');
     infoRow('Weather', [line], wx ? weatherSub(wx) : 'At Arrival');
-    if (wx && !wx.none) savedTag(info.wxAt);
     fitLine(line);
     var row = infoPanel.lastChild, val = row.querySelector('.ival');
     if (wx || !infoOpen || info.wxPending || !navigator.onLine) return;
@@ -3621,15 +3610,6 @@
     Object.keys(wxSaved).forEach(function (k) { if (!(wxSaved[k].at > Date.now() - 2 * 86400000)) delete wxSaved[k]; });
     try { localStorage.setItem(WX_KEY, JSON.stringify(wxSaved)); } catch (e) {}
   }
-  function agoText(ms) {
-    var min = Math.max(1, Math.round((Date.now() - ms) / 60000)), h = Math.floor(min / 60);
-    return h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : (h ? h + 'h ' + (min % 60) + 'm' : min + 'm');
-  }
-  function savedTag(at) {                              // under the last Info row's label, only while offline
-    if (navigator.onLine || !at) return;
-    var lab = infoPanel.lastChild && infoPanel.lastChild.querySelector('.ilab');
-    if (lab) lab.insertAdjacentHTML('beforeend', '<span class="isaved">Saved ' + agoText(at) + ' Ago</span>');
-  }
   // background fetch: TAFs and weather for flights departing in the next 24 hours (each a few at a time, quietly)
   var wxAheadBusy = false;
   function wxAhead() {
@@ -3673,7 +3653,7 @@
   setInterval(wxAhead, 15 * 60000);
   setTimeout(wxAhead, 8000);
   window.addEventListener('online', function () { setTimeout(wxAhead, 3000); });
-  ['online', 'offline'].forEach(function (ev) {        // the Saved tag comes and goes with the signal
+  ['online', 'offline'].forEach(function (ev) {        // Info's Loading / Not Saved words follow the signal
     window.addEventListener(ev, function () { var cur = sched.legs[sched.i]; if (view === 'full' && infoOpen && cur) renderInfo(cur); });
   });
   function tafRow(l) {
@@ -3690,10 +3670,8 @@
         val.insertAdjacentHTML('beforeend', tafCache[a[0]] ? tafAirportHtml(a[0], a[1], a[2], a[3]) : '');
       });
       infoRow('TAF', [val]);
-      if (ids.every(function (id) { return tafCache[id]; })) savedTag(Math.min(tafCache[l.from].at, tafCache[l.to].at));
-      else savedTag(tafCache[l.to].at);
-      var row = infoPanel.lastChild; row.classList.add('tafrow');
-      row.addEventListener('click', function () { var h0 = infoPanel.getBoundingClientRect().height; tafFull = !tafFull; renderInfo(l); morphHeight(infoPanel, h0); });
+      var row = infoPanel.lastChild; row.classList.add('tafrow'); row.classList.toggle('full', tafFull);
+      row.addEventListener('click', function () { tafFull = !tafFull; tafUnfold(row, tafFull); });
     } else if (!tafCache[l.to] && infoOpen && navigator.onLine && !(tafCache.failed && now - tafCache.failed < 60000) && arrMs - now < 30 * 3600000) {
       // nothing saved yet and it's still coming: Loading..., but only when the arrival is within reach of a TAF (30 h)
       var ld = document.createElement('div'); ld.className = 'taf msg'; ld.textContent = 'Loading...';
@@ -3749,7 +3727,6 @@
         return d;
       };
       infoRow('Likely RWY', [line('Takeoff', g.dep), line('Landing', g.land)].filter(Boolean));
-      savedTag(g.at);
     }
     if (infoOpen) likelyRwyFetch(l);
   }
@@ -3777,6 +3754,34 @@
     }).withFailureHandler(function () { rwyPending[l.key] = false; })
       .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
   }
+  // Dec 22: the TAF row unfolds like Info: the groups around yours open up (or fold away) where they belong while your own
+  // group stays readable, and its FM slides in from the left (and back out).
+  function tafUnfold(row, open) {
+    row.classList.toggle('full', open);
+    Array.prototype.forEach.call(row.querySelectorAll('.tfold'), function (el) {
+      foldAnim(el, open, function (o) { el.style.display = o ? 'block' : 'none'; }, function () { el.style.display = ''; });
+    });
+    Array.prototype.forEach.call(row.querySelectorAll('.tmain'), function (line) {
+      var lab = line.querySelector('.tlab');
+      if (!lab || !line.animate) return;
+      var h0 = line.getBoundingClientRect().height, cs = getComputedStyle(lab), prev = line._la, ml = 0, op = 1;
+      lab.style.display = 'inline-block';
+      if (prev) {                                        // tapped mid-move: turn around from where it is
+        ml = parseFloat(cs.marginLeft) || 0; op = +cs.opacity;
+        prev.forEach(function (x) { x.onfinish = null; x.cancel(); });
+      }
+      var out = -(lab.getBoundingClientRect().width + (parseFloat(cs.marginRight) || 0));   // tucked in: takes no room
+      var hOpen = line.getBoundingClientRect().height;
+      lab.style.display = 'none'; var hShut = line.getBoundingClientRect().height; lab.style.display = 'inline-block';
+      if (!prev) { ml = open ? out : 0; op = open ? 0 : 1; h0 = open ? hShut : hOpen; }
+      line.style.overflow = 'hidden';
+      var t = { duration: INFO_MS, easing: INFO_EASE };
+      var a = line.animate([{ height: h0 + 'px' }, { height: (open ? hOpen : hShut) + 'px' }], t);
+      var b = lab.animate([{ marginLeft: ml + 'px', opacity: op }, { marginLeft: (open ? 0 : out) + 'px', opacity: open ? 1 : 0 }], t);
+      line._la = [a, b];
+      a.onfinish = function () { line._la = null; line.style.overflow = ''; lab.style.display = ''; };
+    });
+  }
   function tafAirportHtml(id, label, hhmm, ms) {
     var c = tafCache[id], taf = c && c.taf, h = ['<div class="tafh"><b>' + vEsc(id) + '</b><span>' + label + ' ' + vEsc(hhmm) + 'Z</span>'];
     if (!taf) return h.join('') + '</div><div class="taf msg">No TAF For This Airport</div>';
@@ -3786,17 +3791,16 @@
     h.push('<span class="fcat ' + cat.toLowerCase() + '">' + cat + '</span>');
     if (at.tempoCat !== null) { var tc = FCATS[at.tempoCat]; h.push('<span class="fcat ' + tc.toLowerCase() + ' tempo">' + tc + '</span>'); }
     h.push('</div>');
-    if (!tafFull) {
-      h.push('<div class="taf">' + wxHi(tafBody(at.main)) + '</div>');   // Dec 19: no "FM190500" label here (the full TAF keeps it)
-      at.changes.forEach(function (g) { h.push('<div class="taf chg">' + wxHi(g.text) + '</div>'); });
-    } else {
-      h.push('<div class="tafall">');
-      taf.groups.forEach(function (g) {
-        var cls = g === at.main ? '' : (at.changes.indexOf(g) >= 0 ? ' chg' : ' off');
-        h.push('<div class="taf' + cls + '">' + wxHi(g.text) + '</div>');
-      });
-      h.push('</div>');
-    }
+    // Dec 22: the groups in TAF order; runs of groups that aren't for this time are wrapped to fold / unfold (tafUnfold)
+    var run = [], flush = function () { if (run.length) h.push('<div class="tfold">' + run.join('') + '</div>'); run = []; };
+    taf.groups.forEach(function (g) {
+      if (g === at.main) {
+        var body = tafBody(g), lab = g.text.slice(0, g.text.length - body.length).trim();   // "FM221700" (the first group: "TAF KSFO 221540Z 2216/2322")
+        flush(); h.push('<div class="taf tmain">' + (lab ? '<span class="tlab">' + vEsc(lab) + '</span>' : '') + wxHi(body) + '</div>');
+      } else if (at.changes.indexOf(g) >= 0) { flush(); h.push('<div class="taf chg">' + wxHi(g.text) + '</div>'); }
+      else run.push('<div class="taf off">' + wxHi(g.text) + '</div>');
+    });
+    flush();
     return h.join('');
   }
   function weatherText(wx) {
