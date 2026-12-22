@@ -7109,6 +7109,8 @@
     var W = 350, H = rs.length > 5 ? 340 : 250, wind = m.wind, blow = wind && wind.dir !== null && wind.spd > 0;
     var wt = blow ? wind.dir + (m.trueWind ? 0 : map[0]) : 0;    // the wind, true (an ATIS gives magnetic)
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = '<g></g><g></g><g></g>';                     // the runways, their numbers, the wind (each fades on its own)
+    var gRwy = svg.childNodes[0], gNum = svg.childNodes[1], gWind = svg.childNodes[2];
     function view(n, side) {                                     // '' = north up
       var h = n ? hdgOf(n) : 0, c = Math.cos(h * RM_Z), s = Math.sin(h * RM_Z), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       rs.forEach(function (r) { r.q.forEach(function (p) { var x = p[0] * c + p[1] * s, y = p[1] * c - p[0] * s; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); });
@@ -7128,10 +7130,13 @@
     var arrow = function (x, y, len, deg, col) { return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')"><path d="M0 0V' + (len - 13) + '" stroke="' + col + '" stroke-width="3"/><path d="M-7 ' + (len - 14) + 'H7L0 ' + len + 'Z" fill="' + col + '"/></g>'; };
     var kt = function (n, g) { return Math.abs(n) + (g !== null && g !== undefined ? '<tspan class="wg"> G' + Math.abs(g) + '</tspan>' : '') + ' KT'; };
     var cur = { h: 0, x: 0, y: 0, z: 1, o: [] }, sel = null, raf = 0;
-    function draw(v, ops, done) {
-      var c = Math.cos(v.h * RM_Z), s = Math.sin(v.h * RM_Z), o2 = [];
+    function place(v, ops) {                                     // where each runway lands on the drawing in view v
+      var c = Math.cos(v.h * RM_Z), s = Math.sin(v.h * RM_Z);
       var pt = function (p) { return [(p[0] * c + p[1] * s) * v.z + v.x, (p[1] * c - p[0] * s) * v.z + v.y]; };
-      var L = rs.map(function (r, i) { return { r: r, a: pt(r.q[0]), b: pt(r.q[1]), o: ops[i] }; });
+      return rs.map(function (r, i) { return { r: r, a: pt(r.q[0]), b: pt(r.q[1]), o: ops[i] }; });
+    }
+    function draw(v, ops, done) {
+      var o2 = [], L = place(v, ops);
       L.slice().sort(function (a, b) { return ((a.r.l || a.r.d || a.r.x) ? 1 : 0) - ((b.r.l || b.r.d || b.r.x) ? 1 : 0) || a.o - b.o; }).forEach(function (t) {
         var r = t.r, at = function (f) { return [t.a[0] + (t.b[0] - t.a[0]) * f, t.a[1] + (t.b[1] - t.a[1]) * f]; }, on = (r.l || r.d) && !r.x;
         if (on || r.x) o2.push(seg(t.a, t.b, 'var(--surface)', 10));
@@ -7144,13 +7149,32 @@
         }
         o2.push('</g>');
       });
-      if (done) {
-        o2.push(names(L, v));
-        if (v.n) o2.push(comps(v, L)); else o2.push(windNorth());
-      }
-      svg.innerHTML = o2.join('');
+      gRwy.innerHTML = o2.join('');
+      if (done) gNum.innerHTML = names(L, v);
       needle.setAttribute('transform', 'rotate(' + (-v.h).toFixed(1) + ')');
       cur = { h: v.h, x: v.x, y: v.y, z: v.z, o: ops.slice() };
+    }
+    // Dec 21 (later): the wind fades from one runway's to the next. Pieces that are the same stay put; the rest fade out and
+    // the new ones fade in as the turn settles.
+    function setWind(v, L, now, wait) {
+      var want = v.n ? comps(v, L) : windNorth(), live = [].slice.call(gWind.childNodes).filter(function (g) { return !g._out; });
+      want = want.filter(function (h) {
+        var same = live.filter(function (g) { return g._h === h; })[0];
+        if (same) live.splice(live.indexOf(same), 1);
+        return !same;
+      });
+      live.forEach(function (g) {
+        if (now || !g.animate) { g.remove(); return; }
+        g._out = true;
+        var a = g.animate([{ opacity: getComputedStyle(g).opacity }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+        a.onfinish = function () { g.remove(); };
+      });
+      if (now) [].slice.call(gWind.childNodes).forEach(function (g) { if (g._out) g.remove(); });
+      want.forEach(function (h) {
+        var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g._h = h; g.innerHTML = h; gWind.appendChild(g);
+        if (!now && g.animate) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wait, easing: 'ease-in-out', fill: 'backwards' });
+      });
     }
     // the runway numbers: each at its runway's end, in the first spot that's clear of the runways, other numbers and wind
     function names(L, v) {
@@ -7188,22 +7212,23 @@
       }
     }
     function windNorth() {
-      if (!wind) return '';
-      if (!blow) return txt(305, 58, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0') + txt(305, 74, wind.spd ? 'Variable' : 'Wind', 'wsub');
+      if (!wind) return [];
+      if (!blow) return [txt(305, 58, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0') + txt(305, 74, wind.spd ? 'Variable' : 'Wind', 'wsub')];
       var a = wt * RM_Z;
-      return arrow(305 + 28 * Math.sin(a), 50 - 28 * Math.cos(a), 56, wt, '#C8CED8') + txt(305, 102, kt(wind.spd, wind.gust), 'wlab', '#E8EBF0') + txt(305, 118, 'Wind', 'wsub');
+      return [arrow(305 + 28 * Math.sin(a), 50 - 28 * Math.cos(a), 56, wt, '#C8CED8') + txt(305, 102, kt(wind.spd, wind.gust), 'wlab', '#E8EBF0') + txt(305, 118, 'Wind', 'wsub')];
     }
     function comps(v, L) {                                       // head / tail wind, crosswind and the small wind arrow, as before
-      if (!v.w) return wind ? txt(W - 12, 60, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0', 'end') + txt(W - 12, 76, wind.spd ? 'Variable' : 'Wind', 'wsub', '', 'end') : '';
-      var out = '', t = L.filter(function (y) { return y.r.n.indexOf(v.n) >= 0; })[0], fx = t.r.n[0] === v.n ? t.b[0] : t.a[0], hx = Math.max(20, Math.min(fx, 250)), head = v.w.head > 0;
+      if (!v.w) return wind ? [txt(W - 12, 60, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0', 'end') + txt(W - 12, 76, wind.spd ? 'Variable' : 'Wind', 'wsub', '', 'end')] : [];
+      var out = [], t = L.filter(function (y) { return y.r.n.indexOf(v.n) >= 0; })[0], fx = t.r.n[0] === v.n ? t.b[0] : t.a[0], hx = Math.max(20, Math.min(fx, 250)), head = v.w.head > 0;
       if (v.w.head) {
         var col = head ? '#6CB6FF' : '#F2B636';
-        out += arrow(hx, head ? 2 : 54, 52, head ? 0 : 180, col) + txt(hx + 12, 20, kt(v.w.head, v.g && v.g.head), 'wlab', col, 'start') + txt(hx + 12, 36, head ? 'Headwind' : 'Tailwind', 'wsub', '', 'start');
+        out.push(arrow(hx, head ? 2 : 54, 52, head ? 0 : 180, col) + txt(hx + 12, 20, kt(v.w.head, v.g && v.g.head), 'wlab', col, 'start') + txt(hx + 12, 36, head ? 'Headwind' : 'Tailwind', 'wsub', '', 'start'));
       }
       var ex = v.rt ? W - 12 : 12, an = v.rt ? 'end' : 'start';
-      if (v.w.cross) out += arrow(ex, 150, 66, v.rt ? 90 : -90, '#C8CED8') + txt(ex, 139, kt(v.w.cross, v.g && v.g.cross), 'wlab', '#E8EBF0', an) + txt(ex, 172, 'Crosswind', 'wsub', '', an);
+      if (v.w.cross) out.push(arrow(ex, 150, 66, v.rt ? 90 : -90, '#C8CED8') + txt(ex, 139, kt(v.w.cross, v.g && v.g.cross), 'wlab', '#E8EBF0', an) + txt(ex, 172, 'Crosswind', 'wsub', '', an));
       var g = wt - v.h, a = g * RM_Z;
-      return out + arrow((v.rt ? 310 : 40) + 20 * Math.sin(a), 60 - 20 * Math.cos(a), 40, g, '#5A6170');
+      out.push(arrow((v.rt ? 310 : 40) + 20 * Math.sin(a), 60 - 20 * Math.cos(a), 40, g, '#5A6170'));
+      return out;
     }
     function go(n, side, now) {
       if (sel && sel.n === n && sel.side === side && !now) return;
@@ -7216,13 +7241,16 @@
       });
       if (m.onSel) m.onSel(n);
       cancelAnimationFrame(raf);
-      if (now || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { draw(v, ops, true); return; }
+      if (now || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { gNum.style.opacity = ''; draw(v, ops, true); setWind(v, place(v, ops), true); return; }
       var f = cur, dh = ((v.h - f.h + 540) % 360 + 360) % 360 - 180, t0 = null;
+      var still = Math.abs(dh) < 1 && Math.abs(v.x - f.x) + Math.abs(v.y - f.y) < 3 && gNum.style.opacity === '';   // parallel runways: nothing turns
+      setWind(v, place(v, ops), false, still ? 90 : 230);
+      if (still) { gNum.innerHTML = names(place(v, ops), v); } else { gNum.style.transition = 'opacity .12s'; gNum.style.opacity = '0'; }
       (function step(ts) {
         if (!svg.isConnected) return;
         if (ts !== undefined && t0 === null) t0 = ts;
         var p = t0 === null ? 0 : Math.min(1, (ts - t0) / 380);
-        if (p >= 1) { draw(v, ops, true); return; }
+        if (p >= 1) { draw(v, ops, true); if (!still) { void gNum.getBoundingClientRect(); gNum.style.transition = 'opacity .2s'; gNum.style.opacity = ''; } return; }
         var e = p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p), mix = function (a, b) { return a + (b - a) * e; };
         draw({ n: n, h: f.h + dh * e, x: mix(f.x, v.x), y: mix(f.y, v.y), z: mix(f.z, v.z) }, ops.map(function (x, i) { return mix(f.o[i], x); }), false);
         raf = requestAnimationFrame(step);
