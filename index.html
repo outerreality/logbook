@@ -5332,7 +5332,7 @@
   function rideFetch(l) {
     if (!navigator.onLine || !l || l.manual) return;
     var have = rideCache[l.key];
-    if (rideAsked[l.key] && Date.now() - rideAsked[l.key] < (have ? 10 : 2) * 60000) return;
+    if (rideAsked[l.key] && Date.now() - rideAsked[l.key] < (have && !have.wxWait ? 10 : 2) * 60000) return;   // Dec 22: wxWait = the radar job was just started, ask again in 2 min
     rideAsked[l.key] = Date.now();
     google.script.run.withSuccessHandler(function (res) {
       if (!res || !res.ok) return;
@@ -5340,6 +5340,7 @@
       Object.keys(rideCache).forEach(function (k) { if (!(rideCache[k].at > Date.now() - 2 * 86400000)) delete rideCache[k]; });
       try { localStorage.setItem(RIDE_KEY, JSON.stringify(rideCache)); } catch (e) {}
       if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();
+      if (view === 'rmap' && rmap.key === l.key) renderRideMap();                   // Dec 22: fresh radar (and its chip) shows on an open map
     }).withFailureHandler(function () {}).getRideOutlook({ key: l.key, flt: l.flt, from: l.from, to: l.to, depMs: legDepMs(l), arrMs: l.endMs });
   }
   function ridePill(r) {
@@ -5453,6 +5454,9 @@
     });
   }
   function openRideMap(key) { rmap.key = key; rmap.t = 0; rmap.sel = -1; rmap.wsel = null; showView('rmap', true); }
+  // Dec 22: while the map is open, keep asking on the outlook's own rhythm (every 10 min, or 2 while new radar is on its way)
+  function rmapPoll() { if (view === 'rmap' && !document.hidden) { var D = rmapData(); if (D.l) rideFetch(D.l); } }
+  setInterval(rmapPoll, 30000);
   function rmapData() {
     var l = null;
     for (var i = 0; i < sched.legs.length; i++) if (sched.legs[i].key === rmap.key) { l = sched.legs[i]; break; }
