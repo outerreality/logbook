@@ -630,6 +630,10 @@
   .bsec .bt .dlt { color: var(--warn); } .bsec .bt .dle { color: var(--early); }
   .bsec .bw { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bw b { color: var(--text); font-weight: 600; }
+  /* Dec 22: FAA delays (red = stop / closed, amber = big, white = small, dimmed = possible later) */
+  .bsec .bfd { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
+  .bsec .bfd b { font-weight: 600; color: var(--text); } .bsec .bfd.rd b { color: var(--danger); } .bsec .bfd.am b { color: var(--warn); }
+  .bsec .bfd.ps { opacity: .62; } .bsec .bfd.ps b { font-weight: 500; color: var(--muted); }
   .bsec .bw.bc { margin-top: 0; }
   .bsec .bw .bnx { white-space: nowrap; }   /* with a long captain's name the whole "Next ..." part wraps to its own line */
   .bsec .bw .bnx .gt { margin: 0 5px 0 1px; vertical-align: 0; }
@@ -5261,11 +5265,42 @@
     if (!navigator.onLine) return;
     likelyRwyFetch(l);                                   // (asks only when the TAF wind changed or the guess is 30 min old)
     rideFetch(l);                                        // Ride Outlook (every 10 min)
+    faaFetch(l);                                         // FAA delays (every 5 min)
     if (briefAsked[l.key] && Date.now() - briefAsked[l.key] < 10 * 60000) return;
     briefAsked[l.key] = Date.now();
     var redraw = function () { if (view === 'list') refreshDashNext(); };
     [l.from, l.to].forEach(function (id) { loadNotams(id, redraw); });
     setTimeout(wxAhead, 0);                              // TAFs (redraws the brief when they arrive)
+  }
+  // ---- FAA delays (Dec 22; FaaDelays.gs): ground stops, delay programs, closures and delays at both airports, only when there is
+  //      one. Kept on the phone for the flight; an answer over 45 minutes old isn't shown (a stop may be long over).
+  var FAA_KEY = 'logbookFaa', FAA_OLD_MS = 45 * 60000, faaCache = {}, faaAsked = {};
+  try { faaCache = JSON.parse(localStorage.getItem(FAA_KEY) || '{}') || {}; } catch (e) { faaCache = {}; }
+  function faaFetch(l) {
+    if (!navigator.onLine || !l || l.manual || (faaAsked[l.key] && Date.now() - faaAsked[l.key] < 5 * 60000)) return;
+    faaAsked[l.key] = Date.now();
+    google.script.run.withSuccessHandler(function (res) {
+      if (!res || !res.ok) return;
+      faaCache = {}; faaCache[l.key] = res;                                     // only the next flight's
+      try { localStorage.setItem(FAA_KEY, JSON.stringify(faaCache)); } catch (e) {}
+      if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();
+    }).withFailureHandler(function () {}).getAirportDelays({ from: l.from, to: l.to, depMs: myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l), arrMs: l.endMs + shiftMin(l, 1) * 60000 });
+  }
+  function faaItems(l, which) {
+    var r = faaCache[l.key], now = Date.now();
+    if (!r || !(now - r.at < FAA_OLD_MS)) return [];
+    return ((which === 0 ? r.dep : r.arr) || []).filter(function (x) { return !x.en || x.en > now; });
+  }
+  function faaDur(m) { return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + ('0' + m % 60).slice(-2) + 'm'; }
+  function faaLine(x) {
+    var p = [], T = function (s) { return /^\d{4}$/.test(s || '') ? clock(s) : ''; }, big = x.lv === 'rd' || x.lv === 'am';
+    if (x.k === 'gd') p.push([x.avg ? 'Avg ' + faaDur(x.avg) : '', x.max ? 'Max ' + faaDur(x.max) : ''].filter(Boolean).join(', '));
+    else if (x.k === 'dd' || x.k === 'ad') p.push((x.min && x.max && x.min !== x.max ? (x.max < 60 ? x.min : faaDur(x.min)) + '\u2013' + faaDur(x.max) : faaDur(x.max || x.min || 0)) + (x.tr ? ', ' + vEsc(x.tr) : ''));
+    else if (x.k === 'ps') p.push(T(x.stL) && T(x.enL) ? T(x.stL) + '\u2013' + T(x.enL) : T(x.stL) ? 'After ' + T(x.stL) : T(x.enL) ? 'Until ' + T(x.enL) : '');
+    else if (T(x.enL)) p.push('Until ' + T(x.enL));
+    if (x.rs) p.push(vEsc(x.rs));
+    p = p.filter(Boolean);
+    return '<span class="bfd ' + x.lv + '"' + (big ? ' data-thr="1"' : '') + '><b>' + vEsc(x.nm) + '</b>' + (p.length ? ' \u00B7 ' + p.join(' \u00B7 ') : '') + '</span>';
   }
   function briefAp(l, which) {                         // {cat, catTxt, rwy, wind, notams, nCrit}
     var id = which === 0 ? l.from : l.to, ms = which === 0 ? (myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l)) : l.endMs + shiftMin(l, 1) * 60000;   // weather at the time shown
@@ -5783,12 +5818,14 @@
       if (ifr) flags++;
       if (a.nCrit) flags++;
       if (bw.glyphs.some(function (g) { return g.c === 'TS' || g.c === 'FZRA'; })) flags++;
+      var fd = faaItems(l, which);
+      flags += fd.filter(function (x) { return x.lv === 'rd' || x.lv === 'am'; }).length;      // FAA: a stop, closure, program or big delay is a threat
       // Dec 19: the chip just says NOTAMs: amber = critical ones, green = some (none critical), grey = none at all
       var nt = a.nCrit === null ? '' : '<span class="tp ' + (a.nCrit ? 'am' : a.nAll ? 'ok' : 'nil') + '" data-brnt="' + which + '"' + (a.nCrit ? ' data-thr="1"' : '') + '>NOTAMs' + BRIEF_GO + '</span>';
       var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '"' + (ifr ? ' data-thr="1"' : '') + '>' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
                 a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
       return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
-        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + liveTime(l, which, t) + '</span>' +
+        '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + liveTime(l, which, t) + '</span>' + fd.map(faaLine).join('') +
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
         (bw.glyphs.length ? '<span class="bwx">' + bw.glyphs.map(wxGlyphHtml).join('') + '</span>' : '') + nt + '</span>';
     };
@@ -8189,7 +8226,7 @@
     var API_NAMES = ['getBoot', 'getScheduleLegs', 'getSummaryData', 'refreshFormCache', 'addFlight', 'updateFlightAt', 'deleteFlightAt',
                      'deleteLastFlight', 'getLastFlight', 'getLastFlightForEdit', 'getLoggedFlight', 'setLegSkipped', 'keepLoggedTimes',
                      'calcNight', 'pullFlightData', 'getArrivalWeather', 'getTafs', 'getDatis', 'getNotams', 'getInbound', 'getLikelyRunways', 'getApproachRunways', 'logClientTiming', 'savePushToken',
-                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain', 'setHotelInfo', 'getRideOutlook'];
+                     'getLogbookFlights', 'getFlightAtRow', 'setLegFields', 'setCaptain', 'setHotelInfo', 'getRideOutlook', 'getAirportDelays'];
     function runner() {                                   // same shape as google.script.run
       var ok = null, bad = null, uo;
       var r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { bad = f; return r; },
