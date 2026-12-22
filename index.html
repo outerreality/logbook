@@ -3853,7 +3853,7 @@
   // Departure = the estimated out (the actual out once you've left); arrival = FlightAware's own estimated in, so time made up counts.
   function shiftMin(l, which) {                        // minutes late (+) / early (-); 0 = show the scheduled time
     var d = l && ibData && ibData[l.key], my = d && d.my;
-    if (!my || !my.sOut || my.cancelled || l.cx || l.posted) return 0;
+    if (!my || !my.sOut || my.cancelled || l.cx || (l.posted && l.endMs <= Date.now())) return 0;   // (posted is also true BEFORE a flight, whenever the company has touched a time: FlightAware's delay still counts then)
     var dep = Math.round(((my.aOut || my.eOut || my.sOut) - my.sOut) / 60000);
     if (dep < DELAY_MIN) return 0;
     if (which === 0) return dep;
