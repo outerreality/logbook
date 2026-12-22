@@ -262,6 +262,7 @@
   #infoPanel .fcat.tempo { box-shadow: inset 0 0 0 .75px var(--warn); }   /* a TEMPO/PROB at that time is worse */
   /* folded: only the group(s) for your time, without the FM; open (.full): the whole TAF, your group's FM back */
   #infoPanel .tafrow:not(.full) .tfold, #infoPanel .tafrow:not(.full) .tlab { display: none; }
+  #infoPanel .tmain { position: relative; } #infoPanel .tltx { display: block; } #infoPanel .told { position: absolute; left: 0; right: 0; top: 0; }
   #infoPanel .tlab { display: inline-block; white-space: nowrap; margin-right: 1ch; }
   #infoPanel .gate { font-weight: 400; }        /* regular weight, like the other values */
   /* option: values first, then the small grey label ("22B Departure") */
@@ -3755,31 +3756,29 @@
       .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
   }
   // Dec 22: the TAF row unfolds like Info: the groups around yours open up (or fold away) where they belong while your own
-  // group stays readable, and its FM slides in from the left (and back out).
+  // group stays readable. Its FM comes and goes with a quiet fade of that line in place, the old one out before the new one comes in (sliding it in was too dramatic).
   function tafUnfold(row, open) {
+    var mains = Array.prototype.map.call(row.querySelectorAll('.tmain'), function (el) { return [el, el.getBoundingClientRect().height]; });   // where they are now (part-way if tapped mid-move)
     row.classList.toggle('full', open);
     Array.prototype.forEach.call(row.querySelectorAll('.tfold'), function (el) {
       foldAnim(el, open, function (o) { el.style.display = o ? 'block' : 'none'; }, function () { el.style.display = ''; });
     });
-    Array.prototype.forEach.call(row.querySelectorAll('.tmain'), function (line) {
-      var lab = line.querySelector('.tlab');
+    mains.forEach(function (mn) {
+      var line = mn[0], h0 = mn[1];
+      var txt = line.querySelector('.tltx'), lab = line.querySelector('.tlab'), prev = line._la, op = 0;
       if (!lab || !line.animate) return;
-      var h0 = line.getBoundingClientRect().height, cs = getComputedStyle(lab), prev = line._la, ml = 0, op = 1;
-      lab.style.display = 'inline-block';
-      if (prev) {                                        // tapped mid-move: turn around from where it is
-        ml = parseFloat(cs.marginLeft) || 0; op = +cs.opacity;
-        prev.forEach(function (x) { x.onfinish = null; x.cancel(); });
-      }
-      var out = -(lab.getBoundingClientRect().width + (parseFloat(cs.marginRight) || 0));   // tucked in: takes no room
-      var hOpen = line.getBoundingClientRect().height;
-      lab.style.display = 'none'; var hShut = line.getBoundingClientRect().height; lab.style.display = 'inline-block';
-      if (!prev) { ml = open ? out : 0; op = open ? 0 : 1; h0 = open ? hShut : hOpen; }
-      line.style.overflow = 'hidden';
-      var t = { duration: INFO_MS, easing: INFO_EASE };
-      var a = line.animate([{ height: h0 + 'px' }, { height: (open ? hOpen : hShut) + 'px' }], t);
-      var b = lab.animate([{ marginLeft: ml + 'px', opacity: op }, { marginLeft: (open ? 0 : out) + 'px', opacity: open ? 1 : 0 }], t);
-      line._la = [a, b];
-      a.onfinish = function () { line._la = null; line.style.overflow = ''; lab.style.display = ''; };
+      if (prev) { op = +getComputedStyle(prev.old).opacity; prev.a.forEach(function (x) { x.onfinish = null; x.cancel(); }); prev.old.remove(); }
+      var old = txt.cloneNode(true);                     // the line as it was, fading out on top of the new one
+      old.classList.add('told'); old.setAttribute('aria-hidden', 'true');
+      old.querySelector('.tlab').style.display = open ? 'none' : 'inline-block';
+      var h1 = line.getBoundingClientRect().height;      // (.full is already switched: its new height)
+      line.appendChild(old); line.style.overflow = 'hidden';
+      var a = line.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: INFO_MS, easing: INFO_EASE });
+      var f = { duration: INFO_MS, easing: 'linear', fill: 'both' };
+      var b = txt.animate([{ opacity: op }, { opacity: op, offset: .35 }, { opacity: 1 }], f);
+      var c = old.animate([{ opacity: 1 - op }, { opacity: 0, offset: .35 }, { opacity: 0 }], f);
+      line._la = { a: [a, b, c], old: old };
+      a.onfinish = function () { line._la = null; b.cancel(); old.remove(); line.style.overflow = ''; };
     });
   }
   function tafAirportHtml(id, label, hhmm, ms) {
@@ -3796,7 +3795,7 @@
     taf.groups.forEach(function (g) {
       if (g === at.main) {
         var body = tafBody(g), lab = g.text.slice(0, g.text.length - body.length).trim();   // "FM221700" (the first group: "TAF KSFO 221540Z 2216/2322")
-        flush(); h.push('<div class="taf tmain">' + (lab ? '<span class="tlab">' + vEsc(lab) + '</span>' : '') + wxHi(body) + '</div>');
+        flush(); h.push('<div class="taf tmain"><span class="tltx">' + (lab ? '<span class="tlab">' + vEsc(lab) + '</span>' : '') + wxHi(body) + '</span></div>');
       } else if (at.changes.indexOf(g) >= 0) { flush(); h.push('<div class="taf chg">' + wxHi(g.text) + '</div>'); }
       else run.push('<div class="taf off">' + wxHi(g.text) + '</div>');
     });
