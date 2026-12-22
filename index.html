@@ -3721,6 +3721,12 @@
     var m = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/.exec(at.main.kind === 'BASE' ? tafBody(at.main) : at.main.text);
     return m ? { dir: m[1] === 'VRB' ? null : +m[1], spd: +m[2], gust: m[3] ? +m[3] : null } : null;
   }
+  // Dec 21: the TAF wind 1 to 8 hours after ms (hours past the end of the TAF left out), for the runway guess's trend
+  function tafNextWinds(id, ms) {
+    var out = [];
+    for (var h = 1; h <= 8; h++) { var w = tafWindAt(id, ms + h * 3600000); if (w) out.push({ dir: w.dir, spd: w.spd }); }
+    return out;
+  }
   function likelyRwyRow(l) {
     if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
@@ -3744,8 +3750,8 @@
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
     if (o === null || i === null) return;
     var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
-    var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs);
-    var sig = JSON.stringify([wd, wa, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
+    var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs), nd = tafNextWinds(l.from, depMs), na = tafNextWinds(l.to, arrMs);
+    var sig = JSON.stringify([wd, wa, nd, na, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
     var stale = !g || g.sig !== sig || now - g.at > 30 * 60000;
     if (!stale || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && !g)) return;
     rwyPending[l.key] = true;
@@ -3760,7 +3766,7 @@
       if (atisOpen && atisOpen.l === l) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); }
       if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();      // the brief's runways
     }).withFailureHandler(function () { rwyPending[l.key] = false; })
-      .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, key: l.key }] });
+      .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
   }
   function tafAirportHtml(id, label, hhmm, ms) {
     var c = tafCache[id], taf = c && c.taf, h = ['<div class="tafh"><b>' + vEsc(id) + '</b><span>' + label + ' ' + vEsc(hhmm) + 'Z</span>'];
