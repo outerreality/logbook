@@ -3777,19 +3777,22 @@
     if (infoOpen) likelyRwyFetch(l);
   }
   // asks the server for a fresh guess when the TAF wind changed or it's 30 min old (from Info, and from NOTAMs since Dec 15)
-  function likelyRwyFetch(l) {
-    if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) return;
+  // Dec 23: pull to refresh always asks (force); done = called when the answer is in, or right away when there's nothing to ask.
+  // The guess on the phone stays until a new one arrives.
+  function likelyRwyFetch(l, force, done) {
+    var fin = function () { if (typeof done === 'function') { var f = done; done = null; f(); } };
+    if (!l || l.manual || !l.from || !l.to || l.endMs <= Date.now()) { fin(); return; }
     var o = zuluMinutes(l.out), i = zuluMinutes(l.inn);
-    if (o === null || i === null) return;
+    if (o === null || i === null) { fin(); return; }
     var arrMs = l.endMs, depMs = arrMs - ((i - o + 1440) % 1440) * 60000, now = Date.now();
     var wd = tafWindAt(l.from, depMs), wa = tafWindAt(l.to, arrMs), nd = tafNextWinds(l.from, depMs), na = tafNextWinds(l.to, arrMs);
     var sig = JSON.stringify([wd, wa, nd, na, depMs - now < 3600000, arrMs - now < 3600000]), g = rwyGuess[l.key];
-    var stale = !g || g.sig !== sig || now - g.at > 30 * 60000;
-    if (!stale || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && !g)) return;
+    var stale = force || !g || g.sig !== sig || now - g.at > 30 * 60000;
+    if (!stale || !navigator.onLine || rwyPending[l.key] || (!wd && !wa && depMs - now > 3600000 && (force || !g))) { fin(); return; }
     rwyPending[l.key] = true;
     google.script.run.withSuccessHandler(function (res) {
       rwyPending[l.key] = false;
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) { fin(); return; }
       var pick = function (kind) { return res.items.filter(function (x) { return x.kind === kind; })[0] || { text: '', src: '' }; };
       rwyGuess[l.key] = { at: Date.now(), sig: sig, dep: pick('dep'), land: pick('land') };
       Object.keys(rwyGuess).forEach(function (k) { if (!(rwyGuess[k].at > Date.now() - 3 * 86400000)) delete rwyGuess[k]; });
@@ -3797,7 +3800,8 @@
       if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
       if (atisOpen && atisOpen.l === l) { if (atisOpen.mode === 'notams') renderNotams(); else updateNotamBtn(); }
       if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();      // the brief's runways
-    }).withFailureHandler(function () { rwyPending[l.key] = false; })
+      fin();
+    }).withFailureHandler(function () { rwyPending[l.key] = false; fin(); })
       .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
   }
   // Dec 22: the TAF row unfolds like Info: the groups around yours open up (or fold away) where they belong while your own
@@ -7251,6 +7255,8 @@
         var aid = atisOpen.id;
         loadAtis(aid, function () { atisArrived(aid); one(); }, true);
       }
+      var rl = view === 'full' ? sched.legs[sched.i] : view === 'list' ? sched.legs[nextFlightIndex()] : null;
+      if (rl) { waits++; likelyRwyFetch(rl, true, one); }   // Dec 23: a new runway guess too, not the one kept for 30 minutes
       if (view === 'logbook') { waits++; loadLogbook(one); }
       if (view === 'list' || view === 'summary') {
         waits++;
