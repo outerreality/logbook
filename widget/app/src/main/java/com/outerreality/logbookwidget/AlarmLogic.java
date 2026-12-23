@@ -71,6 +71,18 @@ public final class AlarmLogic {
         return n;
     }
 
+    /**
+     * My own time (or off) for one trip, typed in the logbook app: t.at is already that time. It's my choice, so it may also
+     * move later within the last 12 hours, and it rings again if this trip's alarm already had. An earlier trip that still
+     * has to ring keeps the slot: returns cur itself, and this trip gets its turn with my time later.
+     */
+    public static Slot mine(Slot cur, Slot t, boolean off, long now) {
+        if (cur != null && !t.id.equals(cur.id) && pending(cur, now) && cur.dep <= t.dep) return cur;
+        Slot n = t.copy();
+        n.off = off; n.done = false; n.snooze = 0; n.auto = 0;
+        return n;
+    }
+
     public static Slot van(long at, String sub) {
         Slot s = new Slot();
         s.id = "van"; s.at = at; s.dep = at; s.sub = sub;

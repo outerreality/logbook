@@ -207,6 +207,7 @@
   #infoPanel .vg .hgc { width: 56px; height: auto; min-height: 44px; padding-top: 4px; justify-content: flex-start; line-height: 1; }
   #infoPanel .vg .hgc.vact { color: var(--primary); opacity: 1; }
   #infoPanel .vg .hgc .ampm { font-size: 9px; margin-left: 1px; }
+  #infoPanel .alr .vg { position: static; margin: -5px 0 -5px -10px; }   /* the trip's own Alarm row: the clock where the values go */
   #infoPanel .irow.vanr { margin: 0 -12px; padding: 0 12px; align-items: center; position: relative; border-top: 0; min-height: 46px; }
   #infoPanel .irow.vanr[hidden] { display: none; }
   #infoPanel .irow.vanr::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: var(--line); }
@@ -4033,7 +4034,8 @@
       if (tr && l && tr.dataset.leg === l.key) { capInfoLater = true; return; }
       ae.blur();                                       // another flight: the note saves, then the new one draws
     }
-    if (vanTyping() && l && vanRowEl.dataset.leg === l.key) { vanLater = true; return; }   // typing a van time: same (Dec 23)
+    var vt = vanTyping();
+    if (vt && l && vt.dataset.leg === l.key) { vanLater = true; return; }   // typing a van time: same (Dec 23)
     vanLater = false;
     capInfoLater = false;
     infoPanel.innerHTML = '';
@@ -4083,6 +4085,7 @@
     if (!past) likelyRwyRow(l);
     var stay = l.endMs + 2 * 86400000 > Date.now();     // Dec 19: Hotel / Transport / Layover stay until 2 days after block in (you're at the hotel then)
     var tOut = stay ? info.transportOut : null;            // the van back to the airport, on the first flight after a layover
+    if (info.alarm && info.alarm.dep > Date.now()) { infoRow('Alarm', ['']); infoPanel.lastChild.classList.add('alr'); vanMount(l, infoPanel.lastChild, info.alarm); }   // Dec 23: the first flight of an SFO trip
     if (tOut) { infoRow('Transport', [tOut.transport || ''].concat(tOut.transportPhone ? [phoneLink(tOut.transportPhone)] : [])); vanMount(l, infoPanel.lastChild); }
     var v = stay ? info.layover : null;                    // Dec 15: no Hotel / Transport / Layover on flights that have happened
     if (v) {
@@ -4106,7 +4109,7 @@
   // van twice with nothing typed = cancel. The alarm itself lives in the Logbook Widget app: it's handed over by a link
   // (works offline; needs a tap or Done, so nothing is sent on a timer). Times are the hotel's local time: the last one
   // before the departure, so the date is always right. One van alarm at a time: a new one takes over from any other.
-  var VAN_KEY = 'logbookVan', VAN_BEFORE = 60, vanRowEl = null, vanLater = false;
+  var VAN_KEY = 'logbookVan', VAN_BEFORE = 60, vanLater = false;
   var VAN_CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.8M4.6 3.9 2.4 6.1M19.4 3.9l2.2 2.2"/></svg>';
   var VAN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 17H3.3a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2h11.2c.7 0 1.3.3 1.7.9l3.9 5.2c.3.3.4.8.4 1.2V16a1 1 0 0 1-1 1h-1M8.8 17h6.4M2.3 11.8h18.4M9 6v5.8M15 6v5.8"/><circle cx="6.5" cy="17.2" r="2.1"/><circle cx="17.5" cy="17.2" r="2.1"/></svg>';
   function vanAll() { try { return JSON.parse(localStorage.getItem(VAN_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -4114,7 +4117,7 @@
     Object.keys(all).forEach(function (k) { if (!(all[k].vm > Date.now() - 3 * 86400000)) delete all[k]; });
     try { localStorage.setItem(VAN_KEY, JSON.stringify(all)); } catch (e) {}
   }
-  function vanTyping() { return !!vanRowEl && vanRowEl.contains(document.activeElement); }
+  function vanTyping() { var a = document.activeElement; return a && infoPanel.contains(a) ? a.closest('.vanr') : null; }   // the row being typed in
   function vanDepMs(l) { return Date.parse(l.date + 'T' + l.out + ':00Z'); }
   function vanLocalMin(l, ms) {                              // minutes after midnight at the departure airport
     var a = AIRPORTS[l.from], d = new Date(ms);
@@ -4123,8 +4126,8 @@
       return g('hour') * 60 + g('minute');
     } catch (e) { return d.getHours() * 60 + d.getMinutes(); }
   }
-  function vanMs(l, hhmm) {                                  // '0515' -> the last 05:15 before the departure; 0 = not within 14 hours of it
-    var dep = vanDepMs(l), m = +hhmm.slice(0, 2) * 60 + +hhmm.slice(2), back = ((vanLocalMin(l, dep) - m) % 1440 + 1440) % 1440;
+  function vanMs(l, hhmm, at) {                                  // '0515' -> the last 05:15 before the departure; 0 = not within 14 hours of it
+    var dep = at || vanDepMs(l), m = +hhmm.slice(0, 2) * 60 + +hhmm.slice(2), back = ((vanLocalMin(l, dep) - m) % 1440 + 1440) % 1440;
     return !dep || back > 14 * 60 ? 0 : dep - back * 60000;
   }
   function vanRead(d) {                                      // digits typed -> 'HHMM' or '' ('515' = 05:15)
@@ -4132,8 +4135,8 @@
     return t.length === 4 && +t.slice(0, 2) < 24 && +t.slice(2) < 60 ? t : '';
   }
   function vanLess(hhmm, min) { var m = ((+hhmm.slice(0, 2) * 60 + +hhmm.slice(2) - min) % 1440 + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ('0' + m % 60).slice(-2); }
-  function vanSend(q) {                                      // to the widget app; it says "Van Alarm Set For 04:15" itself
-    var u = 'intent://van?' + q + '#Intent;scheme=logbookwidget;package=com.outerreality.logbookwidget;S.browser_fallback_url=' + encodeURIComponent('https://outerreality.github.io/logbook/widget.html') + ';end';
+  function vanSend(q, host) {                                      // to the widget app; it says "Van Alarm Set For 04:15" itself
+    var u = 'intent://' + (host || 'van') + '?' + q + '#Intent;scheme=logbookwidget;package=com.outerreality.logbookwidget;S.browser_fallback_url=' + encodeURIComponent('https://outerreality.github.io/logbook/widget.html') + ';end';
     if (window.__vanSent) { window.__vanSent.push(u); return; }   // (test bench)
     location.href = u;
   }
@@ -4141,20 +4144,44 @@
     var e = vanAll()[l.key], b = function (f, svg, on, t) { return '<button type="button" class="hgc ' + (on ? 'on' : 'off') + '" data-vg="' + f + '" aria-label="' + (f === 'v' ? 'Van Time' : 'Van Alarm') + '">' + svg + (t ? '<span class="hgv">' + clock(t) + '</span>' : '') + '</button>'; };
     return (e && e.a ? b('a', VAN_CLOCK, true, e.a) : '') + b('v', VAN_SVG, !!e, e && e.v);
   }
-  function vanMount(l, row) {
+  // The trip's own alarm (Dec 23): the Alarm row on the first flight of a trip out of SFO. Set by itself 3 hours before the
+  // scheduled departure; a typed time is kept as so many minutes before it, so it moves with the trip. Tap twice = off for
+  // this trip; twice again = back to 3 hours before. T = info.alarm {id, at, dep, sub} from the schedule.
+  var TRIPAL_KEY = 'logbookTripAlarm';
+  function tripAlAll() { try { return JSON.parse(localStorage.getItem(TRIPAL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function tripAlStore(all) {
+    Object.keys(all).forEach(function (k) { if (!(all[k].dep > Date.now() - 2 * 86400000)) delete all[k]; });
+    try { localStorage.setItem(TRIPAL_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function tripAlNow(l, T) {                                 // {off, ms, t: 'HHMM'}
+    var e = tripAlAll()[T.id] || {}, ms = e.b ? T.dep - e.b * 60000 : T.at, m = vanLocalMin(l, ms);
+    return { off: !!e.off, ms: ms, t: ('0' + Math.floor(m / 60)).slice(-2) + ('0' + m % 60).slice(-2) };
+  }
+  function tripAlSet(l, T, e) {                              // e = {b} my time, {off: 1}, or null (3 hours before)
+    var all = tripAlAll();
+    if (e) { e.dep = T.dep; all[T.id] = e; } else delete all[T.id];
+    tripAlStore(all);
+    var n = tripAlNow(l, T);
+    vanSend('id=' + encodeURIComponent(T.id) + '&dep=' + T.dep + '&b=' + Math.round((T.dep - n.ms) / 60000) + '&a=' + n.t + (n.off ? '&off=1' : '') + '&s=' + encodeURIComponent(T.sub || ''), 'trip');
+  }
+  function tripAlGlyph(l, T) {
+    var n = tripAlNow(l, T);
+    return '<button type="button" class="hgc ' + (n.off ? 'off' : 'on') + '" data-vg="t" aria-label="' + (n.off ? 'Alarm Off' : 'Alarm') + '">' + VAN_CLOCK + (n.off ? '' : '<span class="hgv">' + clock(n.t) + '</span>') + '</button>';
+  }
+  function vanMount(l, row, T) {
     var vg = document.createElement('div'), dr = document.createElement('div'), mode = '', d = '', idle = 0, inp, shown = '';
-    vg.className = 'vg'; row.classList.add('trr'); row.appendChild(vg);
+    vg.className = 'vg'; if (T) row.querySelector('.ival').appendChild(vg); else { row.classList.add('trr'); row.appendChild(vg); }
     dr.className = 'irow vanr'; dr.hidden = true; dr.dataset.leg = l.key;
     dr.innerHTML = '<div class="ilab"></div><div class="ival"><input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off"></div>';
-    infoPanel.appendChild(dr); vanRowEl = dr; inp = dr.querySelector('input');
+    infoPanel.appendChild(dr); inp = dr.querySelector('input');
     var draw = function () {
-      vg.innerHTML = vanGlyphs(l); row.classList.toggle('set', !!vg.querySelector('[data-vg="a"]'));
+      vg.innerHTML = T ? tripAlGlyph(l, T) : vanGlyphs(l); row.classList.toggle('set', !!vg.querySelector('[data-vg="a"]'));
       if (mode) { var g = vg.querySelector('[data-vg="' + mode + '"]'); if (g) g.classList.add('vact'); }
     };
     var wait = function () { clearTimeout(idle); if (!d) idle = setTimeout(function () { inp.blur(); }, 3500); };   // opened by accident
     var start = function (m) {
       mode = m; d = shown = ''; inp.value = ''; inp.classList.remove('bad');
-      var e = vanAll()[l.key], t = e && e[m], lab = m === 'v' ? 'Van Time' : 'Alarm Time';
+      var e = vanAll()[l.key], t = T ? tripAlNow(l, T).t : e && e[m], lab = m === 'v' ? 'Van Time' : 'Alarm Time';
       dr.firstChild.textContent = lab; inp.setAttribute('aria-label', lab); inp.placeholder = t ? t.slice(0, 2) + ':' + t.slice(2) : '00:00';
       draw(); wait();
     };
@@ -4163,8 +4190,9 @@
       foldAnim(dr, false, function (o) { dr.hidden = !o; }, function () { if (vanLater) renderInfo(sched.legs[sched.i]); }, { closeMs: 230 });
     };
     var take = function () {                                 // what was typed, if it makes sense
-      var t = vanRead(d), all = vanAll(), e = all[l.key], ms = t ? vanMs(l, t) : 0;
+      var t = vanRead(d), all = vanAll(), e = all[l.key], ms = t ? vanMs(l, t, T && T.dep) : 0;
       if (!ms) return;
+      if (T) { if (ms > Date.now() && ms < T.dep) tripAlSet(l, T, { b: Math.round((T.dep - ms) / 60000) }); return; }
       if (mode === 'v') {
         var a = vanLess(t, VAN_BEFORE), am = ms - VAN_BEFORE * 60000;
         Object.keys(all).forEach(function (k) { if (k !== l.key && all[k].am > Date.now()) { all[k].a = ''; all[k].am = 0; } });   // (one van alarm at a time)
@@ -4191,6 +4219,10 @@
         return;
       }
       if (m !== mode) { if (d) take(); start(m); return; }   // from the van to its clock, or back
+      if (!d && m === 't') {                                 // twice, nothing typed = off for this trip; again = 3 hours before
+        if (!tripAlNow(l, T).off) tripAlSet(l, T, { off: 1 });
+        else if (T.at > Date.now()) tripAlSet(l, T, null);
+      }
       if (!d && m === 'v') {                                 // the van twice, nothing typed = cancel
         var all = vanAll(), had = all[l.key];
         if (had) { delete all[l.key]; vanStore(all); if (had.am > Date.now()) vanSend('off=1'); }
@@ -4205,8 +4237,8 @@
       else d = v.replace(/\D/g, '');
       d = d.slice(0, 4);
       shown = inp.value = d.length < 3 ? d : d.slice(0, 2) + ':' + d.slice(2); inp.setSelectionRange(shown.length, shown.length);
-      var t = vanRead(d), ms = t && d.length === 4 ? vanMs(l, t) : 1;
-      inp.classList.toggle('bad', d.length === 4 && (!t || !ms || (mode === 'a' && ms <= Date.now())));
+      var t = vanRead(d), ms = t && d.length === 4 ? vanMs(l, t, T && T.dep) : 1;
+      inp.classList.toggle('bad', d.length === 4 && (!t || !ms || (mode !== 'v' && ms <= Date.now()) || (T && ms >= T.dep)));
       wait();
     });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });

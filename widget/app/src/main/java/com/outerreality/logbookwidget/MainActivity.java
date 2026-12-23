@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
             AlarmLogic.Slot s = AlarmSetter.load(this, AlarmSetter.TRIP);
             if (s.at <= System.currentTimeMillis() || s.done) return;
             s.off = !s.off;
-            AlarmSetter.set(this, AlarmSetter.TRIP, s);
+            AlarmSetter.tripOff(this, s);
             showAlarms();
         });
         notes = Ui.button(this, "Let Alarms Show On The Screen", false);

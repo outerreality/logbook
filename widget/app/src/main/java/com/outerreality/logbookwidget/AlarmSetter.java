@@ -97,11 +97,47 @@ final class AlarmSetter {
             if (t != null) {
                 n = new AlarmLogic.Slot();
                 n.id = t.optString("id"); n.at = t.optLong("at"); n.dep = t.optLong("dep"); n.sub = t.optString("sub");
+                JSONObject m = customs(c).optJSONObject(n.id);         // my own time for this trip: the same gap before the departure
+                if (m != null && m.optInt("b") > 0) n.at = n.dep - m.optInt("b") * AlarmLogic.MIN;
             }
             if (TRIP.equals(Ringer.slot())) return;
-            save(c, TRIP, AlarmLogic.trip(load(c, TRIP), n, System.currentTimeMillis()));
+            AlarmLogic.Slot k = AlarmLogic.trip(load(c, TRIP), n, System.currentTimeMillis());
+            if (n != null && n.id.equals(k.id)) { JSONObject m = customs(c).optJSONObject(n.id); k.off = m != null && m.optBoolean("off"); }
+            save(c, TRIP, k);
         } catch (Exception e) { /* keeps what's set */ }
         arm(c);
+    }
+
+    /** What I chose for single trips: {id: {b: minutes before the departure (0 = the usual), off, dep}}. */
+    private static JSONObject customs(Context c) {
+        try { return new JSONObject(Api.prefs(c).getString("trip_mine", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    static synchronized void custom(Context c, String id, int b, boolean off, long dep) {
+        JSONObject all = customs(c), keep = new JSONObject();
+        try {
+            for (java.util.Iterator<String> i = all.keys(); i.hasNext(); ) {
+                String k = i.next();
+                JSONObject o = all.optJSONObject(k);
+                if (o != null && o.optLong("dep") > System.currentTimeMillis() - 2 * AlarmLogic.FAR) keep.put(k, o);
+            }
+            keep.put(id, new JSONObject().put("b", b).put("off", off).put("dep", dep));
+        } catch (Exception e) { return; }
+        Api.prefs(c).edit().putString("trip_mine", keep.toString()).commit();
+    }
+
+    /** Off / on from the widget app: the time stays. */
+    static synchronized void tripOff(Context c, AlarmLogic.Slot s) {
+        JSONObject m = customs(c).optJSONObject(s.id);
+        custom(c, s.id, m == null ? 0 : m.optInt("b"), s.off, s.dep);
+        set(c, TRIP, s);
+    }
+
+    /** The logbook app's Alarm row. */
+    static synchronized void tripMine(Context c, AlarmLogic.Slot t, int b, boolean off) {
+        custom(c, t.id, b, off, t.dep);
+        if (TRIP.equals(Ringer.slot())) return;                       // (it's ringing: Snooze or Stop first)
+        set(c, TRIP, AlarmLogic.mine(load(c, TRIP), t, off, System.currentTimeMillis()));
     }
 
     static synchronized void stop(Context c, String slot) {
