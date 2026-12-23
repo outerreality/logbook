@@ -1213,6 +1213,7 @@
   #atisPanel .nl .nrw.none { display: none; }
   #atisPanel .nl .ntx { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.35; }
   #atisPanel .nl.hot .ntx { font-weight: 600; }
+  #atisPanel .nl.hot .nrw.none + .ntx { color: var(--warn); }   /* Dec 23: a critical line with no runway box (my departure / arrival, airport closed) */
   #atisPanel .nl .nwhen { display: block; font: 600 12px Inter, system-ui, sans-serif; color: var(--text); margin-bottom: 6px; }   /* in force when (shown when the line is open) */
   #atisPanel .nl .nraw { display: none; margin: 8px 0 2px; padding: 8px 10px; border-radius: 8px; background: var(--field); border: 1px solid var(--line);
                          font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
@@ -3794,7 +3795,7 @@
       rwyPending[l.key] = false;
       if (!res || !res.ok) { fin(); return; }
       var pick = function (kind) { return res.items.filter(function (x) { return x.kind === kind; })[0] || { text: '', src: '' }; };
-      rwyGuess[l.key] = { at: Date.now(), sig: sig, dep: pick('dep'), land: pick('land') };
+      rwyGuess[l.key] = { at: Date.now(), sig: sig, dep: pick('dep'), land: pick('land'), rt: res.rt || (g && g.rt) || null };
       Object.keys(rwyGuess).forEach(function (k) { if (!(rwyGuess[k].at > Date.now() - 3 * 86400000)) delete rwyGuess[k]; });
       try { localStorage.setItem(RWY_KEY, JSON.stringify(rwyGuess)); } catch (e) {}
       if (sched.legs[sched.i] === l && infoOpen) renderInfo(l);
@@ -3802,7 +3803,7 @@
       if (view === 'list' && typeof refreshDashNext === 'function') refreshDashNext();      // the brief's runways
       fin();
     }).withFailureHandler(function () { rwyPending[l.key] = false; fin(); })
-      .getLikelyRunways({ items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
+      .getLikelyRunways({ flt: l.flt, items: [{ id: l.from, kind: 'dep', ms: depMs, wind: wd, next: nd, key: l.key }, { id: l.to, kind: 'land', ms: arrMs, wind: wa, next: na, key: l.key }] });
   }
   // Dec 22: the TAF row unfolds like Info: the groups around yours open up (or fold away) where they belong while your own
   // group stays readable. Its FM comes and goes with a quiet fade of that line in place, the old one out before the new one comes in (sliding it in was too dramatic).
@@ -8417,7 +8418,50 @@
            '<span class="ntx">' + vEsc(m.t) + '</span></span>' +
            '<span class="nraw">' + (when ? '<span class="nwhen">' + vEsc(when) + '</span>' : '') + vEsc(raws.join('\n\n')) + '</span></button>';
   }
-  // what the view shows: {w, inUse, mine:[...], other:[...], procs:[...], ad:[...], hidden:[...], count}
+  // ---- Dec 23: what matters for this part of the flight ----
+  // Landing-only items at the departure airport and takeoff-only items at the arrival airport: folded, never counted.
+  function notamPhase(n, which) {
+    if (which === 0) return n.k === 'appr' || (n.k === 'rwy' && /^(ILS|LOC|LDA|SDF)\b|Glideslope|Localizer|Approach Lights|PAPI|VASI|REIL|Touchdown Zone|Closed To Landings|LAHSO|No Landing Distance|Shortened LDA/.test(n.t));
+    return n.k === 'rwy' && /Closed To Takeoffs/.test(n.t);
+  }
+  // My departure / arrival from the route: filed (FlightAware), else the last one filed for this flight. {code, root, num, filed, toks} or
+  // null = no route known. code '' = a route with no procedure on this end.
+  function myProc(l, which) {
+    var d = ibData[l.key], g = rwyGuess[l.key], filed = !!(d && d.my && d.my.route), r = filed ? d.my.route : g && g.rt && g.rt.r;
+    if (!r) return null;
+    if (!filed && g.rt.f) filed = true;
+    var ap = {}; [l.from, l.to].forEach(function (a) { ap[a] = ap[String(a).slice(1)] = 1; });
+    var t = String(r).toUpperCase().trim().split(/\s+/).map(function (x) { return x.split('/')[0]; }).filter(function (x) { return x && x !== 'DCT' && !ap[x]; });
+    var ok = function (x) { return /^[A-Z]{3,6}\d[A-Z]?$/.test(x || ''); }, c = which === 0 ? t[0] : t[t.length - 1];
+    if (t.length === 1 && ok(c)) c = '';                      // one word: can't tell which end it's for
+    if (!ok(c)) return { code: '', filed: filed, toks: t };
+    var m = /^([A-Z]+)(\d)/.exec(c);
+    return { code: c, root: m[1], num: +m[2], filed: filed, toks: t };
+  }
+  var PROC_NUM = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9 };
+  // Is this SID / STAR NOTAM about mine? A named-fix procedure by its name, whatever its number (AMEEE1 = AMEEE ONE). One named after a
+  // VOR is filed by the VOR's letters (GMN7 = GORMAN SEVEN), so there the number decides: rather one too many than mine left out.
+  function procMine(n, p) {
+    if (!p || !p.code) return false;
+    var re = /([A-Z][A-Z' ]*?) (ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE) (?:DEPARTURE|ARRIVAL)/g, T = String(n.raw || '').toUpperCase().replace(/\s+/g, ' '), m, any = false;
+    while ((m = re.exec(T))) {
+      any = true;
+      var nm = m[1].trim(), last = nm.split(' ').pop();
+      if (p.root.length > 3 ? nm.replace(/ /g, '') === p.root || last === p.root : PROC_NUM[m[2]] === p.num) return true;
+    }
+    return !any && !/^ODP|DIVERSE VECTOR|OBSTACLE/.test(T);    // no name in it: could be mine
+  }
+  // -> 0 folded, 1 shown, 2 shown in amber (filed, Not Authorized, for a runway I could use)
+  function procRank(n, p, inUse) {
+    if (n.lo) return 0;
+    if (!p) return 1;                                          // no route yet: every change that matters, as before
+    if (!procMine(n, p)) return 0;
+    var tr = /(?:^|· )([A-Za-z]{5}) Transition NA/.exec(n.t);  // a transition that isn't on my route
+    if (tr && p.toks.indexOf(tr[1].toUpperCase()) < 0) return 0;
+    var rw = !n.r.length || !inUse.length || n.r.some(function (r) { return rwyInUse(r, inUse); });
+    return / · Not Authorized$/.test(n.t) && p.filed && rw ? 2 : 1;
+  }
+  // what the view shows: {w, inUse, mine:[...], other:[...], phase:[...], procs:[...], ad:[...], hidden:[...], count}
   function notamView(o) {
     var c = notamCache[o.id], d = c && c.data;
     if (!d) return null;
@@ -8450,20 +8494,21 @@
       return true;
     });
     var byRwy = function (a, b) { return rwySortKey(a.r) < rwySortKey(b.r) ? -1 : rwySortKey(a.r) > rwySortKey(b.r) ? 1 : notamRank(a.list[0]) - notamRank(b.list[0]); };
-    var rwyItems = notamMerge(items.filter(function (n) { return n.k === 'rwy' || n.k === 'appr'; }).map(function (n) { return apprMark(n, o, inUse); }));
+    var rwyItems = notamMerge(items.filter(function (n) { return (n.k === 'rwy' || n.k === 'appr') && !notamPhase(n, o.which); }).map(function (n) { return apprMark(n, o, inUse); }));
+    var phase = notamMerge(items.filter(function (n) { return notamPhase(n, o.which); })).sort(byRwy);
     var mine = [], other = [];
     rwyItems.forEach(function (m) { (inUse.length && m.r.some(function (r) { return rwyInUse(r, inUse); }) ? mine : other).push(m); });
     mine.sort(byRwy); other.sort(byRwy);
 
-    var procsAll = notamMerge(items.filter(function (n) { return n.k === 'sid' || n.k === 'star'; }));
-    procsAll.sort(function (a, b) { var x = a.r.some(function (r) { return rwyInUse(r, inUse); }), y = b.r.some(function (r) { return rwyInUse(r, inUse); }); return (y ? 1 : 0) - (x ? 1 : 0); });
-    var procs = procsAll.filter(function (m) { return !m.list[0].lo; });           // major: not authorized, route, fixes, altitudes...
-    var procsLo = procsAll.filter(function (m) { return m.list[0].lo; });          // takeoff minimums, obstacle departures: folded
+    var my = myProc(o.l, o.which), pItems = [[], [], []], byUse = function (a, b) { var x = a.r.some(function (r) { return rwyInUse(r, inUse); }), y = b.r.some(function (r) { return rwyInUse(r, inUse); }); return (y ? 1 : 0) - (x ? 1 : 0); };
+    items.forEach(function (n) { if (n.k === 'sid' || n.k === 'star') pItems[procRank(n, my, inUse)].push(n); });   // (sorted before they're merged)
+    var procsHot = notamMerge(pItems[2]).sort(byUse), procs = procsHot.concat(notamMerge(pItems[1]).sort(byUse));      // mine (all that matter when there's no route yet)
+    var procsLo = notamMerge(pItems[0]).sort(byUse);                                // everyone else's, MEA / MOCA, GPS, takeoff minimums, obstacle departures: folded
     var ad = notamMerge(items.filter(function (n) { return n.k === 'ad'; }));
     var hidden = d.hidden.filter(function (n) { return notamActive(n, w); });
     return { w: w, inUse: inUse, picked: Array.isArray(pick), fromAtis: fromAtis, atisRwys: atisRwys, likelyRwys: likelyRwys, follow: follow, auto: auto, near: near,
              runways: notamRunwayEnds(d, items, atisRwys.concat(likelyRwys)),
-             mine: mine, other: other, procs: procs, procsLo: procsLo, ad: ad, hidden: hidden,
+             mine: mine, other: other, phase: phase, my: my, procs: procs, procsHot: procsHot, procsLo: procsLo, ad: ad, hidden: hidden,
              count: (inUse.length ? mine.length : mine.length + other.length) + ad.length + procs.length, at: c.at };
   }
   // ----- the runway picker (tap "Runways In Use"): pick runways yourself, e.g. when the airport flips and the phone has
@@ -8499,7 +8544,7 @@
   }
   function notamBarHtml() { return atisStripHtml('atis', false); }
   function notamCritCount(v) {                        // the amber (critical) NOTAMs a page shows up front (the badge, the brief)
-    return (v.inUse.length ? v.mine : v.other).filter(notamHot).length + v.ad.filter(function (m) { return /Closed/.test(m.t); }).length;
+    return (v.inUse.length ? v.mine : v.other).filter(notamHot).length + v.ad.filter(function (m) { return /Closed/.test(m.t); }).length + v.procsHot.length;
   }
   function updateNotamBtn() {
     var b = atisPanel.querySelector('.aseg .ncount');
@@ -8555,7 +8600,7 @@
         }).join('') + pad + '</div>');
       }
       rwySec('', v.inUse.length ? v.mine : v.other);
-      if (v.procs.length) sec(o.which === 0 ? 'Departure Procedures' : 'Arrival Procedures', v.procs);
+      if (v.procs.length) sec((o.which === 0 ? 'Departure' : 'Arrival') + (v.my ? ' \u00B7 ' + vEsc(v.my.code) + (v.my.filed ? '' : ' (Last Filed)') : ' Procedures'), v.procs, function (m) { return v.procsHot.indexOf(m) >= 0; });
       if (v.ad.length) sec('Airport', v.ad, function (m) { return /Closed/.test(m.t); });
       if (v.inUse.length && v.other.length) {
         var closures = v.other.filter(function (m) { return notamHotRank(m) === 0; }).length;
@@ -8563,6 +8608,9 @@
                (closures ? '<span class="ntag">' + closures + (closures === 1 ? ' Closure' : ' Closures') + '</span>' : '') + '</span>' + CHEV_SVG + '</button><div class="nlist">');
         h.push(notamGroupsHtml(v.other, v.w));
         h.push('</div>');
+      }
+      if (v.phase.length) {                                 // Dec 23: approaches, ILS... at the departure airport; takeoff-only at the arrival
+        h.push('<button type="button" class="nfold" data-nt="fold"><span class="nft">' + (o.which === 0 ? 'Landing Only' : 'Takeoff Only') + ' \u00B7 ' + v.phase.length + '</span>' + CHEV_SVG + '</button><div class="nlist">' + notamGroupsHtml(v.phase, v.w) + '</div>');
       }
       if (v.procsLo.length) {
         h.push('<button type="button" class="nfold" data-nt="fold"><span class="nft">Other Procedures \u00B7 ' + v.procsLo.length + '</span>' + CHEV_SVG + '</button><div class="nlist">');
