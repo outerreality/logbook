@@ -1118,6 +1118,13 @@
   #atisPanel .rmpk:has(.rm2) .rmn { grid-row: 1 / span 2; }
   #atisPanel .rmpk button.pressed:not(:disabled) { transform: none; } #atisPanel .rmpk button.pressed:not(:disabled) > * { transform: scale(.955); }
   #atisPanel .rmn svg { width: 26px; height: 26px; } #atisPanel .rmn path { fill: #98A1B0; } #atisPanel .rmn text { font: 600 8px Inter, system-ui, sans-serif; fill: #E8EBF0; }
+  /* Dec 23: my own wind (airplane mode): the Wind row edits like Actual Instrument on the flight card; the grid then lists every runway */
+  #atisPanel .mywr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
+  #atisPanel .mywr input { flex: none; width: 9.5em; height: 50px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; text-align: right;
+    font: 600 20.5px Inter, system-ui, sans-serif; color: var(--text); font-variant-numeric: tabular-nums; caret-color: var(--primary); }
+  #atisPanel .mywr input::placeholder { color: var(--muted); opacity: .55; }
+  #atisPanel .mywr input.bad { color: var(--warn); }
+  #atisPanel .rmall .rmcs { display: grid; grid-template-columns: repeat(var(--n), 1fr); }
   #atisPanel .rmft { padding: 0 16px 6px; font-size: 13.5px; line-height: 20px; color: var(--muted); } #atisPanel .rmft:not(:has(.rmnote)):not(:has(b)) { display: none; }
   #atisPanel .rmnote + .rmx:not(:empty)::before { content: ' \00B7 '; }
   #atisPanel .rmx b { color: #F0625F; font-weight: 600; }
@@ -7124,6 +7131,12 @@
   }
   // the strip shows which one you're reading: "D-ATIS  W 17:53Z"; amber once it's over 75 minutes old (they come out hourly),
   // with the date from the day before
+  function atisIssued(c, landing) {                        // when it was issued (ms), 0 = unknown
+    var pk = atisPick(c, landing), p = pk ? parseAtis(pk.text) : c.metar ? parseAtis(c.metar.raw) : null;
+    if (!p || !p.time) return 0;
+    var d = new Date(c.at), ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +p.time.slice(0, 2), +p.time.slice(3, 5));
+    return ms > c.at + 30 * 60000 ? ms - 86400000 : ms;   // (issued before midnight Z, fetched after)
+  }
   function atisTag() {
     var o = atisOpen, c = o && atisCache[o.id];
     if (!c || !c.ok) return '';
@@ -7377,14 +7390,68 @@
     });
     return out;
   }
+  // ---- Dec 23: my own wind, for airplane mode. Tap the Wind row and type the digits as the ATIS gives them: 28018 or
+  // 2801825 (gust). 00000 = calm, 000 + a speed = variable. Tap the row twice = back to the D-ATIS wind.
+  // Magnetic, like an ATIS. Kept per airport for 3 hours, or until a D-ATIS issued after it arrives.
+  var MYW_KEY = 'logbookMyWind', MYW_MS = 3 * 3600000;
+  function mywAll() { try { return JSON.parse(localStorage.getItem(MYW_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function mywGet(id) {
+    var w = mywAll()[id], c = atisCache[id];
+    if (!w || !(Date.now() - w.at < MYW_MS) || w.at > Date.now() + 60000) return null;
+    if (c && c.ok && [0, 1].some(function (s) { return atisIssued(c, s === 1) > w.at; })) return null;
+    return w;
+  }
+  function mywSet(id, w) {
+    var all = mywAll();
+    Object.keys(all).forEach(function (k) { if (!(Date.now() - all[k].at < MYW_MS)) delete all[k]; });
+    if (w) all[id] = { dir: w.dir, spd: w.spd, gust: w.gust, at: Date.now() }; else delete all[id];
+    try { localStorage.setItem(MYW_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function mywRead(t) {                                     // '28018', '2801825' -> {dir, spd, gust}; null = not a wind (yet)
+    var d = String(t || '').replace(/\D/g, ''), dir = +d.slice(0, 3), spd = +d.slice(3, 5), g = d.length === 7 ? +d.slice(5) : null;
+    if (d.length < 5 || dir > 360 || (g !== null && g <= spd)) return null;
+    return { dir: dir === 0 ? (spd ? null : 0) : dir, spd: spd, gust: g };
+  }
+  function windText(w) {                                    // as the Conditions card shows it
+    return !w ? '—' : w.spd === 0 ? 'Calm' : (w.dir === null ? 'Variable' : ('00' + w.dir).slice(-3) + '°') + (w.spd ? ' ' + w.spd + (w.gust ? 'G' + w.gust : '') + ' KT' : '');
+  }
+  function mywType(d) {                                     // the same, while I'm typing: '310' 310°, '31018' 310° 18 KT, '310182' 310° 18G2 KT
+    if (d.length < 3) return d;
+    var w = mywRead(d.slice(0, 5));
+    if (w && (d.length === 5 || !w.spd)) return windText(w);
+    return d.slice(0, 3) + '°' + (d.length < 4 ? '' : ' ' + (d.length > 4 ? +d.slice(3, 5) : d[3]) + (d.length > 5 ? 'G' + d.slice(5) : '') + (d.length > 4 ? ' KT' : ''));
+  }
+  // every runway at the airport by number, parallels together: [{t: '28L/R', e: ['28L', '28R']}]
+  function rmGroups(id) {
+    var g = {};
+    (RWY_MAP[id] || []).slice(1).forEach(function (r) { [r[0], r[3]].forEach(function (e) { var n = parseInt(e, 10); (g[n] = g[n] || []).push(e); }); });
+    return Object.keys(g).map(Number).sort(function (a, b) { return a - b; }).map(function (n) {
+      var e = g[n].sort(function (a, b) { return 'LCR'.indexOf(a.slice(-1)) - 'LCR'.indexOf(b.slice(-1)); });
+      return { t: n + e.map(function (x) { return x.slice(String(n).length); }).join('/'), e: e };
+    });
+  }
+  function mywDiagram(o, land, dep, wind, tru) {                       // the diagram with my wind; land / dep = the D-ATIS runways, when they're recent
+    var w = mywGet(o.id);
+    return rmHtml({ id: o.id, landing: o.which === 1, land: land || [], dep: dep || [], my: true, wind: w || wind || null, trueWind: !w && !!tru });
+  }
   // m: {id, land:[...], dep:[...], landing (my side), wind, trueWind (METAR), label, note, onSel}. '' when it can't be drawn.
   function rmHtml(m) {
     var map = RWY_MAP[m.id], mine = m.landing ? m.land : m.dep, oth = m.landing ? m.dep : m.land;
-    if (!map || !mine.length) { rmCur = null; return ''; }
+    if (!map || (!mine.length && !m.my)) { rmCur = null; return ''; }
     var btn = function (land) { return function (n) { return '<button type="button" class="rmr" data-rm="' + vEsc(n) + '" data-side="' + (land ? 'l' : 'd') + '" style="color:' + (land ? RM_G : RM_V) + '"><span>' + vEsc(n) + '</span></button>'; }; };
     rmCur = m;
     var row = function (c, t, list, land) { return '<div class="' + c + '"><span class="rmlb">' + t + '</span><div class="rmcs">' + list.map(btn(land)).join('') + '</div></div>'; };
-    return '<div class="arwy rmcard"><div class="rmpk">' + row('rm1', m.label || (m.landing ? 'Landing' : 'Departing'), mine, m.landing) + (oth.length ? row('rm2', m.landing ? 'Departing' : 'Landing', oth, !m.landing) : '') +
+    var top;
+    if (m.my) {
+      var gs = m.groups = rmGroups(m.id);
+      gs.forEach(function (g) { g.l = g.e.filter(function (e) { return m.land.indexOf(e) >= 0; }); g.d = g.e.filter(function (e) { return m.dep.indexOf(e) >= 0; }); g.n = (m.landing ? g.l[0] || g.d[0] : g.d[0] || g.l[0]) || g.e[0]; });
+      top = function () {
+        return '<div class="rm1 rmall"><span class="rmlb">Runway</span><div class="rmcs" style="--n:' + (gs.length <= 8 ? Math.ceil(gs.length / 2) : 4) + '">' + gs.map(function (g) {
+            var c = g.l.length && (m.landing || !g.d.length) ? RM_G : g.d.length ? RM_V : '#C8CED8';
+            return '<button type="button" class="rmr" data-rm="' + vEsc(g.n) + '" data-side="a" style="color:' + c + '"><span>' + vEsc(g.t) + '</span></button>'; }).join('') + '</div></div>';
+      };
+    } else top = function () { return row('rm1', m.label || (m.landing ? 'Landing' : 'Departing'), mine, m.landing) + (oth.length ? row('rm2', m.landing ? 'Departing' : 'Landing', oth, !m.landing) : ''); };
+    return '<div class="arwy rmcard"><div class="rmpk">' + top() +
            '<button type="button" class="rmn" data-rm="" aria-label="North Up"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g><path d="M0-3 4 9 0 6-4 9Z"/><text y="-5" text-anchor="middle">N</text></g></svg></button></div>' +
            '<div class="rmft">' + (m.note ? '<span class="rmnote">' + m.note + '</span>' : '') + '<span class="rmx"></span></div>' +
            '<svg class="rmsvg" role="img" aria-label="' + vEsc(m.id) + ' Runways"></svg></div>';
@@ -7401,6 +7468,7 @@
   }
   // after the card is in the page: work out the views, draw, and listen for taps
   function rmMount(o) {
+    rmLive = null;
     var m = rmCur, card = atisPanel.querySelector('.rmcard');
     if (!m || !card) return;
     var map = RWY_MAP[m.id], svg = card.querySelector('.rmsvg'), needle = card.querySelector('.rmn g'), btns = [].slice.call(card.querySelectorAll('.rmr'));
@@ -7414,8 +7482,13 @@
       for (var i = 0; i < rs.length; i++) { var s = rs[i].n.indexOf(n); if (s < 0) continue; var a = rs[i].q[s], b = rs[i].q[1 - s]; return Math.atan2(b[0] - a[0], a[1] - b[1]) / RM_Z; }
       return 0;
     };
-    var W = 350, H = rs.length > 5 ? 340 : 250, wind = m.wind, blow = wind && wind.dir !== null && wind.spd > 0;
-    var wt = blow ? wind.dir + (m.trueWind ? 0 : map[0]) : 0;    // the wind, true (an ATIS gives magnetic)
+    var W = 350, H = rs.length > 5 ? 340 : 250, wind, blow, wt;
+    var useWind = function (w) {
+      wind = w; blow = wind && wind.dir !== null && wind.spd > 0;
+      wt = blow ? wind.dir + (m.trueWind ? 0 : map[0]) : 0;      // the wind, true (an ATIS gives magnetic, and so do I)
+    };
+    useWind(m.wind);
+    var allEnds = []; rs.forEach(function (r) { allEnds.push(r.n[0], r.n[1]); });
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.innerHTML = '<g></g><g></g><g></g>';                     // the runways, their numbers, the wind (each fades on its own)
     var gRwy = svg.childNodes[0], gNum = svg.childNodes[1], gWind = svg.childNodes[2];
@@ -7423,7 +7496,7 @@
       var h = n ? hdgOf(n) : 0, c = Math.cos(h * RM_Z), s = Math.sin(h * RM_Z), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       rs.forEach(function (r) { r.q.forEach(function (p) { var x = p[0] * c + p[1] * s, y = p[1] * c - p[0] * s; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); });
       var v = { n: n, side: side, h: h, f: [] };
-      if (n) v.f = (side === 'l' ? m.land : m.dep).filter(function (o2) { return Math.cos((hdgOf(o2) - h) * RM_Z) >= Math.cos(10.01 * RM_Z); });
+      if (n) v.f = (side === 'a' ? allEnds : side === 'l' ? m.land : m.dep).filter(function (o2) { return Math.cos((hdgOf(o2) - h) * RM_Z) >= Math.cos(10.01 * RM_Z); });
       if (n && blow) v.w = windParts(wt, wind.spd, n, h), v.g = wind.gust ? windParts(wt, wind.gust, n, h) : null;
       v.rt = !n || !v.w || v.w.cross >= 0;
       var bx = !n ? [30, 258] : v.rt ? [30, 240] : [110, 320], by = [n ? 84 : 26, H - 24];
@@ -7450,7 +7523,7 @@
         if (on || r.x) o2.push(seg(t.a, t.b, 'var(--surface)', 10));
         o2.push('<g opacity="' + t.o.toFixed(2) + '">');
         if (on && r.l && r.d) o2.push(seg(t.a, at(.5), RM_G, 6) + seg(at(.5), t.b, RM_V, 6));
-        else o2.push(seg(t.a, t.b, r.x ? RM_X : r.l ? RM_G : r.d ? RM_V : RM_D, 6));
+        else o2.push(seg(t.a, t.b, r.x ? RM_X : r.l ? RM_G : r.d ? RM_V : m.my ? '#7E889A' : RM_D, 6));
         if (on) {
           var len = Math.hypot(t.b[0] - t.a[0], t.b[1] - t.a[1]), q = at(Math.min(16 / Math.max(len, 1), .3));
           o2.push('<path d="M-2-2.4 1 0-2 2.4" transform="translate(' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ') rotate(' + (Math.atan2(t.b[1] - t.a[1], t.b[0] - t.a[0]) / RM_Z).toFixed(1) + ')" stroke="#0F1217" stroke-width="1.6"/>');
@@ -7538,8 +7611,8 @@
       out.push(arrow((v.rt ? 310 : 40) + 20 * Math.sin(a), 60 - 20 * Math.cos(a), 40, g, '#5A6170'));
       return out;
     }
-    function go(n, side, now) {
-      if (sel && sel.n === n && sel.side === side && !now) return;
+    function go(n, side, now, again) {
+      if (sel && sel.n === n && sel.side === side && !now && !again) return;
       var v = sel = view(n, side), ops = rs.map(function (r) { return foc(v, r); });
       o.rsel = { n: n, side: side };
       btns.forEach(function (b) {
@@ -7564,6 +7637,7 @@
         raf = requestAnimationFrame(step);
       })();
     }
+    rmLive = function (w, tru) { m.trueWind = tru; useWind(m.wind = w); go(sel ? sel.n : '', sel ? sel.side : '', false, true); };   // (my wind, as I type it)
     card.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-rm]');
       if (!b) return;
@@ -7576,13 +7650,67 @@
     // how it opens: what's showing (a refresh), else the way I last left it: a runway up (my first one) or north up
     var mySide = m.landing ? 'l' : 'd', mine = m.landing ? m.land : m.dep, was = o.rsel, up = false;
     try { up = localStorage.getItem(RM_UP_KEY) === '1'; } catch (x2) {}
+    if (m.my) {                                                   // (a runway that was up stays up; else mine, else the one most into my wind)
+      var gOf = function (n) { return m.groups.filter(function (g) { return g.e.indexOf(n) >= 0; })[0]; }, g0 = was && was.n ? gOf(was.n) : null;
+      if (!was && up && blow) {
+        g0 = mine[0] ? gOf(mine[0]) : m.groups.slice().sort(function (a, b) { return Math.cos((wt - hdgOf(b.n)) * RM_Z) - Math.cos((wt - hdgOf(a.n)) * RM_Z); })[0];
+      }
+      if (g0) go(g0.n, 'a', true); else go('', '', true);
+      return;
+    }
+    if (was && was.side === 'a') was = was.n ? { n: was.n, side: m.landing === (m.land.indexOf(was.n) >= 0) ? (m.landing ? 'l' : 'd') : (m.landing ? 'd' : 'l') } : was;   // back from my wind
     if (was && was.n && (was.side === 'l' ? m.land : m.dep).indexOf(was.n) < 0) was = null;     // that runway isn't in use any more
     if (was) go(was.n, was.side, true); else if (up) go(mine[0], mySide, true); else go('', '', true);
+  }
+  var rmLive = null, MYW_IDLE_MS = 3500;
+  function mywTyping() { var i = atisPanel.querySelector('.mywr input'); return !!i && document.activeElement === i; }
+  function mywMount(o, base, tru) {                            // base = the D-ATIS (or METAR) wind, null when there's none
+    var row = atisPanel.querySelector('.mywr');
+    if (!row) return;
+    var i = row.querySelector('input'), lab = row.querySelector('span'), id = o.id, set = mywGet(id), d = '', w = null, shown = '', idle = 0, wasOpen = false, off = false;
+    var wait = function () {                                     // (half a wind typed: it stays open until I finish or tap outside)
+      clearTimeout(idle); if (!d || w) idle = setTimeout(function () { i.blur(); }, MYW_IDLE_MS);
+    };
+    i.addEventListener('focus', function () {
+      d = ''; w = null; off = false; shown = i.value = ''; i.placeholder = windText(set || base); lab.textContent = 'My Wind'; wait();
+    });
+    i.addEventListener('input', function () {
+      var v = i.value, all = v.replace(/\D/g, '');
+      if (v.indexOf(shown) === 0) d += v.slice(shown.length).replace(/\D/g, '');       // typed on the end
+      else if (v.length < shown.length) d = v ? d.slice(0, -1) : '';                     // backspace = the last digit, past the ° and KT
+      else d = all;
+      d = d.slice(0, /^00000/.test(d) ? 5 : 7);
+      w = mywRead(d.length === 6 ? d.slice(0, 5) : d);
+      i.classList.toggle('bad', d.length >= 3 && +d.slice(0, 3) > 360 || d.length === 7 && !w);
+      shown = i.value = mywType(d); i.setSelectionRange(shown.length, shown.length);
+      if (rmLive) { if (w) rmLive(w, false); else rmLive(set || base, !set && tru); }
+      wait();
+    });
+    i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+    i.addEventListener('blur', function () {
+      clearTimeout(idle); i.classList.remove('bad');
+      if (off) mywSet(id, null); else if (w) mywSet(id, w);
+      var now = mywGet(id);
+      lab.textContent = now ? 'My Wind' : 'Wind'; i.value = windText(now || base);
+      if (off || w || o.late) setTimeout(function () {            // (after the tap that closed it has landed)
+        if (atisOpen !== o || o.mode !== 'atis' || mywTyping()) return;
+        o.late = false; renderAtis();
+      }, off ? 0 : 350);
+    });
+    // the second tap with nothing typed: back to the D-ATIS wind
+    row.addEventListener('pointerdown', function () { wasOpen = mywTyping(); });
+    row.addEventListener('mousedown', function (e) { if (e.target !== i && mywTyping()) e.preventDefault(); });   // (tapping the label doesn't close it first)
+    row.addEventListener('click', function (e) {
+      if (!wasOpen) { if (!mywTyping()) i.focus(); return; }
+      e.preventDefault(); wasOpen = false;
+      if (d) i.setSelectionRange(i.value.length, i.value.length); else { off = true; i.blur(); }
+    });
   }
   // the NOTAMs arrived after the diagram was drawn: redraw it only if the closures changed
   function rmNotams() {
     var o = atisOpen, card = atisPanel.querySelector('.rmcard');
     if (!o || o.mode !== 'atis' || !card || !rmCur) return;
+    if (mywTyping()) { o.late = true; return; }
     var key = Object.keys(rmClosed(o)).sort().join();
     if (key === (o.rmX || '')) return;
     o.rmX = key;
@@ -7603,13 +7731,15 @@
   }
   function atisHtml(id, a, landing, metar) {
     rmCur = null;
-    if (metar) return metarHtml(id, a, landing, metar);
+    var my = RWY_MAP[id] && atisOpen && mywGet(id);   // Dec 23: my own wind
+    if (metar) return metarHtml(id, a, landing, metar, my);
     var rwys = landing ? a.land : a.dep;
     if (!rwys.length) rwys = landing ? a.dep : a.land;                 // one list for both
     var rwy = rwys[0] || '', h = [];
     // Dec 21: the runway diagram; the old picture only where the airport or its runway isn't on the map
     var oth = (landing ? a.land : a.dep).length ? (landing ? a.dep : a.land) : [], mineM = rmNames(id, rwys), othM = rmNames(id, oth.length ? oth : (a.other || []));
     var dia = rmHtml({ id: id, landing: landing, land: landing ? mineM : othM, dep: landing ? othM : mineM, wind: a.wind });
+    if (my) dia = mywDiagram(atisOpen, atisOpen.rwysOld ? [] : landing ? mineM : othM, atisOpen.rwysOld ? [] : landing ? othM : mineM, a.wind);
     if (dia) h.push(dia);
     else if (rwy) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (landing ? 'Landing' : 'Departing') + '</span> <b>Runway ' + vEsc(rwy) + '</b>' +
@@ -7627,11 +7757,12 @@
     h.push('<div class="acc"><div class="ach">Full ATIS</div><div class="atext">' + atisColorText(a.text) + '</div></div>');
     return h.join('');
   }
-  function metarHtml(id, a, landing, metar) {
+  function metarHtml(id, a, landing, metar, my) {
     var fav = favoredRunway(metar.runways, a.wind), h = [];
     var favM = fav ? rmNames(id, [fav.name]) : [];               // Dec 21: the diagram here too (METAR wind is true)
     var dia = favM.length ? rmHtml({ id: id, landing: landing, land: landing ? favM : [], dep: landing ? [] : favM, wind: a.wind, trueWind: true,
                                      label: fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind', note: 'Not From ATC' }) : '';
+    if (my) dia = mywDiagram(atisOpen, null, null, a.wind, true);
     if (dia) h.push(dia);
     else if (fav) {
       h.push('<div class="arwy"><div class="arwyh"><span>' + (fav.vrb ? 'Wind Variable' : fav.calm ? 'Wind Calm' : 'Favored By Wind') + '</span> <b>Runway ' + vEsc(fav.name) + '</b>' +
@@ -7642,13 +7773,16 @@
     h.push('<div class="acc"><div class="ach">Full METAR</div><div class="atext">' + atisColorText(a.text) + '</div></div>');
     return h.join('');
   }
+  function mywRow(base) {
+    var w = mywGet(atisOpen.id);
+    return '<div class="crow mywr"><span>' + (w ? 'My Wind' : 'Wind') + '</span><input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Wind" value="' + vEsc(windText(w || base)) + '"></div>';
+  }
   function tilesHtml(a) {
-    var wind = !a.wind ? '\u2014' : (a.wind.spd === 0 ? 'Calm' : (a.wind.dir === null ? 'Variable' : ('00' + a.wind.dir).slice(-3) + '\u00B0') +
-               (a.wind.spd ? ' ' + a.wind.spd + (a.wind.gust ? 'G' + a.wind.gust : '') + ' KT' : ''));
-    var tiles = [['Wind', wind], ['Visibility', a.visText ? (a.vis >= 10 ? '10+' : a.visText) + ' SM' : '\u2014'],
-                 ['Temp / Dew', a.temp !== undefined ? a.temp + '\u00B0 / ' + a.dew + '\u00B0' : '\u2014'], ['Altimeter', a.alt || '\u2014']];
+    var row = atisOpen && RWY_MAP[atisOpen.id] ? mywRow(a.wind) : '';       // Dec 23: tap it to type my own
+    var tiles = (row ? [] : [['Wind', windText(a.wind)]]).concat([['Visibility', a.visText ? (a.vis >= 10 ? '10+' : a.visText) + ' SM' : '\u2014'],
+                 ['Temp / Dew', a.temp !== undefined ? a.temp + '\u00B0 / ' + a.dew + '\u00B0' : '\u2014'], ['Altimeter', a.alt || '\u2014']]);
     // Dec 14: one card of rows, like the flight card's times (label left, value right)
-    return '<div class="acc acond">' + tiles.map(function (x) { return '<div class="crow"><span>' + x[0] + '</span><b>' + vEsc(x[1]) + '</b></div>'; }).join('') + '</div>';
+    return '<div class="acc acond">' + row + tiles.map(function (x) { return '<div class="crow"><span>' + x[0] + '</span><b>' + vEsc(x[1]) + '</b></div>'; }).join('') + '</div>';
   }
   // Full ATIS / METAR text (Dec 14): the altimeter (A3008, not the spelled-out words) in the headwind blue and the
   // ceiling (the lowest BKN, OVC or VV layer, or a spelled-out "CEILING 1200 BROKEN") in the Clouds card's amber.
@@ -7815,7 +7949,14 @@
   }
   function renderAtis() {
     var o = atisOpen, c = atisCache[o.id], landing = o.which === 1;
+    if (mywTyping()) { o.late = true; return; }              // (not while I'm typing my wind)
     if (!c) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">Loading D-ATIS…</div>'; updateNotamBtn(); return; }   // (back from NOTAMs before it loaded)
+    if (!c.ok && RWY_MAP[o.id]) {                            // Dec 23: no D-ATIS on the phone: the runways, ready for my own wind
+      atisPanel.innerHTML = '<div class="acard">' + notamBarHtml() + mywDiagram(o) + '<div class="acc acond">' + mywRow(null) + '</div><div class="amsg">D-ATIS Not Available Right Now</div></div>';
+      o.rmX = Object.keys(rmClosed(o)).sort().join(); rmMount(o); mywMount(o, null, false);
+      if (o.slide) { var ac0 = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(ac0, ac0.querySelector('.aseg')); }); }
+      o.slide = ''; updateNotamBtn(); return;
+    }
     if (!c.ok) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">D-ATIS Not Available Right Now</div>'; updateNotamBtn(); return; }
     // SFO and others publish separate arrival and departure ATIS; most publish one for both
     var pick = atisPick(c, landing);
@@ -7831,7 +7972,7 @@
     o.rwys = inUse.slice(); o.rwysOld = Date.now() - c.at > 2 * 3600000;   // (an old saved copy: Likely leads the NOTAMs instead)
     o.metar = !pick;
     atisPanel.innerHTML = '<div class="acard">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
-    o.rmX = Object.keys(rmClosed(o)).sort().join(); rmMount(o);
+    o.rmX = Object.keys(rmClosed(o)).sort().join(); rmMount(o); mywMount(o, parsed.wind || null, !pick);
     if (o.slide) { var ac = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(ac, ac.querySelector('.aseg')); }); }   // Dec 20: unfold, not a side slide
     o.slide = '';
     updateNotamBtn();
