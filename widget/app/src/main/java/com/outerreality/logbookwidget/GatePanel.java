@@ -47,6 +47,7 @@ public class GatePanel extends Activity {
         box = getIntent().getSourceBounds();
         if (box != null && box.isEmpty()) box = null;
         getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setBackgroundDrawable(new ColorDrawable(0));             // fully see-through: the Home Screen stays in view
 
         root = new Dim(this);
         root.setOnClickListener(v -> close());

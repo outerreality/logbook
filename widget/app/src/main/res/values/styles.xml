@@ -25,7 +25,10 @@
         <item name="android:letterSpacing">0.05</item>
     </style>
     <!-- the gate panel: a see-through window over the Home Screen -->
-    <style name="Panel" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="Panel" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <!-- Dec 22: Theme.Material's fallback background (#303030) filled the window behind the panel -->
+        <item name="android:windowBackgroundFallback">@null</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>
