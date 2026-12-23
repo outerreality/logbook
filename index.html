@@ -195,19 +195,17 @@
                        padding: 0 2px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 19px;
                        color: var(--k); background: none; }   /* Dec 19: just the thumb, like the dashboard cards (the word cut off long names) */
   #infoPanel .cpchip .cpth { width: 15px; height: 15px; }
-  #infoPanel .hg { display: flex; gap: 6px; margin: 10px 0 0 -14px; }
-  #infoPanel .hgc { display: flex; flex-direction: column; align-items: center; width: 72px; gap: 4px; padding: 0; margin: 0; border: 0; background: none; color: var(--muted); }
+  /* Dec 23: value to the right of its glyph, on a line of their own; two fixed slots, so Hotel's and Transport's line up */
+  #infoPanel .hg, #infoPanel .vg { display: grid; grid-template-columns: 46% 1fr; margin: 4px 0 -4px; }
+  #infoPanel .hgc { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; justify-self: start; min-width: 0; max-width: 100%; width: auto; height: auto; min-height: 36px; gap: 9px; padding: 0 6px 0 0; margin: 0; border: 0; background: none; color: var(--muted); line-height: 1; text-align: left; }
   #infoPanel .hgc.off { opacity: .45; } #infoPanel .hgc.on { color: var(--text); }
-  #infoPanel .hgc svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: color .2s; }
-  #infoPanel .hgc .hgv { display: block; max-width: 72px; font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #infoPanel .hgc.ed { width: 130px; }
+  #infoPanel .hgc svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: color .2s; }
+  #infoPanel .hgc .hgv { display: block; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #infoPanel .hgc.ed { width: calc(100% - 12px); padding-right: 0; justify-self: start; } #infoPanel .hgc.ed:last-child { width: 100%; }
   /* Dec 23: the van on the Transport row (tap: the van time drops down); once set, a clock with its alarm time beside it */
-  #infoPanel .trr { position: relative; } #infoPanel .trr .ival { padding-right: 46px; } #infoPanel .trr.set .ival { padding-right: 104px; }
-  #infoPanel .vg { position: absolute; right: -10px; top: 5px; display: flex; align-items: flex-start; gap: 0; }
-  #infoPanel .vg .hgc { width: 56px; height: auto; min-height: 44px; padding-top: 4px; justify-content: flex-start; line-height: 1; }
   #infoPanel .vg .hgc.vact { color: var(--primary); opacity: 1; }
-  #infoPanel .vg .hgc .ampm { font-size: 9px; margin-left: 1px; }
-  #infoPanel .alr .vg { position: static; margin: -5px 0 -5px -10px; }   /* the trip's own Alarm row: the clock where the values go */
+  #infoPanel .vg .hgc .ampm { font-size: 10px; margin-left: 2px; }
+  #infoPanel .alr .vg { margin: -7px 0; }   /* the trip's own Alarm row: one line, like any other value */
   #infoPanel .irow.vanr { margin: 0 -12px; padding: 0 12px; align-items: center; position: relative; border-top: 0; min-height: 46px; }
   #infoPanel .irow.vanr[hidden] { display: none; }
   #infoPanel .irow.vanr::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: var(--line); }
@@ -215,7 +213,7 @@
   #infoPanel .irow.vanr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
   #infoPanel .vanr input { width: 100%; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; font: inherit; color: var(--text); font-variant-numeric: tabular-nums; caret-color: var(--primary); }
   #infoPanel .vanr input::placeholder { color: var(--muted); opacity: .55; } #infoPanel .vanr input.bad { color: var(--warn); }
-  #infoPanel .hgc .hgin { width: 120px; margin: 0; font: inherit; font-size: 13px; line-height: 16px; padding: 2px 6px; text-align: center; background: var(--bg); border: 1px solid var(--primary); border-radius: 6px; color: var(--text); }
+  #infoPanel .hgc .hgin { flex: 1; min-width: 0; width: 100%; height: 30px; margin: 0; font: inherit; font-size: 13px; line-height: 16px; padding: 2px 8px; text-align: left; background: var(--bg); border: 1px solid var(--primary); border-radius: 6px; color: var(--text); }
   #infoPanel .hgc.copied svg { color: var(--ok); }
   .gnd.gam { color: var(--warn); } .gnd.grd { color: var(--danger); } .gnd { font-weight: 600; }
   #infoPanel .cpp { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.3,.7,.2,1), opacity .24s; }
@@ -4142,7 +4140,7 @@
   }
   function vanGlyphs(l) {
     var e = vanAll()[l.key], b = function (f, svg, on, t) { return '<button type="button" class="hgc ' + (on ? 'on' : 'off') + '" data-vg="' + f + '" aria-label="' + (f === 'v' ? 'Van Time' : 'Van Alarm') + '">' + svg + (t ? '<span class="hgv">' + clock(t) + '</span>' : '') + '</button>'; };
-    return (e && e.a ? b('a', VAN_CLOCK, true, e.a) : '') + b('v', VAN_SVG, !!e, e && e.v);
+    return b('v', VAN_SVG, !!e, e && e.v) + (e && e.a ? b('a', VAN_CLOCK, true, e.a) : '');   // the van stays put; its clock appears to the right
   }
   // The trip's own alarm (Dec 23): the Alarm row on the first flight of a trip out of SFO. Set by itself 3 hours before the
   // scheduled departure; a typed time is kept as so many minutes before it, so it moves with the trip. Tap twice = off for
@@ -4170,7 +4168,7 @@
   }
   function vanMount(l, row, T) {
     var vg = document.createElement('div'), dr = document.createElement('div'), mode = '', d = '', idle = 0, inp, shown = '';
-    vg.className = 'vg'; if (T) row.querySelector('.ival').appendChild(vg); else { row.classList.add('trr'); row.appendChild(vg); }
+    vg.className = 'vg'; row.classList.add(T ? 'alr' : 'trr'); row.querySelector('.ival').appendChild(vg);
     dr.className = 'irow vanr'; dr.hidden = true; dr.dataset.leg = l.key;
     dr.innerHTML = '<div class="ilab"></div><div class="ival"><input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off"></div>';
     infoPanel.appendChild(dr); inp = dr.querySelector('input');
@@ -4461,7 +4459,7 @@
     setTimeout(function () {
       [].forEach.call(d.querySelectorAll('.hgv'), function (x) {
         x.style.fontSize = '';
-        for (var fs = 12.5; x.scrollWidth > x.clientWidth + .5 && fs > 10.5; ) { fs -= .5; x.style.fontSize = fs + 'px'; }
+        for (var fs = 15; x.scrollWidth > x.clientWidth + .5 && fs > 11.5; ) { fs -= .5; x.style.fontSize = fs + 'px'; }
       });
     }, 0);
   }
