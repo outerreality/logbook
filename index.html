@@ -6545,15 +6545,20 @@
   window.addEventListener('scroll', syncTopFade, { passive: true });
 
   // Long-press the dashboard (about half a second) to choose its numbers, so a stray tap never opens it.
+  // Dec 23: only above the line over the briefing; from the line down a long-press does nothing (and its lift isn't a tap).
   (function () {
     var timer = null, x0 = 0, y0 = 0, fired = false;
+    function inBrief(d, y) { var x = d.querySelector('.dnx.open'); return !!x && y >= x.getBoundingClientRect().top; }
     function cancel() { clearTimeout(timer); timer = null; }
     listView.addEventListener('touchstart', function (e) {
       cancel();
+      if (fired) { fired = false; swallowClickUntil = 0; }   // Dec 23: the lift is lost when the card is redrawn under the finger; a new touch is a real tap (the first one was ignored)
       if (dashEdit >= 0 || e.touches.length !== 1 || !e.target.closest('.dash')) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      var low = inBrief(e.target.closest('.dash'), y0);
       timer = setTimeout(function () {
         timer = null; fired = true; swallowClickUntil = Date.now() + 10000;   // until the finger lifts (that isn't a tap)
+        if (low) return;
         try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {}
         dashEdit = 0; renderDash();
       }, 550);
