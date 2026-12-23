@@ -620,6 +620,7 @@
   .dchev.up svg { transform: rotate(180deg); stroke: var(--primary); opacity: 1; }
   .dnx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2, .8, .2, 1); }
   .dnx.open { grid-template-rows: 1fr; }
+  .dnx.noTr { transition: none; }
   .dnxIn { min-height: 0; overflow: hidden; }
   .dnx.open .dnxIn { border-top: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line)); }
   /* Dec 15 night: the brief (dropdown within 4 h of departure); dividers in the summary card's blue */
@@ -634,7 +635,11 @@
   .bsec .bfd { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bfd b { font-weight: 600; color: var(--text); } .bsec .bfd.rd b { color: var(--danger); } .bsec .bfd.am b { color: var(--warn); }
   .bsec .bfd.ps { opacity: .62; } .bsec .bfd.ps b { font-weight: 500; color: var(--muted); }
-  .bsec .bw.bc { margin-top: 0; }
+  /* Dec 22 (3): what comes after the captain stays in one piece: it fits beside the name or starts the next line. The dot sits in each
+     piece's left padding and the row is pulled left by as much and clipped there, so a piece that starts a line has no dot */
+  .bsec .bw.bc { margin: 0 0 0 -14px; width: calc(100% + 14px); display: flex; flex-wrap: wrap; clip-path: inset(-4px -4px -4px 14px); }
+  .bsec .bcp { position: relative; padding-left: 14px; max-width: 100%; box-sizing: border-box; }
+  .bsec .bcp::before { content: '\00B7'; position: absolute; left: 0; width: 14px; text-align: center; }
   .bsec .bw .bnx { white-space: nowrap; }   /* with a long captain's name the whole "Next ..." part wraps to its own line */
   .bsec .bw .bnx .gt { margin: 0 5px 0 1px; vertical-align: 0; }
   .bsec .bw b.gnd.gam { color: var(--warn); } .bsec .bw b.gnd.grd { color: var(--danger); }
@@ -666,6 +671,11 @@
   .rsec .rsg + .rsg { box-shadow: inset 1.5px 0 0 var(--surface); }
   .rsec .rsg.s { background: var(--rs); } .rsec .rsg.l { background: var(--rl); } .rsec .rsg.m { background: var(--rm); } .rsec .rsg.x { background: var(--rx); }
   .rsec .rsg.n { background: repeating-linear-gradient(45deg, #2A313C 0 3px, #3D4553 3px 6px); }
+  /* Dec 22 (3): one blended strip; the segments on top are clear: they draw the separators, take the taps and dim what isn't picked */
+  .rsec .rbar.mix { position: relative; background: repeating-linear-gradient(45deg, #2A313C 0 3px, #3D4553 3px 6px); }
+  .rsec .rmx { position: absolute; inset: 0; }
+  .rsec .rbar.mix .rsg { background: transparent; transition: background-color .2s ease; }
+  .rsec .rbw.sel .rbar.mix .rsg { opacity: 1; background: color-mix(in srgb, var(--surface) 55%, transparent); } .rsec .rbw.sel .rbar.mix .rsg.on { background: transparent; }
   .rsec .rbw.sel .rsg { opacity: .42; } .rsec .rbw.sel .rsg.on { opacity: 1; }
   .rsec .rsel { position: absolute; top: 16px; height: 24px; border: 1.5px solid #FFFFFF; border-radius: 6px; box-sizing: border-box; pointer-events: none; display: none; }
   .rsec .ric { position: absolute; top: 0; width: 15px; height: 15px; margin-left: -7.5px; }
@@ -675,7 +685,7 @@
   .rsec .rtk { position: absolute; bottom: 0; font-size: 10.5px; line-height: 12px; color: var(--muted); transform: translateX(-50%); }
   .rsec .rtk::before { content: ''; position: absolute; left: 50%; top: -5px; width: 1px; height: 3px; background: var(--line-strong); }
   .rsec .rdet { display: block; overflow: hidden; max-height: 0; opacity: 0; margin-top: 0; transition: max-height .25s ease, opacity .2s ease, margin-top .25s ease; }
-  .rsec .rdet.open { max-height: 140px; opacity: 1; margin-top: 6px; }
+  .rsec .rdet.open { max-height: 220px; opacity: 1; margin-top: 6px; }
   .rsec .rdi { display: flex; gap: 9px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
   .rsec .rdc { flex: none; width: 4px; border-radius: 2px; align-self: stretch; }
   .rsec .rdc.s { background: var(--rs); } .rsec .rdc.l { background: var(--rl); } .rsec .rdc.m { background: var(--rm); } .rsec .rdc.x { background: var(--rx); } .rsec .rdc.n { background: var(--line-strong); }
@@ -711,6 +721,7 @@
   #rmapView .rmBar span + span { box-shadow: inset 1.5px 0 0 var(--bg); }
   #rmapView .rmBar .s { background: var(--rs); } #rmapView .rmBar .l { background: var(--rl); } #rmapView .rmBar .m { background: var(--rm); } #rmapView .rmBar .x { background: var(--rx); }
   #rmapView .rmBar .n { background: repeating-linear-gradient(45deg, #2A313C 0 3px, #3D4553 3px 6px); }
+  #rmapView .rmBar.mix span { background: transparent; }
   #rmapView .rmPh { position: absolute; top: -3px; width: 2px; height: 20px; margin-left: -1px; background: #FFFFFF; border-radius: 1px; pointer-events: none; }
   #rmapView .rmTk { position: relative; height: 14px; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
   #rmapView .rmTk span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
@@ -726,6 +737,7 @@
   .wg i { position: absolute; left: -6px; top: -6px; font-style: normal; font-size: 12px; font-weight: 800; line-height: 12px; color: inherit; }
   @keyframes thrGlow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25%, 75% { box-shadow: 0 0 14px 3px color-mix(in srgb, var(--warn) 55%, transparent); } 50% { box-shadow: 0 0 5px 1px color-mix(in srgb, var(--warn) 25%, transparent); } }
   .thrGlow { animation: thrGlow 1.1s ease-in-out; border-radius: 8px; }
+  .mc.brief .rt { overflow: clip; overflow-clip-margin: 20px; }   /* Dec 22 (3): the delay chip's glow was cut off at the line's top and bottom */
   .dash .dnx .mc.dcopy { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; padding-left: 16px; }
   .pk { margin-top: 12px; }
   .ph2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 6px; }
@@ -1144,6 +1156,9 @@
   #atisPanel .aseg button { width: auto; height: auto; margin: 0; }
   #atisPanel .aseg .ic { width: 16px; height: 16px; fill: var(--muted); color: var(--muted); }
   #atisPanel .aseg button.on .ic { fill: var(--primary); color: var(--primary); }
+  #atisPanel .aseg .aLt { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #atisPanel .aseg .aLt b { font-weight: 700; color: var(--text); }
+  #atisPanel .aseg .aLt.old, #atisPanel .aseg .aLt.old b { color: var(--warn); }
   #atisPanel .aseg .ncount { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11.5px; line-height: 18px;
                              text-align: center; background: var(--warn); color: #101318; font-variant-numeric: tabular-nums; }
   #atisPanel .aseg .ncount[hidden] { display: none; }
@@ -3318,11 +3333,15 @@
   function foldAnim(el, open, apply, done, opts) {
     var prev = el._fa;
     if (!el.animate) { apply(open); if (done) done(); return; }
+    var y0 = window.scrollY, keep = function () { if (window.scrollY !== y0) window.scrollTo({ top: y0, behavior: 'instant' }); };
+    // Dec 22 (3): measuring it shut makes the page shorter for a moment, and the browser pulls the scroll up to fit: that was
+    // the jump when closing a long list from a ways down. The scroll goes back before anything is painted; then the page
+    // shortens with the fold and the scroll glides along.
     var cur = el.getBoundingClientRect().height;        // where it is now (part-way if it's still moving)
     if (prev) { prev.onfinish = prev.oncancel = null; prev.cancel(); el._fa = null; }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';   // measured as it will move (margins don't leak out)
     apply(false); var shut = el.getBoundingClientRect().height;
-    apply(true); var full = el.getBoundingClientRect().height;
+    apply(true); var full = el.getBoundingClientRect().height; keep();
     var vis = Math.max(shut + 60, window.innerHeight - el.getBoundingClientRect().top + 16);
     full = Math.min(full, vis);
     var from = prev ? Math.min(cur, vis) : (open ? shut : full), to = open ? full : shut;
@@ -3340,7 +3359,7 @@
         el.style.height = '0px'; el.style.marginTop = '0px'; el.style.marginBottom = '0px';
         var hz = par.getBoundingClientRect().height;
         apply(false); var hn = par.getBoundingClientRect().height; apply(true);
-        el.style.height = sv[0]; el.style.marginTop = sv[1]; el.style.marginBottom = sv[2];
+        el.style.height = sv[0]; el.style.marginTop = sv[1]; el.style.marginBottom = sv[2]; keep();
         var fix = (hn - hz) + 'px', z = { marginTop: '0px', marginBottom: fix }, o = { marginTop: mt, marginBottom: mb };
         if (Math.abs(hn - hz) > .5 || parseFloat(mt) || parseFloat(mb)) {
           Object.assign(k[0], open && !prev ? z : o); Object.assign(k[1], open ? o : z);
@@ -3348,7 +3367,7 @@
       }
     }
     el.style.overflow = 'hidden'; el.style.boxSizing = 'border-box';
-    var ms = !open && opts && opts.closeMs ? opts.closeMs : INFO_MS;
+    var ms = !open && opts && opts.closeMs ? opts.closeMs : opts && opts.ms ? opts.ms(Math.abs(to - from)) : INFO_MS;
     var a = el._fa = el.animate(k, { duration: ms, easing: INFO_EASE });
     var clean = function () { el.style.overflow = ''; el.style.boxSizing = ''; };
     a.onfinish = function () { if (el._fa === a) el._fa = null; clean(); if (!open) apply(false); if (done) done(); };
@@ -4641,8 +4660,11 @@
         vtRun = true; try { showViewNow(v, push); } finally { vtRun = false; }
         if (toCard) nameIt(schedBar);
         if (toDash && hadOld && listLanding) {            // (nothing glides when D-ATIS was open: just the fades)
-          var top = listLanding === 'top' || listLanding === 'brief';
-          nameIt((top && dashCardFor(sched.i, true)) || dashCardFor(sched.i, false));   // the briefing copy if it's this flight
+          // Dec 22 (3): only when the briefing is unfolded. A named element is pictured whole, even inside a folded (clipped) box,
+          // so a folded briefing flashed open for the length of the glide. Folded: the flight's card in the list if it's on
+          // screen, else the top card just fades.
+          var top = (listLanding === 'top' || listLanding === 'brief') && dashNextOpen, lc = dashCardFor(sched.i, false), lr = lc && lc.getBoundingClientRect();
+          nameIt((top && dashCardFor(sched.i, true)) || (listLanding === 'top' || listLanding === 'brief' ? (lr && lr.height && lr.top < window.innerHeight - 40 && lr.bottom > 0 ? lc : null) : lc));   // the briefing copy if it's this flight
         }
       });
     } catch (e) { named.forEach(function (el) { el.style.viewTransitionName = ''; }); showViewNow(v, push); return; }
@@ -5269,7 +5291,7 @@
     if (briefAsked[l.key] && Date.now() - briefAsked[l.key] < 10 * 60000) return;
     briefAsked[l.key] = Date.now();
     var redraw = function () { if (view === 'list') refreshDashNext(); };
-    [l.from, l.to].forEach(function (id) { loadNotams(id, redraw); });
+    [l.from, l.to].forEach(function (id) { loadNotams(id, redraw); loadAtis(id, redraw); });   // Dec 22 (3): D-ATIS too, so it's on the phone in airplane mode
     setTimeout(wxAhead, 0);                              // TAFs (redraws the brief when they arrive)
   }
   // ---- FAA delays (Dec 22; FaaDelays.gs): ground stops, delay programs, closures and delays at both airports, only when there is
@@ -5311,7 +5333,7 @@
     if (w) out.wind = (w.dir === null ? 'VRB' : ('00' + w.dir).slice(-3)) + '/' + ('0' + w.spd).slice(-2) + (w.gust ? 'G' + w.gust : '');
     var g = rwyGuess[l.key], gv = g && (which === 0 ? g.dep : g.land);
     if (gv && gv.text) out.rwy = (gv.src === 'ATIS' ? 'RWY ' : 'Likely ') + gv.text;
-    var v = notamView({ which: which, id: id, l: l, rwys: [] });
+    var v = notamView({ which: which, id: id, l: l, rwys: gv && gv.src === 'ATIS' ? likelyRwyList(gv.text) : [] });   // Dec 22 (3): the D-ATIS runways too, so the last hour counts the same runways as the NOTAMs page
     if (v) { out.nCrit = notamCritCount(v); var nd = notamCache[id] && notamCache[id].data; out.nAll = nd ? (nd.items || []).length + (nd.hidden || []).length : 0; }
     return out;
   }
@@ -5421,14 +5443,35 @@
     if (w === 's') return [has.n ? 'Mostly Smooth' : 'Smooth', 'ok'];
     return ['Limited Data', 'nil'];
   }
+  // Dec 22 (3): the bar's colour at a number from the script (0 smooth, 1 light, 2 moderate, 3 severe, and between)
+  var RIDE_RGB = [[99, 199, 116], [217, 203, 78], [240, 138, 60], [255, 107, 107]];
+  function rideRgb(v) {
+    var i = Math.max(0, Math.min(2, Math.floor(v))), f = Math.max(0, Math.min(1, v - i)), a = RIDE_RGB[i], b = RIDE_RGB[i + 1];
+    return 'rgb(' + a.map(function (x, k) { return Math.round(x + (b[k] - x) * f); }).join(',') + ')';
+  }
+  // the whole bar as one blended strip (background-image), with a clear gap where there's limited data (the hatch shows through).
+  // '' = an older answer without the numbers: the plain blocks show instead
+  function rideStrip(r) {
+    var c = r.col;
+    if (!c || c.length < 2) return '';
+    var air = Math.max(1, r.air), st = [], P = function (m) { return (Math.max(0, Math.min(air, m)) / air * 100).toFixed(2) + '%'; };
+    c.forEach(function (q, i) {
+      var pv = c[i - 1], n = q[1] < 0, pn = pv && pv[1] < 0, mid = pv ? (pv[0] + q[0]) / 2 : 0;
+      if (pv && n !== pn) { st.push((pn ? 'transparent' : rideRgb(pv[1])) + ' ' + P(mid), (n ? 'transparent' : rideRgb(q[1])) + ' ' + P(mid)); }
+      st.push((n ? 'transparent' : rideRgb(q[1])) + ' ' + P(q[0]));
+    });
+    return 'linear-gradient(90deg,' + st.join(',') + ')';
+  }
   function rideHm(m) { return Math.floor(m / 60) + ':' + ('0' + Math.round(m % 60)).slice(-2); }
   function rideDetHtml(r, i) {
     var g = r.segs[i];
     if (!g) return '';
     var pr = (r.pireps || []).filter(function (p) { return p.m >= g.a && p.m <= g.b; });
+    var ga = (r.ga || []).filter(function (x) { return x.b > g.a && x.a < g.b; });      // Dec 22 (3): G-AIRMETs over this stretch (a marker only)
     var isP = g.src === 'PIREP';                         // Dec 19: a PIREP segment just lists its reports under one "PIREPs" label
     return '<span class="rdi"><i class="rdc ' + g.lv + '"></i><span class="rdb"><span class="rdt"><span>' + vEsc(g.t) + '</span><span class="rdw">' + rideHm(g.a) + '\u2013' + rideHm(g.b) + '</span></span>' +
       (g.al && !isP ? '<span class="rda">' + vEsc(g.al) + '</span>' : '') + (!isP ? '<span class="rds">' + vEsc(g.src) + '</span>' : '') +
+      ga.map(function (x) { return '<span class="rds rdph">' + vEsc(x.src) + '</span><span class="rdp">' + vEsc([x.lv === 'm' || x.ic === 'ice' ? 'Moderate' : '', x.al].filter(Boolean).join(' \u00B7 ')) + ' \u00B7 ' + rideHm(x.a) + '\u2013' + rideHm(x.b) + '</span>'; }).join('') +
       (pr.length ? '<span class="rds rdph">' + (pr.length > 1 ? 'PIREPs' : 'PIREP') + '</span>' + pr.map(function (p) { return '<span class="rdp">' + vEsc(p.t) + '</span>'; }).join('') : '') + '</span></span>';
   }
   function rideSecHtml(l) {
@@ -5439,13 +5482,21 @@
     var air = Math.max(1, r.air), pc = function (m) { return (Math.max(0, Math.min(air, m)) / air * 100).toFixed(2) + '%'; };
     var pill = ridePill(r), threat = RIDE_LVN[r.worst] >= 3;
     var sel = rideSel && rideSel.key === l.key && r.segs[rideSel.i] ? rideSel.i : -1;
-    var bar = '', icons = '', lastIc = -99;
+    var bar = '', icons = '', ics = [], strip = rideStrip(r);
     r.segs.forEach(function (g, i) {
       bar += '<span class="rsg ' + g.lv + (i === sel ? ' on' : '') + '" data-ri="' + i + '" style="width:' + ((g.b - g.a) / air * 100).toFixed(3) + '%"></span>';
       var mid = (g.a + g.b) / 2 / air * 100;
-      if (g.ic && RIDE_IC[g.ic] && g.lv !== 's' && mid - lastIc >= 6) {
-        icons += '<span class="ric ' + g.lv + (g.ic === 'ice' ? ' ice' : '') + '" style="left:' + mid.toFixed(2) + '%"><svg viewBox="0 0 24 24" aria-hidden="true">' + RIDE_IC[g.ic] + '</svg></span>';
-        lastIc = mid;
+      if (g.ic && RIDE_IC[g.ic] && g.lv !== 's') ics.push({ m: mid, lv: g.lv, ic: g.ic, w: g.src === 'PIREP' ? 1 : 0 });
+    });
+    (r.ga || []).forEach(function (g) { if (RIDE_IC[g.ic]) ics.push({ m: (g.a + g.b) / 2 / air * 100, lv: g.lv, ic: g.ic, w: 2 }); });
+    var put = [];                                        // advisories first, then G-AIRMET markers and reports where there's room
+    ics.sort(function (a, b) { return (a.w === 0 ? 0 : 1) - (b.w === 0 ? 0 : 1) || (RIDE_LVN[b.lv] || 0) - (RIDE_LVN[a.lv] || 0) || b.w - a.w; }).forEach(function (x) {
+      for (var n = 0, at = x.m; n < 3; n++, at += 6) {   // (two kinds over the same stretch sit side by side)
+        if (at > 98) break;
+        if (put.some(function (q) { return Math.abs(q.m - at) < 5.9; })) { if (put.some(function (q) { return q.ic === x.ic && Math.abs(q.m - at) < 5.9; })) return; continue; }
+        put.push({ m: at, ic: x.ic });
+        icons += '<span class="ric ' + x.lv + (x.ic === 'ice' ? ' ice' : '') + '" style="left:' + at.toFixed(2) + '%"><svg viewBox="0 0 24 24" aria-hidden="true">' + RIDE_IC[x.ic] + '</svg></span>';
+        return;
       }
     });
     var pp = (r.pireps || []).map(function (p) { return '<span class="rpp" style="left:' + pc(p.m) + '"></span>'; }).join('');
@@ -5456,7 +5507,7 @@
     return '<span class="bsec rsec" data-rk="' + vEsc(l.key) + '"><span class="bk">Enroute \u00B7 ' + (r.est ? 'Estimated Route' : 'FL' + ('00' + r.fl).slice(-3)) +
       (r.map ? '<span class="rmGo" data-rmap="1" role="button" aria-label="Enroute Map">' + RMAP_SVG + '</span>' : '') + '</span>' +
       '<span class="tp ' + pill[1] + '"' + (threat ? ' data-thr="1"' : '') + '>' + pill[0] + '</span>' +
-      '<span class="rbw' + (sel >= 0 ? ' sel' : '') + '">' + icons + '<span class="rbar">' + bar + '</span>' + selBox + pp + tk + '</span>' +
+      '<span class="rbw' + (sel >= 0 ? ' sel' : '') + '">' + icons + '<span class="rbar' + (strip ? ' mix' : '') + '">' + (strip ? '<span class="rmx" style="background-image:' + strip + '"></span>' : '') + bar + '</span>' + selBox + pp + tk + '</span>' +
       '<span class="rdet' + (sel >= 0 ? ' open' : '') + '">' + (sel >= 0 ? rideDetHtml(r, sel) : '') + '</span></span>';
   }
   function rideTap(sec, e) {                            // pick the segment under the finger (icons / ticks included)
@@ -5562,7 +5613,7 @@
       if (d) base += '<path d="' + d + '" fill="none" stroke="' + z[1] + '" stroke-width="' + z[2] + '"' + (z[0] === 's' ? ' stroke-dasharray="3 3"' : '') + ' stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
     });
     var air = Math.max(1, mp.air), segs = (r.segs || []).map(function (g) { return '<span class="' + g.lv + '" style="width:' + ((g.b - g.a) / air * 100).toFixed(3) + '%"></span>'; }).join('');
-    var tk = '<span style="left:0">0:00</span>';
+    var strip = rideStrip(r), tk = '<span style="left:0">0:00</span>';
     for (var h = 1; h * 60 < air - 25; h++) tk += '<span style="left:' + (h * 60 / air * 100).toFixed(2) + '%">' + h + 'H</span>';
     tk += '<span style="left:100%">' + rideHm(air) + '</span>';
     var chips = [mp.wx ? ['wx', 'Radar'] : null, mp.gtg ? ['gtg', 'GTG'] : null, mp.adv && mp.adv.length ? ['adv', 'Advisories'] : null, mp.pir && mp.pir.length ? ['pir', 'PIREPs'] : null].filter(Boolean);
@@ -5573,7 +5624,7 @@
       '<svg class="rmMap" viewBox="0 0 ' + W + ' ' + H + '"><g class="rmB">' + base + '</g><g class="rmO"></g><rect class="rmHit" width="' + W + '" height="' + H + '" fill="transparent"/></svg>' +
       '<div class="rmRo"><span class="rmT"></span><span class="rmS"></span></div>' +
       '<input type="range" class="rmSl" min="0" max="' + air + '" step="1" value="' + Math.min(rmap.t, air) + '" aria-label="Time Into Flight">' +
-      '<div class="rmBarW"><div class="rmBar">' + segs + '</div><div class="rmPh"></div></div><div class="rmTk">' + tk + '</div>';
+      '<div class="rmBarW"><div class="rmBar' + (strip ? ' mix' : '') + '"' + (strip ? ' style="background:' + strip + ', repeating-linear-gradient(45deg, #2A313C 0 3px, #3D4553 3px 6px)"' : '') + '>' + segs + '</div><div class="rmPh"></div></div><div class="rmTk">' + tk + '</div>';
     drawRideMap();
   }
   var rmapCtx = null;
@@ -5591,6 +5642,65 @@
     return { la: a[1] + (b[1] - a[1]) * f, lo: a[2] + (b[2] - a[2]) * f, ft: Math.round((a[3] + (b[3] - a[3]) * f) / 100) * 100,
              key: (f < 0.5 ? a : b)[4], i: i, nx: b };
   }
+  // Dec 22 (3): a set of GTG boxes -> the outline of each level's area as loops of [y, x] (box corners), nudged so stair steps
+  // become slopes; drawn with curves through the middles of the sides. Only the outline is smoothed, never the values: a lone box
+  // becomes a round spot about its own size (small loops aren't nudged), so nothing is averaged away. Worked out once per set.
+  var gtgShapes = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function gtgShape(c) {
+    var had = gtgShapes && gtgShapes.get(c);
+    if (had) return had;
+    var out = {};
+    [['l', 0], ['m', 22], ['x', 34]].forEach(function (z) {
+      var on = {}, nx = {}, loops = [], K = function (y, x) { return y * 4096 + x; };
+      for (var j = 0; j + 2 < c.length; j += 3) if (c[j + 2] >= z[1]) on[K(c[j], c[j + 1])] = 1;
+      // sides of the area, walked with the area on one side; y / x are box corners
+      var add = function (y0, x0, y1, x1) { (nx[K(y0, x0)] = nx[K(y0, x0)] || []).push([y1, x1]); };
+      Object.keys(on).forEach(function (k) {
+        var y = Math.floor(k / 4096), x = k % 4096;
+        if (!on[K(y - 1, x)]) add(y, x, y, x + 1);
+        if (!on[K(y, x + 1)]) add(y, x + 1, y + 1, x + 1);
+        if (!on[K(y + 1, x)]) add(y + 1, x + 1, y + 1, x);
+        if (!on[K(y, x - 1)]) add(y + 1, x, y, x);
+      });
+      Object.keys(nx).forEach(function (k0) {
+        while (nx[k0] && nx[k0].length) {
+          var sy = Math.floor(k0 / 4096), sx = k0 % 4096, y = sy, x = sx, dy = 0, dx = 0, lp = [];
+          do {
+            lp.push([y, x]);
+            var o = nx[K(y, x)], i = 0;
+            if (o.length > 1) for (i = 0; i < o.length - 1; i++) if (dy * (o[i][1] - x) - dx * (o[i][0] - y) < 0) break;   // two areas touching at a corner: joined, not pinched apart
+            var n = o.splice(i, 1)[0];
+            dy = n[0] - y; dx = n[1] - x; y = n[0]; x = n[1];
+          } while (y !== sy || x !== sx || (nx[k0] && nx[k0].length && lp.length < 4));
+          for (var ps = lp.length > 16 ? 2 : lp.length > 8 ? 1 : 0; ps > 0; ps--) lp = lp.map(function (q, i) {
+            var a = lp[(i + lp.length - 1) % lp.length], b = lp[(i + 1) % lp.length];
+            return [(a[0] + 2 * q[0] + b[0]) / 4, (a[1] + 2 * q[1] + b[1]) / 4];
+          });
+          loops.push(lp);
+        }
+      });
+      out[z[0]] = loops;
+    });
+    if (gtgShapes) gtgShapes.set(c, out);
+    return out;
+  }
+  // Dec 22 (3): advisories only matter near your path. The band is RMAP_BAND_NM each side of the route.
+  var RMAP_BAND_NM = 50;
+  function rmapInPoly(la, lo, p) {
+    for (var i = 0, j = p.length - 1, c = false; i < p.length; j = i++) if ((p[i][0] > la) !== (p[j][0] > la) && lo < (p[j][1] - p[i][1]) * (la - p[i][0]) / (p[j][0] - p[i][0]) + p[i][1]) c = !c;
+    return c;
+  }
+  function rmapBandPts(mp) {                              // spots across the band, all along the route (worked out once per map)
+    if (rmap.band && rmap.band.mp === mp) return rmap.band.p;
+    var pr = mp.prof, out = [];
+    pr.forEach(function (q, i) {
+      var a = pr[Math.max(0, i - 1)], b = pr[Math.min(pr.length - 1, i + 1)], k = Math.max(.2, Math.cos(q[1] * Math.PI / 180));
+      var dy = b[1] - a[1], dx = (b[2] - a[2]) * k, n = Math.hypot(dx, dy) || 1;
+      for (var o = -48; o <= 48; o += 12) out.push([q[1] + dx / n * o / 60, q[2] - dy / n * o / 60 / k]);
+    });
+    rmap.band = { mp: mp, p: out };
+    return out;
+  }
   function drawRideMap() {
     var D = rmapData(), r = D.r, mp = D.mp, o = rmapView.querySelector('.rmO');
     if (!mp || !o) return;
@@ -5601,13 +5711,23 @@
     var inView = function (la, lo) { var q = P(la, lo); return q[0] > 8 && q[0] < W - 8 && q[1] > 8 && q[1] < H - 8; };
     // GTG boxes at the altitude you'll be at, for the forecast time nearest
     if (rmap.layers.gtg && mp.gtg && at.key && mp.gtg.sets[at.key]) {
-      var g = mp.gtg, c = g.sets[at.key];
-      for (var j = 0; j + 2 < c.length; j += 3) {
-        var la = g.lat0 + c[j] * g.d, lo = g.lon0 + c[j + 1] * g.d, e = c[j + 2] / 100;
-        var lv = e >= 0.34 ? 'x' : e >= 0.22 ? 'm' : 'l', a1 = P(la + g.d, lo), b1 = P(la, lo + g.d);
-        if (b1[0] < 0 || a1[0] > W || b1[1] < 0 || a1[1] > H) continue;         // off the part you're looking at
-        h += '<rect x="' + a1[0] + '" y="' + a1[1] + '" width="' + Math.max(0.5, b1[0] - a1[0]).toFixed(1) + '" height="' + Math.max(0.5, b1[1] - a1[1]).toFixed(1) + '" fill="' + RMAP_C[lv] + '" fill-opacity=".3"/>';
-      }
+      // Dec 22 (3): smooth areas instead of boxes (gtgShape). Solid fills in one see-through group: moderate sits on light,
+      // severe on moderate, so the colours stay the same everywhere and edges stay clean.
+      var g = mp.gtg, sh = gtgShape(g.sets[at.key]), gh = '';
+      ['l', 'm', 'x'].forEach(function (lv) {
+        var gd = '';
+        sh[lv].forEach(function (lp) {
+          var mx = Infinity, Mx = -Infinity, my = Infinity, My = -Infinity;
+          var q = lp.map(function (v) { var w = P(g.lat0 + v[0] * g.d, g.lon0 + v[1] * g.d); mx = Math.min(mx, w[0]); Mx = Math.max(Mx, w[0]); my = Math.min(my, w[1]); My = Math.max(My, w[1]); return w; });
+          if (Mx < 0 || mx > W || My < 0 || my > H) return;                 // off the part you're looking at
+          var md = function (a, b) { return ((a[0] + b[0]) / 2).toFixed(1) + ' ' + ((a[1] + b[1]) / 2).toFixed(1); };
+          gd += 'M' + md(q[q.length - 1], q[0]);
+          for (var j = 0; j < q.length; j++) gd += 'Q' + q[j][0] + ' ' + q[j][1] + ' ' + md(q[j], q[(j + 1) % q.length]);
+          gd += 'Z';
+        });
+        if (gd) gh += '<path d="' + gd + '" fill="' + RMAP_C[lv] + '" fill-rule="evenodd"/>';
+      });
+      if (gh) h += '<g class="rmG" opacity=".3">' + gh + '</g>';
     }
     // Dec 20: radar echo tops (a snapshot, the same at every slider time), coloured by how close the tops reach your cruise altitude
     var wxOn = rmap.layers.wx && mp.wx && mp.wx.c;
@@ -5630,16 +5750,22 @@
     if (rmap.layers.adv && mp.adv) {
       var gAt = null;
       mp.adv.forEach(function (a) { if (a.at && (gAt === null || Math.abs(a.at - ms) < Math.abs(gAt - ms))) gAt = a.at; });
-      var labels = '', placed = [];
+      var labels = '', placed = [], adh = '', band = rmapBandPts(mp), line = mp.prof.map(function (q) { return P(q[1], q[2]); });
       mp.adv.forEach(function (a) {
         var live = a.at ? a.at === gAt : (ms >= a.from - 900000 && ms <= a.to + 900000);
         if (!live || at.ft < a.lo - 500 || at.ft > a.hi + 500) return;
         var col = a.k === 'ice' ? RMAP_C.ice : RMAP_C[a.lv] || RMAP_C.m;
+        // only where you'd meet it: the part inside the band along the route (Dec 22 (3)); nothing there = not drawn
+        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, hit = false;
+        band.forEach(function (q) {
+          if (!rmapInPoly(q[0], q[1], a.p)) return;
+          var sq = P(q[0], q[1]); hit = true;
+          x0 = Math.min(x0, sq[0]); x1 = Math.max(x1, sq[0]); y0 = Math.min(y0, sq[1]); y1 = Math.max(y1, sq[1]);
+        });
+        if (!hit) return;
         var d = 'M' + a.p.map(function (q) { return P(q[0], q[1]).join(','); }).join('L') + 'Z';
-        h += '<path d="' + d + '" fill="' + col + '" fill-opacity=".07" stroke="' + col + '" stroke-width="1.4" stroke-dasharray="6 4" stroke-linejoin="round"/>';
-        // label: above the outline when that's on the map, else just inside the part of the outline you can see
-        var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        a.p.forEach(function (pq) { var sq = P(pq[0], pq[1]); x0 = Math.min(x0, sq[0]); x1 = Math.max(x1, sq[0]); y0 = Math.min(y0, sq[1]); y1 = Math.max(y1, sq[1]); });
+        adh += '<path d="' + d + '" fill="' + col + '" fill-opacity=".07" stroke="' + col + '" stroke-opacity=".62" stroke-width="1.3" stroke-linejoin="round"/>';
+        // label: above that part when that's on the map, else just inside its visible top
         var vx0 = Math.max(0, x0), vx1 = Math.min(W, x1), vy0 = Math.max(0, y0), vy1 = Math.min(H, y1);
         var lx = Math.max(48, Math.min(W - 48, (vx0 + vx1) / 2)), ly;
         if (y0 - 17 >= 12) ly = y0 - 17;                                                              // above the outline
@@ -5649,10 +5775,11 @@
           // never on top of another advisory's label: measure it, then slide it down / up / sideways until it's clear
           var lw = Math.max(rmapTextW(a.nm, '700 10.5px'), rmapTextW(a.al, '400 10px')) + 8, spot = null;
           var tries = [[0, 0], [0, 27], [0, -27], [0, 54], [0, -54], [lw * 0.7, 0], [-lw * 0.7, 0], [lw * 0.7, 27], [-lw * 0.7, 27], [0, 81], [0, -81]];
-          for (var ti = 0; ti < tries.length && !spot; ti++) {
-            var cx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, lx + tries[ti][0])), cy = ly + tries[ti][1];
+          for (var ti = 0; ti < tries.length * 2 && !spot; ti++) {              // first clear of your route too, then just of each other
+            var cx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, lx + tries[ti % tries.length][0])), cy = ly + tries[ti % tries.length][1];
             if (cy < 14 || cy > H - 16) continue;
             var bx = [cx - lw / 2, cy - 11, cx + lw / 2, cy + 14];
+            if (ti < tries.length && line.some(function (q) { return q[0] > bx[0] - 3 && q[0] < bx[2] + 3 && q[1] > bx[1] - 2 && q[1] < bx[3] + 2; })) continue;
             if (!placed.some(function (o) { return bx[0] < o[2] && o[0] < bx[2] && bx[1] < o[3] && o[1] < bx[3]; })) spot = [cx, cy, bx];
           }
           if (spot) {
@@ -5662,6 +5789,11 @@
           }
         }
       });
+      if (adh) {                                            // the band as a soft-edged mask: full to 44 nm out, gone at 50, so a trimmed side has no line
+        var bp = 'M' + mp.prof.map(function (q) { return P(q[1], q[2]).join(','); }).join('L'), pn = Math.abs(P(0, 0)[1] - P(1, 0)[1]) / 60, ms2 = '';
+        for (var bi = 0; bi < 7; bi++) { var gl = Math.round(255 * (bi + 1) / 7); ms2 += '<path d="' + bp + '" stroke="rgb(' + gl + ',' + gl + ',' + gl + ')" stroke-width="' + (2 * pn * (RMAP_BAND_NM - bi)).toFixed(1) + '"/>'; }
+        h += '<mask id="rmBand" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' + ms2 + '</g></mask><g class="rmA" mask="url(#rmBand)">' + adh + '</g>';
+      }
       h += labels;
     }
     // the route: flown part solid, the rest dotted
@@ -5853,7 +5985,7 @@
     var flt = '<span class="side"><span class="fl">' + vEsc(l.flt) + '</span></span>';
     return '<button type="button" class="mc fut dcopy ibw brief" data-k="' + k + '"><span class="r"><span class="rt">' + vEsc(l.from) + PLANE_SVG + vEsc(l.to) +
       '<span class="nx">' + vEsc(nextCountdown(l)) + '</span>' + delayChip(l).replace('class="dly"', 'class="dly" data-thr="1"') + '</span><span class="tm">' + vEsc(sub) + '</span></span>' + flt +
-      dep + ride + arr + ib + (crew.length ? '<span class="bsec"><span class="bw bc">' + crew.join(' \u00B7 ') + '</span></span>' : '') +
+      dep + ride + arr + ib + (crew.length ? '<span class="bsec"><span class="bw bc">' + crew.map(function (x) { return '<span class="bcp">' + x + '</span>'; }).join('') + '</span></span>' : '') +
       (!flags ? '<span class="ballok">' + CHECK_SVG + 'All Normal</span>' : '<span class="bthr" data-brthr="1">' + WARN_TRI_SVG + flags + (flags === 1 ? ' Threat' : ' Threats') + '</span>') + '</button>';
   }
   var WARN_TRI_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.2h.01"/></svg>';
@@ -5893,7 +6025,10 @@
     dashNextOpen = !dashNextOpen;
     try { localStorage.setItem(DNEXT_KEY, dashNextOpen ? '1' : '0'); } catch (e) {}
     var d = listView.querySelector('.dash'), x = d && d.querySelector('.dnx'), c = d && d.querySelector('.dchev');
-    if (x) x.classList.toggle('open', dashNextOpen && !!x.querySelector('.mc'));
+    if (x && x.querySelector('.mc.brief')) {              // Dec 22 (3): the full briefing unfolds like Info (same easing), a touch longer for its height
+      x.classList.add('noTr');
+      foldAnim(x, dashNextOpen, function (o) { x.classList.toggle('open', o); }, function () { x.classList.remove('noTr'); }, { ms: function (h) { return Math.max(INFO_MS, Math.min(500, INFO_MS * h / 420)); } });
+    } else if (x) x.classList.toggle('open', dashNextOpen && !!x.querySelector('.mc'));
     if (c) c.classList.toggle('up', dashNextOpen);
   }
   function renderDash() {
@@ -6972,7 +7107,7 @@
       if (atisOpen) {                                    // D-ATIS open: a fresh one too (what's shown stays until it arrives)
         waits++;
         var aid = atisOpen.id;
-        loadAtis(aid, function () { if (atisOpen && atisOpen.id === aid && atisOpen.mode === 'atis') renderAtis(); one(); }, true);
+        loadAtis(aid, function () { atisArrived(aid); one(); }, true);
       }
       if (view === 'logbook') { waits++; loadLogbook(one); }
       if (view === 'list' || view === 'summary') {
@@ -6994,6 +7129,34 @@
   // thirds, cloud layers, and the numbers. Tap the code again (or the bar) to slide back.
   // ===================================================================================================================
   var atisPanel = byId('atisPanel'), atisOpen = null, atisCache = {}, ATIS_FRESH_MS = 2 * 60000;
+  // Dec 22 (3): the last good D-ATIS for each airport stays on the phone (the 8 newest), so it's there in airplane mode. A failed
+  // or empty answer never replaces it: the copy is marked stale and tried again after 30 s.
+  var ATIS_KEY = 'logbookAtis';
+  try { atisCache = JSON.parse(localStorage.getItem(ATIS_KEY) || '{}') || {}; } catch (e) { atisCache = {}; }
+  Object.keys(atisCache).forEach(function (k) { if (atisCache[k] && atisCache[k].ok) atisCache[k].stale = true; else delete atisCache[k]; });
+  function atisSave() {
+    var o = {};
+    Object.keys(atisCache).filter(function (k) { return atisCache[k].ok; }).sort(function (a, b) { return atisCache[b].at - atisCache[a].at; }).slice(0, 8).forEach(function (k) {
+      o[k] = { at: atisCache[k].at, ok: true, list: atisCache[k].list, metar: atisCache[k].metar };
+    });
+    try { localStorage.setItem(ATIS_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function atisPick(c, landing) {                         // arrival / departure ATIS where they're separate, else the one for both
+    var ls = (c && c.list) || [];
+    return ls.filter(function (x) { return x.type === (landing ? 'arr' : 'dep'); })[0] || ls.filter(function (x) { return x.type === 'combined'; })[0] || ls[0];
+  }
+  // the strip shows which one you're reading: "D-ATIS  W 17:53Z"; amber once it's over 75 minutes old (they come out hourly),
+  // with the date from the day before
+  function atisTag() {
+    var o = atisOpen, c = o && atisCache[o.id];
+    if (!c || !c.ok) return '';
+    var pk = atisPick(c, o.which === 1), p = pk ? parseAtis(pk.text) : c.metar ? parseAtis(c.metar.raw) : null;
+    if (!p || !p.time) return '';
+    var d = new Date(c.at), ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +p.time.slice(0, 2), +p.time.slice(3, 5));
+    if (ms > c.at + 30 * 60000) ms -= 86400000;           // (issued before midnight Z, fetched after)
+    var age = Date.now() - ms, day = age > 20 * 3600000 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date(ms).getUTCMonth()] + ' ' + new Date(ms).getUTCDate() + ' ' : '';
+    return '<span class="aLt' + (age > 75 * 60000 ? ' old' : '') + '">' + (p.letter && pk ? '<b>' + p.letter + '</b> ' : '') + day + p.time + '</span>';
+  }
   // --- reading the ATIS text
   function rwyList(s) { return (String(s || '').match(/\b(?:[0-3]?\d)[LCR]?\b/g) || []).filter(function (r) { var n = parseInt(r, 10); return n >= 1 && n <= 36; }); }
   function parseAtis(text) {
@@ -7568,7 +7731,8 @@
     atisPanel.innerHTML = '<div class="amsg">Loading D-ATIS…</div>';
     atisPanel.classList.remove('closing'); void atisPanel.offsetWidth; atisPanel.classList.add('show');
     window.scrollTo(0, 0);
-    loadAtis(id, function () { if (atisOpen && atisOpen.id === id && atisOpen.mode === 'atis') renderAtis(); });
+    if (atisCache[id] && atisCache[id].ok) renderAtis();      // Dec 22 (3): the copy on the phone right away, the current one as it arrives
+    loadAtis(id, function () { atisArrived(id); });
     loadNotams(id, function () { if (atisOpen && atisOpen.id === id) { if (atisOpen.mode === 'notams') renderNotams(); else { updateNotamBtn(); rmNotams(); } } });
     notamLikelyRwy(l);
   }
@@ -7640,22 +7804,44 @@
   }
   function loadAtis(id, done, force) {
     var c = atisCache[id];
-    if (!force && c && Date.now() - c.at < ATIS_FRESH_MS) { done(); return; }
+    if (!force && c && Date.now() - (c.tried || c.at) < (c.stale || !c.ok ? 30000 : ATIS_FRESH_MS) && (c.tried || !c.stale)) { done(); return; }
+    var miss = function () {
+      var k = atisCache[id];
+      if (k && k.ok) { k.stale = true; k.tried = Date.now(); } else atisCache[id] = { at: Date.now(), tried: Date.now(), ok: false, list: [] };
+      done();
+    };
     google.script.run
       .withSuccessHandler(function (res) {
-        atisCache[id] = { at: Date.now(), ok: !!(res && res.ok), list: (res && res.atis && res.atis[id]) || [], metar: (res && res.metar && res.metar[id]) || null };
-        done();
+        var list = (res && res.atis && res.atis[id]) || [], metar = (res && res.metar && res.metar[id]) || null, k = atisCache[id];
+        if (!res || !res.ok || (!list.length && !metar && k && k.ok && (k.list.length || k.metar))) { miss(); return; }
+        atisCache[id] = { at: Date.now(), ok: true, list: list, metar: metar };
+        atisSave(); done();
       })
-      .withFailureHandler(function () { atisCache[id] = { at: Date.now() - ATIS_FRESH_MS + 30000, ok: false, list: [] }; done(); })
+      .withFailureHandler(miss)
       .getDatis([id]);
+  }
+  window.addEventListener('online', function () {          // signal's back with the D-ATIS open: get the current one
+    setTimeout(function () { if (atisOpen) { var id = atisOpen.id; loadAtis(id, function () { atisArrived(id); }, true); } }, 1500);
+  });
+  function atisArrived(id) {                               // a D-ATIS answer for the airport that's open
+    if (!atisOpen || atisOpen.id !== id) return;
+    if (atisOpen.mode === 'atis') { renderAtis(); return; }
+    if (atisOpen.mode !== 'notams' || atisPanel.querySelector('.nl.open, .nfold.open')) return;   // (not under your finger)
+    atisRunways(atisOpen); renderNotams();
+  }
+  function atisRunways(o) {                               // the D-ATIS runways for this side of the flight (o.rwys), without drawing it
+    var c = atisCache[o.id], land = o.which === 1, pk = atisPick(c, land);
+    if (!c || !c.ok || !pk) return;
+    var p = parseAtis(pk.text), u = land ? p.land : p.dep;
+    o.rwys = (u.length ? u : land ? p.dep : p.land).slice(); o.metar = false;
+    o.rwysOld = Date.now() - c.at > 2 * 3600000;
   }
   function renderAtis() {
     var o = atisOpen, c = atisCache[o.id], landing = o.which === 1;
     if (!c) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">Loading D-ATIS…</div>'; updateNotamBtn(); return; }   // (back from NOTAMs before it loaded)
     if (!c.ok) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">D-ATIS Not Available Right Now</div>'; updateNotamBtn(); return; }
     // SFO and others publish separate arrival and departure ATIS; most publish one for both
-    var pick = c.list.filter(function (x) { return x.type === (landing ? 'arr' : 'dep'); })[0] ||
-               c.list.filter(function (x) { return x.type === 'combined'; })[0] || c.list[0];
+    var pick = atisPick(c, landing);
     var parsed = pick ? parseAtis(pick.text) : (c.metar ? parseAtis(c.metar.raw) : null);
     if (!parsed) { atisPanel.innerHTML = notamBarHtml() + '<div class="amsg">No D-ATIS Or METAR For ' + vEsc(o.id) + '</div>'; updateNotamBtn(); return; }
     // Dec 21: separate arrival / departure ATIS: the other one gives the other side's runways for the diagram
@@ -7665,7 +7851,7 @@
     var inUse = landing ? parsed.land : parsed.dep;
     if (!inUse.length) inUse = landing ? parsed.dep : parsed.land;
     if (!pick && c.metar) { var fv = favoredRunway(c.metar.runways, parsed.wind); inUse = fv ? [fv.name] : []; }
-    o.rwys = inUse.slice();
+    o.rwys = inUse.slice(); o.rwysOld = Date.now() - c.at > 2 * 3600000;   // (an old saved copy: Likely leads the NOTAMs instead)
     o.metar = !pick;
     atisPanel.innerHTML = '<div class="acard">' + atisStripHtml('atis', o.metar) + atisHtml(o.id, parsed, landing, pick ? null : c.metar) + '</div>';
     o.rmX = Object.keys(rmClosed(o)).sort().join(); rmMount(o);
@@ -7785,12 +7971,67 @@
   // the amber ones, most important first: closures, then ILS out, then shortened, then braking. 9 = not amber.
   function notamHotRank(m) {
     var n = m.list[0], t = n.t;
+    if (n.k === 'appr' && n.na === 'am') return 4;
     if (n.k !== 'rwy') return 9;
     if (/Closed|No Landing Distance/.test(t)) return 0;
     if (/^(ILS|LOC|LDA|SDF)\b.*Out Of Service|Glideslope|Localizer/.test(t)) return 1;
     if (/Shortened|Displaced/.test(t)) return 2;
     if (/Runway Condition|Braking/.test(t)) return 3;
     return 9;
+  }
+  // ---- Approaches you can't fly on the runways you'd expect (Dec 22 (3)). Arrival airport only, runways in use / likely only: a
+  //      whole approach that's Not Authorized is amber and counts as critical, unless the D-ATIS says it's back. Partial ones
+  //      (circling, one line of minimums, a TACAN part) stay white. n.na: 'am' amber, 'ok' the D-ATIS says it's available.
+  function apprNa(raw) {                                  // the NOTAM's own words: null (not a whole approach) or {c: true when "unless ATIS / ATC says"}
+    var T = ' ' + String(raw || '').toUpperCase().replace(/\s+/g, ' ').replace(/^(?:!\S+ )?.*?\bIAP [^.]*?, [A-Z]{2}\.\s*/, '') + ' ', out = null;
+    T.split(/\.{2,}|\.\s/).forEach(function (s) {
+      var m = /\b(NA|NOT AUTHORIZED|NOT AUTH|N\/A)\b/.exec(s);
+      if (!m || out) return;
+      var b = s.slice(0, m.index), a = s.slice(m.index + m[0].length);
+      if (/\b(CIRCLING|CIRCLE|LPV|LP|LNAV|VNAV|CAT|CATS|CATEGORY|S-\S+|MINIMUMS|MINIMA|MINS|PORTION|VDP|VGSI|ALTIMETER|AUTO-?PILOT|COUPLED|TEMPERATURE|DA|DA\*|DH|MDA|RVR|SIMULTANEOUS|HOLD|HOLDING|TRANSITION|ROUTE|ALTERNATE|HELICOPTERS?|COPTER|AR|AZIMUTH|LOC ONLY|GLIDESLOPE|GS|RNP \d?\.\d+)\b/.test(b.replace(/^.*\b(?:RWY \d{1,2}[LCR]?|APCH|APPROACH)\b/, '')) || /^\s*(BELOW|FOR (?:CAT|CIRCLING)|\d)/.test(a)) return;
+      var c = /\b(UNLESS|EXCEPT WHEN|EXCEPT IF|EXCEPT AS|EXC WHEN)\b/.test(a) && /\b(ATIS|ATC|TOWER|TWR|ADVISED|ADVISES)\b/.test(a);
+      if (/\bEXC(EPT)?\b/.test(a) && !c) return;
+      out = { c: c };
+    });
+    return out;
+  }
+  // What the D-ATIS says about one Not Authorized approach: 'ok' (names this NOTAM or this exact approach and runway as
+  // available), 'na' (says it isn't) or '' (not mentioned, or anything unclear).
+  function atisApproach(text, num, name, rwy) {
+    var T = ' ' + String(text || '').toUpperCase().replace(/\s+/g, ' ') + ' ', say = {};
+    var OFF = /(NOT IN EFFECT|NOT ACTIVE|NOT IN USE|INACTIVE|CANCELLED|CANCELED|CNLD)/, ON = /(IN EFFECT|ACTIVE)/;
+    if (num) {
+      var re = new RegExp('(?:^|[^\\d/])' + String(num).replace(/[^\d\/A-Z]/g, '') + '(?!\\d)', 'g'), m;
+      while ((m = re.exec(T))) {
+        var w = T.slice(m.index + m[0].length, m.index + m[0].length + 60).split(/\.\s|NOTAM|\d\/\d{3,4}/)[0], off = OFF.exec(w), on = ON.exec(off ? w.slice(0, off.index) : w);
+        if (on) say.na = 1; else if (off) say.ok = 1;
+      }
+    }
+    // "RNAV Z 19 AVAILABLE", "ILS RWY 28L APCH NOT AVBL", also run together ("INACTIVERNAV Z 19 AVAILABLENORTH ...")
+    var N = String(name || '').toUpperCase(), kind = (/^(RNAV|ILS|LOC|LDA|VOR|GLS|NDB|SDF)/.exec(N) || [])[1], sub = (/\((GPS|RNP)\)/.exec(N) || [])[1] || '', let1 = (/ ([U-Z])$/.exec(N) || [])[1] || '';
+    if (kind && rwy) {
+      var r2 = new RegExp('(RNAV|RNP|ILS|LOC|LDA|VOR|GLS|NDB|SDF)(?: OR (?:LOC|TACAN))?(?: \\(?(GPS|RNP)\\)?)?(?: ([U-Z]))?(?: (?:APCH|APPROACH))?(?: (?:TO )?(?:RWY|RY|RUNWAY))? 0?(\\d{1,2}[LCR]?)(?: (?:APCH|APPROACH))?(?: IS| ARE| NOW)* ?' +
+        '(NOT AVBL|NOT AVAILABLE|UNAVAILABLE|UNAVBL|NOT AUTHORIZED|NOT AUTH|NOT IN USE|OUT OF SERVICE|OTS|N/A|NA(?![A-Z])|AVBL|AVAILABLE|AUTHORIZED|IN USE)', 'g'), k;
+      while ((k = r2.exec(T))) {
+        var kd = k[1] === 'RNP' ? 'RNAV' : k[1], sb = k[2] || (k[1] === 'RNP' ? 'RNP' : '');
+        if (kd !== kind || (k[3] || '') !== let1 || (sb && sub && sb !== sub) || rwyNorm(k[4]) !== rwyNorm(rwy)) continue;
+        if (/^(AVBL|AVAILABLE|AUTHORIZED|IN USE)$/.test(k[5])) say.ok = 1; else say.na = 1;
+      }
+    }
+    return say.na ? (say.ok ? '' : 'na') : say.ok ? 'ok' : '';
+  }
+  // the same NOTAM with what it means now; o = {which, id, l}
+  function apprMark(n, o, inUse) {
+    if (n.k !== 'appr' || o.which !== 1 || !inUse.length || !n.r.length || !n.r.some(function (r) { return rwyInUse(r, inUse); })) return n;
+    var na = apprNa(n.raw);
+    if (!na || (!/Not Authorized/.test(n.t) && !na.c)) return n;
+    var name = n.t.split(' \u00B7 ')[0], c = atisCache[o.id], now = Date.now(), say = '', pk = null;
+    // only a D-ATIS from the last 30 minutes, got just now (never a saved copy), and only within 2 hours of landing
+    if (c && c.ok && !c.stale && navigator.onLine && now - c.at < 30 * 60000 && Math.abs(o.l.endMs + shiftMin(o.l, 1) * 60000 - now) <= 2 * 3600000 && (pk = atisPick(c, true))) say = atisApproach(pk.text, n.n, name, n.r[0]);
+    var x = {}; Object.keys(n).forEach(function (k) { x[k] = n[k]; });
+    x.na = say === 'ok' ? 'ok' : 'am';
+    x.t = name + ' \u00B7 ' + (say === 'ok' ? 'Available Per ATIS' + (parseAtis(pk.text).letter ? ' ' + parseAtis(pk.text).letter : '') : say === 'na' || !na.c ? 'Not Authorized' : 'Not Authorized Unless ATIS Advises');
+    return x;
   }
   function notamHot(m) { return notamHotRank(m) < 9; }
   // everything else is grouped by runway, then by kind
@@ -7857,7 +8098,7 @@
     list.forEach(function (n) {
       var parts = n.t.split(' · '), what = parts.slice(1).join(' · ');
       var byWhat = n.k === 'appr' || n.k === 'sid' || n.k === 'star';
-      var key = n.k + '|' + n.r.join('/') + '|' + (byWhat ? what : n.t);
+      var key = n.k + '|' + n.r.join('/') + '|' + (byWhat ? what : n.t) + '|' + (n.na || '');
       var m = byKey[key];
       if (!m) { m = byKey[key] = { k: n.k, r: n.r, t: n.t, names: [parts[0]], what: what, list: [n] }; out.push(m); return; }
       if (m.list.some(function (x) { return x.raw === n.raw; }) && !byWhat) return;
@@ -7896,7 +8137,7 @@
       atisRwys = atisRwys.filter(notShort); likelyRwys = likelyRwys.filter(notShort);
     }
     var at = o.which === 0 ? legDepMs(o.l) : o.l.endMs, atisHour = at - now <= 3600000;
-    var auto = atisHour || !likelyRwys.length ? 'atis' : 'likely';
+    var auto = (atisHour && !o.rwysOld) || !likelyRwys.length ? 'atis' : 'likely';
     if (auto === 'atis' && !atisRwys.length && likelyRwys.length) auto = 'likely';
     var src = pick === null ? auto : pick === 'datis' ? 'atis' : pick === 'likely' ? 'likely' : null;
     if (src === 'likely' && !likelyRwys.length) src = 'atis';
@@ -7910,7 +8151,7 @@
       return true;
     });
     var byRwy = function (a, b) { return rwySortKey(a.r) < rwySortKey(b.r) ? -1 : rwySortKey(a.r) > rwySortKey(b.r) ? 1 : notamRank(a.list[0]) - notamRank(b.list[0]); };
-    var rwyItems = notamMerge(items.filter(function (n) { return n.k === 'rwy' || n.k === 'appr'; }));
+    var rwyItems = notamMerge(items.filter(function (n) { return n.k === 'rwy' || n.k === 'appr'; }).map(function (n) { return apprMark(n, o, inUse); }));
     var mine = [], other = [];
     rwyItems.forEach(function (m) { (inUse.length && m.r.some(function (r) { return rwyInUse(r, inUse); }) ? mine : other).push(m); });
     mine.sort(byRwy); other.sort(byRwy);
@@ -7954,7 +8195,7 @@
                  '<path d="M6 4.2 10 4.9v6.4l-4 .7zM11.6 5.2l3.6.6v4.9l-3.6.6zM16.8 6.1 20.5 6.7v2.9l-3.7.6z"/></svg>';
   function atisStripHtml(page, metar) {
     var nt = NOTAM_SVG.replace('<svg ', '<svg class="ic" ');
-    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + '<span>' + (metar ? 'METAR' : 'D-ATIS') + '</span></button>' +
+    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + '<span>' + (metar ? 'METAR' : 'D-ATIS') + '</span>' + atisTag() + '</button>' +
            '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + '<span>NOTAMs</span><span class="ncount" hidden></span></button></div>';
   }
   function notamBarHtml() { return atisStripHtml('atis', false); }
@@ -8080,9 +8321,10 @@
       if (act === 'pick') atisOpen.pickOpen = op;
       // Dec 20: the same unfold as Info / More (foldAnim: only the part on screen animates, so a long list doesn't just
       // appear); the chevron turns at the tap, the list's own display is held inline while it moves
+      var shown = act === 'pick' ? 'grid' : 'block';
+      if (body && !op) body.style.display = shown;         // (held before the class goes: hidden for even one measurement, the page would jump)
       b.classList.toggle('open', op);
       if (body) {
-        var shown = act === 'pick' ? 'grid' : 'block';
         foldAnim(body, op, function (o) { body.style.display = o ? shown : 'none'; }, function () { body.style.display = ''; });
       }
     }
