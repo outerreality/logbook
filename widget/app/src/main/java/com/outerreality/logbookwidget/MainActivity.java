@@ -29,6 +29,7 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private TextView status, statusHelp, updated, next;
+    private TextView alarmResult;
     private Button addWidget, background, refresh, overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -85,6 +86,23 @@ public class MainActivity extends Activity {
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }
         });
         col.addView(overlay, spaced());
+        // Dec 23: alarm test (will this phone's Clock take an alarm from here?)
+        LinearLayout test = Ui.column(this);
+        test.setBackground(Ui.box(this, Ui.SURFACE, Ui.LINE, 12));
+        test.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 14));
+        LinearLayout.LayoutParams tp = Ui.fill();
+        tp.topMargin = Ui.dp(this, 16);
+        col.addView(test, tp);
+        test.addView(Ui.label(this, "Alarm Test"));
+        Button now = Ui.button(this, "1. Test With App Open", false);
+        now.setOnClickListener(v -> { AlarmSetter.testNow(this); watchAlarm(); });
+        test.addView(now, spaced());
+        Button locked = Ui.button(this, "2. Test With Phone Locked", false);
+        locked.setOnClickListener(v -> { AlarmSetter.testLocked(this); watchAlarm(); });
+        test.addView(locked, spaced());
+        alarmResult = Ui.text(this, "", 15, Ui.TEXT, false);
+        alarmResult.setPadding(0, Ui.dp(this, 12), 0, 0);
+        test.addView(alarmResult);
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { /* not shown */ }
         TextView version = Ui.text(this, "Version " + ver, 13.5f, Ui.MUTED, false);
@@ -112,6 +130,26 @@ public class MainActivity extends Activity {
         super.onResume();
         FlightWidget.update(this);                              // the overlay permission may just have been given
         show();
+        watchAlarm();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ui.removeCallbacks(alarmTick);
+    }
+
+    private final Runnable alarmTick = this::watchAlarm;
+
+    /** Keeps the alarm test's result line current while this screen is open. */
+    private void watchAlarm() {
+        ui.removeCallbacks(alarmTick);
+        AlarmSetter.check(this);
+        String r = AlarmSetter.result(this);
+        alarmResult.setText(r);
+        alarmResult.setVisibility(r.isEmpty() ? View.GONE : View.VISIBLE);
+        alarmResult.setTextColor(r.contains("Alarm Set For") ? Ui.OK : r.contains("Failed") || r.contains("Not Confirmed") || r.contains("Run") ? Ui.WARN : Ui.TEXT);
+        if (!r.isEmpty()) ui.postDelayed(alarmTick, 1000);
     }
 
     /** logbookwidget://setup?w=KEY (from the setup page's Connect button). */
