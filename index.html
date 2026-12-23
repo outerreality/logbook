@@ -7544,6 +7544,16 @@
   };
   var RM_G = '#5FD08A', RM_V = '#B79CFF', RM_X = '#F0625F', RM_D = '#465064', RM_T = '#98A1B0', RM_UP_KEY = 'logbookRwyUp', rmCur = null;
   var RM_Z = Math.PI / 180;
+  // Dec 23: runway ends under 5,500 ft (the same cutoff as RWY_MIN_FT in Runways.gs). The D-ATIS may have them in use (KDCA 15), but I
+  // won't be on them: drawn gray and left out of the Landing / Departing rows. If a short one is all that's in use on my side, it stays.
+  var RWY_SHORT = { KBOS: '15L 33R 14 32', KBWI: '15L 33R', KBZN: '3 21 11 29', KDCA: '15 33 4 22', KELP: '8L 26R',
+                    KMKE: '7L 25R 1R 19L', KMSO: '8 26', KOAK: '10L 28R 15 33', KOKC: '18 36', KPAE: '16L 34R', KPHL: '8 26',
+                    KPSP: '13L 31R', KRDU: '14 32', KSBA: '15L 33R 15R 33L', KSBP: '7 25', KSLC: '14 32', KSNA: '2R 20L',
+                    PAFA: '2R 20L 2 20', PHOG: '5 23' };
+  function rmLong(id, list, keep) {
+    var sh = (RWY_SHORT[id] || '').split(' '), out = (list || []).filter(function (n) { return sh.indexOf(rwyNorm(n)) < 0; });
+    return out.length || !keep ? out : list;
+  }
   // "4" in an ATIS means 4L and 4R; a name that's on the map is itself. -> names on the map, in order
   function rmNames(id, list) {
     var ends = [], out = [];
@@ -7899,9 +7909,10 @@
     if (metar) return metarHtml(id, a, landing, metar, my);
     var rwys = landing ? a.land : a.dep;
     if (!rwys.length) rwys = landing ? a.dep : a.land;                 // one list for both
+    rwys = rmLong(id, rwys, true);
     var rwy = rwys[0] || '', h = [];
     // Dec 21: the runway diagram; the old picture only where the airport or its runway isn't on the map
-    var oth = (landing ? a.land : a.dep).length ? (landing ? a.dep : a.land) : [], mineM = rmNames(id, rwys), othM = rmNames(id, oth.length ? oth : (a.other || []));
+    var oth = (landing ? a.land : a.dep).length ? (landing ? a.dep : a.land) : [], mineM = rmLong(id, rmNames(id, rwys), true), othM = rmLong(id, rmNames(id, oth.length ? oth : (a.other || [])));
     var dia = rmHtml({ id: id, landing: landing, land: landing ? mineM : othM, dep: landing ? othM : mineM, wind: a.wind });
     if (my) dia = mywDiagram(atisOpen, atisOpen.rwysOld ? [] : landing ? mineM : othM, atisOpen.rwysOld ? [] : landing ? othM : mineM, a.wind);
     if (dia) h.push(dia);
