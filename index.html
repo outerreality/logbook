@@ -1119,6 +1119,8 @@
   #atisPanel .rmpk button.pressed:not(:disabled) { transform: none; } #atisPanel .rmpk button.pressed:not(:disabled) > * { transform: scale(.955); }
   #atisPanel .rmn svg { width: 26px; height: 26px; } #atisPanel .rmn path { fill: #98A1B0; } #atisPanel .rmn text { font: 600 8px Inter, system-ui, sans-serif; fill: #E8EBF0; }
   /* Dec 23: my own wind (airplane mode): the Wind row edits like Actual Instrument on the flight card; the grid then lists every runway */
+  #atisPanel .mywr:first-child { border-top-left-radius: 13px; border-top-right-radius: 13px; }   /* the blue edge follows the card's corners, like .fc > .fr */
+  #atisPanel .mywr:last-child { border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
   #atisPanel .mywr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
   #atisPanel .mywr input { flex: none; width: 9.5em; height: 50px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; text-align: right;
     font: 600 20.5px Inter, system-ui, sans-serif; color: var(--text); font-variant-numeric: tabular-nums; caret-color: var(--primary); }
