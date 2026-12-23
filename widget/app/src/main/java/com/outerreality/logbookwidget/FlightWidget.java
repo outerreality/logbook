@@ -23,7 +23,8 @@ import java.util.List;
  * Everything it shows comes from the kept summary, so redrawing never needs the network.
  */
 public class FlightWidget extends AppWidgetProvider {
-    static final String ACTION_TICK = "com.outerreality.logbookwidget.TICK", ACTION_SWAP = "com.outerreality.logbookwidget.SWAP";
+    static final String ACTION_TICK = "com.outerreality.logbookwidget.TICK", ACTION_SWAP = "com.outerreality.logbookwidget.SWAP",
+        ACTION_PANEL = "com.outerreality.logbookwidget.PANEL";
     static final int WHITE = 0xFFE8EBF0, MUTED = 0xFFB4BCC8, AMBER = 0xFFF2B636, MAGENTA = 0xFFE070CC, BLUE = 0xFF7FB2FF;
 
     @Override
@@ -118,15 +119,33 @@ public class FlightWidget extends AppWidgetProvider {
         Intent panel = new Intent(c, GatePanel.class).putExtra(GatePanel.EXTRA_ID, it.id())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         // mutable, so the Home Screen can add where the box is (its source bounds); it only ever opens this app's own panel
-        v.setOnClickPendingIntent(R.id.gate, many ? PendingIntent.getActivity(c, 13, panel, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
-                                                  : activity(c, 11, open));
+        int flags = PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        Intent over = new Intent(c, Ticker.class).setAction(ACTION_PANEL).putExtra(GatePanel.EXTRA_ID, it.id()).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        v.setOnClickPendingIntent(R.id.gate, !many ? activity(c, 11, open)
+            : GateOverlay.allowed(c) ? PendingIntent.getBroadcast(c, 15, over, flags) : PendingIntent.getActivity(c, 13, panel, flags));
 
         // another flight is waiting: the button swaps to it
         v.setViewVisibility(R.id.swap, items.size() > 1 ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.swapText, Logic.place(Logic.items(Api.legs(c), now, Api.prefs(c).getLong(Api.K_AT, 0)), it));
-        v.setOnClickPendingIntent(R.id.swap, PendingIntent.getBroadcast(c, 14, new Intent(c, Ticker.class).setAction(ACTION_SWAP),
+        v.setOnClickPendingIntent(R.id.swap, PendingIntent.getBroadcast(c, 14, new Intent(c, Ticker.class).setAction(ACTION_SWAP).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
+    }
+
+    /** The widget's lines as they are now, for the panel's own screen (GatePanel). */
+    static View copy(Context c, android.view.ViewGroup parent) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            int[] ids = m.getAppWidgetIds(new ComponentName(c, FlightWidget.class));
+            float w = ids.length > 0 ? width(c, m, ids[0]) : Ui.dp(c, 340);
+            View v = views(c, System.currentTimeMillis(), w).apply(c, parent);
+            v.setLayoutParams(new android.widget.FrameLayout.LayoutParams(Math.round(w) + Ui.dp(c, 16), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+            for (int id : new int[] { R.id.root, R.id.gate, R.id.codeBox, R.id.swap }) {
+                View x = v.findViewById(id);
+                if (x != null) { x.setOnClickListener(null); x.setClickable(false); }
+            }
+            return v;
+        } catch (Exception e) { return null; }
     }
 
     /** The widget's own width on the Home Screen (px, inside its padding). */

@@ -29,7 +29,7 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private TextView status, statusHelp, updated, next;
-    private Button addWidget, background, refresh;
+    private Button addWidget, background, refresh, overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
@@ -79,6 +79,12 @@ public class MainActivity extends Activity {
         background.setOnClickListener(v -> askBackground());
         col.addView(background, spaced());
 
+        overlay = Ui.button(this, "Let Gate Codes Open Over The Home Screen", false);
+        overlay.setOnClickListener(v -> {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }
+        });
+        col.addView(overlay, spaced());
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { /* not shown */ }
         TextView version = Ui.text(this, "Version " + ver, 13.5f, Ui.MUTED, false);
@@ -104,6 +110,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        FlightWidget.update(this);                              // the overlay permission may just have been given
         show();
     }
 
@@ -165,6 +172,7 @@ public class MainActivity extends Activity {
         addWidget.setVisibility(ids != null && ids.length > 0 ? View.GONE : View.VISIBLE);
         PowerManager pm = getSystemService(PowerManager.class);
         background.setVisibility(pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()) ? View.VISIBLE : View.GONE);
+        overlay.setVisibility(GateOverlay.allowed(this) ? View.GONE : View.VISIBLE);
         refresh.setVisibility(connected ? View.VISIBLE : View.GONE);
     }
 
