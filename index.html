@@ -488,15 +488,15 @@
   .clk .ampm { font-size: .68em; font-weight: 600; letter-spacing: .03em; margin-left: .14em; opacity: .62; }
   /* split-flap flip when switching 24/12 hour (see flapClock). Each half carries its own perspective, centred on itself,
      and a distant one (320px), so digits never lean (a close one makes the outer digits look italic mid-flip). */
-  .clk.flapping, .ibt.flapping { position: relative; display: inline-block; }
-  .clk.flapping > .cv, .ibt.flapping > .cv { visibility: hidden; }
-  .clk .fl, .ibt > .fl { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
-  .clk .fl.t, .ibt > .fl.t { clip-path: inset(-2px -4px 50% -4px); }
-  .clk .fl.b, .ibt > .fl.b { clip-path: inset(50% -4px -2px -4px); }
-  .clk .fl.ot, .ibt > .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
-  .clk .fl.ob, .ibt > .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
-  .clk .fl.nt, .ibt > .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
-  .clk .fl.nb, .ibt > .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
+  .clk.flapping, .ibt.flapping, .ph h2.flapping { position: relative; display: inline-block; }
+  .clk.flapping > .cv, .ibt.flapping > .cv, .ph h2 > .cv { visibility: hidden; }
+  .clk .fl, .ibt > .fl, .ph h2 > .fl { position: absolute; left: 0; top: 0; white-space: nowrap; transform-origin: 50% 50%; backface-visibility: hidden; }
+  .clk .fl.t, .ibt > .fl.t, .ph h2 > .fl.t { clip-path: inset(-2px -4px 50% -4px); }
+  .clk .fl.b, .ibt > .fl.b, .ph h2 > .fl.b { clip-path: inset(50% -4px -2px -4px); }
+  .clk .fl.ot, .ibt > .fl.ot, .ph h2 > .fl.ot { animation: flapOut .17s ease-in var(--fd) both; }
+  .clk .fl.ob, .ibt > .fl.ob, .ph h2 > .fl.ob { animation: flapHide .17s step-end var(--fd) both; }
+  .clk .fl.nt, .ibt > .fl.nt, .ph h2 > .fl.nt { animation: flapShow .17s step-end var(--fd) both; }
+  .clk .fl.nb, .ibt > .fl.nb, .ph h2 > .fl.nb { animation: flapIn .17s cubic-bezier(.3, 1.5, .6, 1) calc(var(--fd) + .17s) both; }
   @keyframes flapOut { from { transform: perspective(320px) rotateX(0); filter: brightness(1); } to { transform: perspective(320px) rotateX(-90deg); filter: brightness(.45); } }
   @keyframes flapIn { from { transform: perspective(320px) rotateX(90deg); filter: brightness(.45); } to { transform: perspective(320px) rotateX(0); filter: brightness(1); } }
   @keyframes flapHide { from { visibility: visible; } to { visibility: hidden; } }
@@ -933,8 +933,6 @@
                display: flex; align-items: center; justify-content: center; }
   .ph svg { width: 20px; height: 20px; fill: var(--text); }
   .ph h2 { margin: 0; font-size: 20px; font-weight: 700; }
-  .ph h2 .flap { display: inline-block; white-space: pre; transform-origin: 50% 55%; backface-visibility: hidden; }
-  .ph h2:has(.flap) { perspective: 220px; }
   .lp { padding: 2px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 12px; }
   .li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; }
   .li:first-child { border-top: 0; }
@@ -3925,7 +3923,7 @@
   }
   // A split-flap flip, like an old departure board: the top half of the old time falls away, then the bottom half of the
   // new time drops into place. Times on screen flip one after another, top to bottom.
-  var FLAP_MS = 340;
+  var FLAP_MS = 340;                                    // (the .17s + .17s in the CSS; one value for every flip: a second FLAP_MS once cut them all short)
   function flapClock(el, old, delay) {
     var now = el.innerHTML, half = function (cls, html) { return '<span class="fl ' + cls + '" aria-hidden="true">' + html + '</span>'; };
     el.innerHTML = '<span class="cv">' + now + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
@@ -4575,40 +4573,13 @@
   // Dashboard <-> flight card: the screen coming in slides in (a flight card from the right, the dashboard from the
   // left), however you got there: swipe, tap, the flight bar or Back. Not when the app first opens.
   var viewSlideOn = false;
-  // Dec 20: split-flap title. Each letter is a flap: the old letter folds away (top edge toward you), the new one
-  // drops in from behind, left to right a beat apart. The title's own text is put back at the end.
-  var FLAP_MS = 150, FLAP_GAP = 32;
-  function splitFlap(h2, from) {
-    if (!h2 || !h2.animate) return;
-    if (h2._flapDone) h2._flapDone();
-    var to = h2.textContent, n = Math.max(from.length, to.length), cells = [];
-    h2.textContent = '';
-    for (var i = 0; i < n; i++) {
-      var c = document.createElement('span'); c.className = 'flap'; c.textContent = from[i] || '';
-      h2.appendChild(c); cells.push(c);
-    }
-    var left = n, timers = [];
-    function done() { timers.forEach(clearTimeout); h2._flapDone = null; h2.textContent = to; }
-    h2._flapDone = done;
-    cells.forEach(function (c, i) {
-      var nx = to[i] || '', d = i * FLAP_GAP;
-      if (c.textContent === nx) { if (!--left) done(); return; }           // same letter: that flap stays put
-      c.animate([{ transform: 'rotateX(0)', filter: 'none' }, { transform: 'rotateX(-90deg)', filter: 'brightness(.45)' }],
-        { duration: FLAP_MS / 2, delay: d, easing: 'cubic-bezier(.5,0,1,1)', fill: 'backwards' });
-      timers.push(setTimeout(function () {
-        c.textContent = nx;
-        var a = c.animate([{ transform: 'rotateX(90deg)', filter: 'brightness(.45)' }, { transform: 'rotateX(0)', filter: 'none' }],
-          { duration: FLAP_MS / 2 + 40, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
-        a.onfinish = function () { if (!--left && h2._flapDone === done) done(); };
-      }, d + FLAP_MS / 2));
-    });
-  }
   function slideViewIn(v, was) {
     if ((v === 'summary' && was === 'logbook') || (v === 'logbook' && was === 'summary')) {   // Dec 20: the strip stays, the page unfolds
       var pg = v === 'logbook' ? lbView : sumView;
       Promise.resolve().then(function () {
         unfoldBelow(pg, pg.querySelector('.lbSeg'));
-        splitFlap(pg.querySelector('.ph h2'), v === 'logbook' ? 'Summary' : 'Logbook');   // Dec 20: the title flips over, letter by letter
+        var h2 = pg.querySelector('.ph h2');                // Dec 22: the title flips over in one piece, the same flip as the times (flapTo)
+        if (h2 && !lbNoMotion()) flapTo(h2, v === 'logbook' ? 'Summary' : 'Logbook', v === 'logbook' ? 'Logbook' : 'Summary', 0);
       });
       return;
     }
@@ -5049,6 +5020,7 @@
     });
   }
   function flapTo(el, old, now, delay) {               // the same split-flap as the 24/12-hour switch, for any text
+    clearTimeout(el._flap);
     var half = function (cls, html) { return '<span class="fl ' + cls + '" aria-hidden="true">' + html + '</span>'; };
     el.innerHTML = '<span class="cv">' + now + '</span>' + half('t ot', old) + half('b ob', old) + half('t nt', now) + half('b nb', now);
     el.style.setProperty('--fd', delay + 'ms');
@@ -6499,7 +6471,7 @@
     sumView.innerHTML = h.join('');                                                          // title and strip as they are (mid drop-in / spring-back)
     if (keepPh && keepSeg && view === 'summary') {
       var nph = sumView.querySelector('.ph'), nseg = sumView.querySelector('.lbSeg');
-      if (nph && nseg && (nph.outerHTML === keepPh.outerHTML.replace(/ style="[^"]*"/g, '') || (keepPh.querySelector('.flap') && nph.textContent === 'Summary'))) nph.replaceWith(keepPh);   // (mid-flip too)
+      if (nph && nseg && (nph.outerHTML === keepPh.outerHTML.replace(/ style="[^"]*"/g, '') || (keepPh.querySelector('.fl') && nph.textContent === 'Summary'))) nph.replaceWith(keepPh);   // (mid-flip too)
       if (nseg) nseg.replaceWith(keepSeg);
     }
   }
