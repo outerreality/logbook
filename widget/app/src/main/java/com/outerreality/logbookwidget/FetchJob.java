@@ -20,7 +20,7 @@ public class FetchJob extends JobService {
         new Thread(() -> {
             boolean ok = Api.connected(c) && Api.refresh(c);
             FlightWidget.update(c);
-            if (Api.connected(c)) schedule(c, Logic.nextFetchDelay(Api.legs(c), System.currentTimeMillis(), !ok));
+            if (Api.connected(c)) schedule(c, Logic.nextFetchDelay(Api.legs(c), System.currentTimeMillis(), Api.prefs(c).getLong(Api.K_AT, 0), !ok));
             jobFinished(params, false);
         }).start();
         return true;
@@ -46,7 +46,7 @@ public class FetchJob extends JobService {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null || !Api.connected(c)) return;
         if (js.getPendingJob(JOB_ID) == null) {
-            schedule(c, Logic.nextFetchDelay(Api.legs(c), System.currentTimeMillis(), Api.prefs(c).getBoolean(Api.K_FAILED, false)));
+            schedule(c, Logic.nextFetchDelay(Api.legs(c), System.currentTimeMillis(), Api.prefs(c).getLong(Api.K_AT, 0), Api.prefs(c).getBoolean(Api.K_FAILED, false)));
         }
     }
 }

@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             Api.refresh(this);
             FlightWidget.update(this);
-            FetchJob.schedule(this, Logic.nextFetchDelay(Api.legs(this), System.currentTimeMillis(),
+            FetchJob.schedule(this, Logic.nextFetchDelay(Api.legs(this), System.currentTimeMillis(), Api.prefs(this).getLong(Api.K_AT, 0),
                 Api.prefs(this).getBoolean(Api.K_FAILED, false)));
             ui.post(() -> { refresh.setEnabled(true); refresh.setText("Refresh Now"); show(); });
         }).start();

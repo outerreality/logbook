@@ -38,6 +38,15 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- the gate codes panel over the Home Screen (tap the gate box) -->
+        <activity
+            android:name=".GatePanel"
+            android:exported="false"
+            android:theme="@style/Panel"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
         <receiver
             android:name=".FlightWidget"
             android:exported="true"

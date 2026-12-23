@@ -27,7 +27,8 @@ public final class Api {
     static final String APP_URL = "https://outerreality.github.io/logbook/";
 
     private static final String PREFS = "widget";
-    static final String K_KEY = "key", K_DATA = "data", K_AT = "at", K_FAILED = "failed", K_AUTH = "auth", K_CODES = "codes", K_ERR = "err";
+    static final String K_KEY = "key", K_DATA = "data", K_AT = "at", K_FAILED = "failed", K_AUTH = "auth", K_CODES = "codes", K_ERR = "err",
+        K_SEL = "sel", K_SEL_AT = "selAt", K_PICKS = "picks";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static String key(Context c) { return prefs(c).getString(K_KEY, ""); }
@@ -125,7 +126,62 @@ public final class Api {
         l.dep = j.optLong("dep"); l.showAt = j.optLong("showAt"); l.until = j.optLong("until");
         l.late = j.optInt("late"); l.gchg = j.optBoolean("gchg"); l.out = j.optBoolean("out");
         l.codeRow = j.optBoolean("codeRow", true);
+        l.codes = codes(j.optJSONArray("codes"));
+        JSONObject r = j.optJSONObject("arr");
+        if (r != null && r.optLong("eta") > 0) {
+            Logic.Arr a = new Logic.Arr();
+            a.eta = r.optLong("eta"); a.in = r.optBoolean("in"); a.gchg = r.optBoolean("gchg"); a.codeRow = r.optBoolean("codeRow", true);
+            a.gate = r.optString("gate"); a.term = r.optString("term"); a.code = r.optString("code");
+            a.codeTerm = r.optString("codeTerm"); a.codeGates = r.optString("codeGates");
+            a.codes = codes(r.optJSONArray("codes"));
+            l.arr = a;
+        }
         return l;
+    }
+
+    private static List<Logic.Code> codes(JSONArray a) {
+        List<Logic.Code> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject j = a.optJSONObject(i);
+            if (j != null) out.add(new Logic.Code(j.optString("term"), j.optString("gates"), j.optString("code")));
+        }
+        return out;
+    }
+
+    /** What the widget can show now, with the flight swapped to first (a swap lasts 30 minutes). */
+    static List<Logic.Item> items(Context c, long now) {
+        List<Logic.Item> list = Logic.items(legs(c), now, prefs(c).getLong(K_AT, 0));
+        long at = prefs(c).getLong(K_SEL_AT, 0);
+        if (now >= at && now - at < 30 * Logic.MIN) {
+            String sel = prefs(c).getString(K_SEL, "");
+            for (int i = 1; i < list.size(); i++) if (list.get(i).id().equals(sel)) { list.add(0, list.remove(i)); break; }
+        }
+        return list;
+    }
+
+    /** The swap button: the other flight comes up. */
+    static void swap(Context c) {
+        List<Logic.Item> list = items(c, System.currentTimeMillis());
+        if (list.size() < 2) return;
+        prefs(c).edit().putString(K_SEL, list.get(1).id()).putLong(K_SEL_AT, System.currentTimeMillis()).commit();
+    }
+
+    /** The code picked in the gate panel for this flight, or null. */
+    static Logic.Code pick(Context c, Logic.Item it) {
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString(K_PICKS, "{}")).optJSONObject(it.id());
+            return p == null ? null : Logic.picked(it, p.optString("term"), p.optString("gates"), p.optString("gate"));
+        } catch (Exception e) { return null; }
+    }
+
+    static void savePick(Context c, Logic.Item it, Logic.Code code) {
+        try {
+            JSONObject all = new JSONObject(prefs(c).getString(K_PICKS, "{}")), keep = new JSONObject();
+            for (Logic.Leg l : legs(c)) for (String id : new String[] { l.key + "|A", l.key + "|D" })   // older flights' picks go
+                if (all.has(id)) keep.put(id, all.get(id));
+            keep.put(it.id(), new JSONObject().put("term", code.term).put("gates", code.gates).put("gate", it.gate()));
+            prefs(c).edit().putString(K_PICKS, keep.toString()).commit();
+        } catch (Exception e) { /* the widget keeps its own choice */ }
     }
 
     /** Puts a new code into the kept summary at once (the next download confirms it). */
@@ -136,14 +192,26 @@ public final class Api {
             JSONArray a = o.optJSONArray("legs");
             for (int i = 0; a != null && i < a.length(); i++) {
                 JSONObject j = a.getJSONObject(i);
-                String has = j.optString("codeTerm").isEmpty() ? j.optString("term") : j.optString("codeTerm");
-                if (j.optString("from").equalsIgnoreCase(ap) && Logic.normTerm(has).equals(Logic.normTerm(term))) {
-                    j.put("code", code);
-                    j.put("codeRow", true);
-                    j.put("codeTerm", Logic.normTerm(term));
-                }
+                if (j.optString("from").equalsIgnoreCase(ap)) patch(j, Logic.normTerm(term), gates, code);
+                if (j.optJSONObject("arr") != null && j.optString("to").equalsIgnoreCase(ap)) patch(j.getJSONObject("arr"), Logic.normTerm(term), gates, code);
             }
             p.edit().putString(K_DATA, o.toString()).apply();
         } catch (Exception e) { /* the next download fixes it */ }
+    }
+
+    private static void patch(JSONObject j, String term, String gates, String code) throws Exception {
+        String t = Logic.normTerm(j.optString("codeTerm")), g = j.optString("codeGates");
+        boolean none = j.optString("code").isEmpty() && g.isEmpty() && gates.isEmpty()
+            && (term.isEmpty() || term.equals(Logic.normTerm(j.optString("term"))));
+        if (none || (!j.optString("code").isEmpty() && t.equals(term) && g.equals(gates))) {
+            j.put("code", code);
+            j.put("codeRow", true);
+            j.put("codeTerm", term);
+        }
+        JSONArray a = j.optJSONArray("codes");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject r = a.getJSONObject(i);
+            if (r.optString("term").equals(term) && r.optString("gates").equals(gates)) r.put("code", code);
+        }
     }
 }

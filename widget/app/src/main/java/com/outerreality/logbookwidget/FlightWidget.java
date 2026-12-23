@@ -14,12 +14,14 @@ import android.widget.RemoteViews;
 import java.util.List;
 
 /**
- * The Home Screen widget. Blank (fully see-through) except from 4 hours before your next flight until it blocks out.
+ * The Home Screen widget. Blank (fully see-through) except from 4 hours before your next flight until it blocks out, and
+ * around an arrival (not at a maintenance base) with that airport's gate and code. The airport the gate and code are for is
+ * light blue in the route.
  * Everything it shows comes from the kept summary, so redrawing never needs the network.
  */
 public class FlightWidget extends AppWidgetProvider {
-    static final String ACTION_TICK = "com.outerreality.logbookwidget.TICK";
-    static final int WHITE = 0xFFE8EBF0, MUTED = 0xFFB4BCC8, AMBER = 0xFFF2B636, MAGENTA = 0xFFE070CC;
+    static final String ACTION_TICK = "com.outerreality.logbookwidget.TICK", ACTION_SWAP = "com.outerreality.logbookwidget.SWAP";
+    static final int WHITE = 0xFFE8EBF0, MUTED = 0xFFB4BCC8, AMBER = 0xFFF2B636, MAGENTA = 0xFFE070CC, BLUE = 0xFF7FB2FF;
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -36,12 +38,12 @@ public class FlightWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, FlightWidget.class));
         long now = System.currentTimeMillis();
         List<Logic.Leg> legs = Api.legs(c);
-        if (ids != null && ids.length > 0) m.updateAppWidget(ids, views(c, legs, now));
-        scheduleRedraw(c, Logic.nextRedraw(legs, now));
+        if (ids != null && ids.length > 0) m.updateAppWidget(ids, views(c, now));
+        scheduleRedraw(c, Logic.nextRedraw(legs, now, Api.prefs(c).getLong(Api.K_AT, 0)));
         FetchJob.ensure(c);
     }
 
-    static RemoteViews views(Context c, List<Logic.Leg> legs, long now) {
+    static RemoteViews views(Context c, long now) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         if (!Api.connected(c)) {
             v.setViewVisibility(R.id.content, View.GONE);
@@ -51,33 +53,42 @@ public class FlightWidget extends AppWidgetProvider {
             return v;
         }
         v.setViewVisibility(R.id.setup, View.GONE);
-        Logic.Leg s = Logic.showing(legs, now);
-        if (s == null) {                                   // nothing to show: the widget is invisible
+        List<Logic.Item> items = Api.items(c, now);
+        if (items.isEmpty()) {                                   // nothing to show: the widget is invisible
             v.setViewVisibility(R.id.content, View.GONE);
             return v;
         }
         v.setViewVisibility(R.id.content, View.VISIBLE);
+        Logic.Item it = items.get(0);
+        Logic.Leg s = it.leg;
+        Logic.Code pick = Api.pick(c, it), code = pick != null ? pick : it.auto();
+        boolean many = it.codes().size() > 1;
         v.setTextViewText(R.id.flt, s.flt);
+        v.setTextColor(R.id.from, it.arr ? MUTED : BLUE);
+        v.setTextColor(R.id.to, it.arr ? BLUE : MUTED);
         v.setTextViewText(R.id.from, s.from);
         v.setTextViewText(R.id.to, s.to);
         v.setViewVisibility(R.id.to, s.to.isEmpty() ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.plane, s.to.isEmpty() ? View.GONE : View.VISIBLE);
-        v.setTextViewText(R.id.countdown, Logic.countdown(s, now));
-        if (s.gate.isEmpty()) {
+        v.setTextViewText(R.id.countdown, it.arr ? Logic.arrStatus(s, now) : Logic.countdown(s, now));
+        String gate = Logic.gateLabel(it, pick);
+        if (gate.isEmpty()) {
             v.setViewVisibility(R.id.gate, View.GONE);
         } else {
             v.setViewVisibility(R.id.gate, View.VISIBLE);
-            v.setTextViewText(R.id.gate, s.gate);
-            v.setInt(R.id.gate, "setBackgroundResource", s.gchg ? R.drawable.gate_box_amber : R.drawable.gate_box);
-            v.setTextColor(R.id.gate, s.gchg ? AMBER : WHITE);
+            v.setTextViewText(R.id.gate, gate);
+            v.setInt(R.id.gate, "setBackgroundResource", it.gchg() ? R.drawable.gate_box_amber : R.drawable.gate_box);
+            v.setTextColor(R.id.gate, it.gchg() ? AMBER : WHITE);
+            v.setTextViewCompoundDrawablesRelative(R.id.gate, 0, 0, many ? R.drawable.chevron_down : 0, 0);
         }
-        String t = Logic.shownTime(s);
+        String t = it.arr ? "" : Logic.shownTime(s);
         v.setViewVisibility(R.id.time, t.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.time, t);
         v.setTextColor(R.id.time, s.late > 0 ? AMBER : WHITE);
-        v.setViewVisibility(R.id.codeBox, s.codeRow ? View.VISIBLE : View.GONE);   // airport not on the list (Kona): no Code
-        v.setTextViewText(R.id.code, s.code.isEmpty() ? "\u2014" : s.code);
-        v.setTextColor(R.id.code, s.code.isEmpty() ? MUTED : WHITE);
+        v.setViewVisibility(R.id.codeBox, it.codeRow() ? View.VISIBLE : View.GONE);   // airport not on the list (Kona): no Code
+        v.setTextViewText(R.id.code, code.code.isEmpty() ? "\u2014" : code.code);
+        v.setTextColor(R.id.code, code.code.isEmpty() ? MUTED : WHITE);
+        v.setViewVisibility(R.id.altBox, it.arr ? View.GONE : View.VISIBLE);   // already landed: no altimeter
         v.setTextViewText(R.id.alt, s.alt.isEmpty() ? "\u2014" : s.alt);
         v.setTextColor(R.id.alt, s.alt.isEmpty() ? MUTED : WHITE);
 
@@ -86,13 +97,26 @@ public class FlightWidget extends AppWidgetProvider {
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.root, activity(c, 11, open));
         Intent codes = new Intent(c, CodesActivity.class)
-            .putExtra(CodesActivity.EXTRA_AP, s.from)
-            .putExtra(CodesActivity.EXTRA_TERM, s.codeTerm)
-            .putExtra(CodesActivity.EXTRA_GATES, s.codeGates)
-            .putExtra(CodesActivity.EXTRA_GATE, s.gate)
-            .putExtra(CodesActivity.EXTRA_FA_TERM, s.term)
+            .putExtra(CodesActivity.EXTRA_AP, it.airport())
+            .putExtra(CodesActivity.EXTRA_TERM, code.term)
+            .putExtra(CodesActivity.EXTRA_GATES, code.gates)
+            .putExtra(CodesActivity.EXTRA_GATE, it.gate())
+            .putExtra(CodesActivity.EXTRA_FA_TERM, it.term())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         v.setOnClickPendingIntent(R.id.codeBox, activity(c, 12, codes));
+
+        // tap the gate box: every code at this airport, in a small panel under it (only when there's more than one)
+        Intent panel = new Intent(c, GatePanel.class).putExtra(GatePanel.EXTRA_ID, it.id())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        // mutable, so the Home Screen can add where the box is (its source bounds); it only ever opens this app's own panel
+        v.setOnClickPendingIntent(R.id.gate, many ? PendingIntent.getActivity(c, 13, panel, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                                                  : activity(c, 11, open));
+
+        // another flight is waiting: the button swaps to it
+        v.setViewVisibility(R.id.swap, items.size() > 1 ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.swapText, Logic.place(Logic.items(Api.legs(c), now, Api.prefs(c).getLong(Api.K_AT, 0)), it));
+        v.setOnClickPendingIntent(R.id.swap, PendingIntent.getBroadcast(c, 14, new Intent(c, Ticker.class).setAction(ACTION_SWAP),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
     }
 

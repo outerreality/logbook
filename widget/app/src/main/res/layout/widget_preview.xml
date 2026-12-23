@@ -34,7 +34,7 @@
                 android:layout_marginStart="8dp">
                 <TextView android:id="@+id/from" style="@style/W.Big"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textColor="#B4BCC8" android:text="KSFO" />
+                    android:textColor="#7FB2FF" android:text="KSFO" />
                 <ImageView android:id="@+id/plane"
                     android:layout_width="14.5dp" android:layout_height="14.5dp"
                     android:layout_marginStart="5.5dp" android:layout_marginEnd="5.5dp"
@@ -50,15 +50,22 @@
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="horizontal"
             android:gravity="center_vertical">
             <TextView android:id="@+id/gate" style="@style/W"
                 android:layout_width="wrap_content" android:layout_height="21dp"
                 android:minWidth="22dp" android:paddingStart="4dp" android:paddingEnd="4dp"
                 android:layout_marginEnd="6dp" android:gravity="center"
+                android:maxWidth="84dp" android:ellipsize="end" android:drawablePadding="2dp"
                 android:background="@drawable/gate_box" android:textSize="13sp" android:fontFamily="sans-serif-medium"
                 android:textStyle="bold" android:textColor="#E8EBF0" android:text="B8" />
             <TextView android:id="@+id/time" style="@style/W.Value"
@@ -79,11 +86,33 @@
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:textStyle="bold" android:letterSpacing="0.06" android:maxWidth="160dp" android:ellipsize="end" android:text="4729" />
             </LinearLayout>
+            <LinearLayout
+                android:id="@+id/altBox"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:baselineAligned="true">
             <TextView style="@style/W.Label" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="16dp" android:layout_marginEnd="4dp" android:text="Alt" />
             <TextView android:id="@+id/alt" style="@style/W.Value"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textStyle="bold" android:text="30.02" />
+            </LinearLayout>
+        </LinearLayout>
+            <FrameLayout
+                android:id="@+id/swap"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+                <TextView android:id="@+id/swapText" style="@style/W"
+                    android:layout_width="wrap_content" android:layout_height="24dp"
+                    android:paddingStart="10dp" android:paddingEnd="6dp" android:gravity="center"
+                    android:background="@drawable/swap_pill" android:drawableEnd="@drawable/chevron_right" android:drawablePadding="1dp"
+                    android:textSize="12.5sp" android:fontFamily="sans-serif-medium" android:textColor="#C8CED8" android:text="1/2" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 
