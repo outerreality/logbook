@@ -6169,8 +6169,9 @@
     try { localStorage.setItem(DNEXT_KEY, dashNextOpen ? '1' : '0'); } catch (e) {}
     var d = listView.querySelector('.dash'), x = d && d.querySelector('.dnx'), c = d && d.querySelector('.dchev');
     if (x && x.querySelector('.mc.brief')) {              // Dec 22 (3): the full briefing unfolds like Info (same easing), a touch longer for its height
-      x.classList.add('noTr');
-      foldAnim(x, dashNextOpen, function (o) { x.classList.toggle('open', o); }, function () { x.classList.remove('noTr'); }, { ms: function (h) { return Math.max(INFO_MS, Math.min(500, INFO_MS * h / 420)); } });
+      x.classList.add('noTr');                            // Dec 23: (offsetHeight below: the shut state has to settle before the small card's own
+                                                          // transition comes back, or it plays too: popped open and closed again at the end)
+      foldAnim(x, dashNextOpen, function (o) { x.classList.toggle('open', o); }, function () { void x.offsetHeight; x.classList.remove('noTr'); }, { ms: function (h) { return Math.max(INFO_MS, Math.min(500, INFO_MS * h / 420)); } });
     } else if (x) x.classList.toggle('open', dashNextOpen && !!x.querySelector('.mc'));
     if (c) c.classList.toggle('up', dashNextOpen);
   }
