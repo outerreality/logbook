@@ -6255,12 +6255,15 @@
     t.style.height = h1 + 'px'; from.style.opacity = '0'; to.style.opacity = '1';
     setTimeout(function () { renderList(); }, 320);
   }
+  var TO_LOG_AFTER_MS = 24 * 3600000;
   function renderList() {
     if (typeof applyFaToLegs === 'function') applyFaToLegs();
     if (typeof askInbound === 'function') setTimeout(function () { askInbound(false); }, 0);
-    var toLog = toLogList(), tl = timesList(), h = [];
+    var h = [];
     h.push('<div class="dash' + (dashEdit >= 0 ? ' edit' : '') + '">' + dashHtml() + '</div>');
-    var need = toLog.concat(tl);                       // flights that didn't log themselves (rare since auto-logging)
+    // Dec 22 (4): only flights still not logged a full day after they arrived; before that they normally log themselves.
+    // (A logged flight whose times changed isn't one: its card says Update.)
+    var need = toLogList().filter(function (k) { return Date.now() - sched.legs[k].endMs > TO_LOG_AFTER_MS; });
     if (need.length) {
       var first = -1;
       need.forEach(function (k) { if (first < 0 || sched.legs[k].endMs < sched.legs[first].endMs) first = k; });
