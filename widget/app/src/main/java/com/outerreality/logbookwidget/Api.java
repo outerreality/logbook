@@ -96,7 +96,8 @@ public final class Api {
             JSONObject o = r instanceof JSONObject ? (JSONObject) r : new JSONObject();
             if (!o.optBoolean("ok")) throw new Exception(o.optString("message", "The Schedule Isn\u2019t Available"));
             p.edit().putString(K_DATA, o.toString()).putLong(K_AT, System.currentTimeMillis())
-                .putBoolean(K_FAILED, false).putBoolean(K_AUTH, false).putString(K_ERR, "").apply();
+                .putBoolean(K_FAILED, false).putBoolean(K_AUTH, false).putString(K_ERR, "").commit();
+            AlarmSetter.fromData(c);                              // Dec 23: Trip Start follows the schedule
             return true;
         } catch (AuthException e) {
             p.edit().putBoolean(K_FAILED, true).putBoolean(K_AUTH, !key(c).isEmpty()).putString(K_ERR, e.getMessage()).apply();

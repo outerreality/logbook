@@ -10,8 +10,13 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- asking the phone's Clock app to set an alarm -->
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Dec 23: the Trip Start and Van Time alarms -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:label="Logbook Widget"
@@ -51,6 +56,38 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true" />
+
+        <!-- the alarms: the wake-up, the ringing and its screen -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false" />
+        <service
+            android:name=".RingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".RingActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <!-- the van time from the logbook app: logbookwidget://van?... (no screen) -->
+        <activity
+            android:name=".VanActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="logbookwidget" android:host="van" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".FlightWidget"

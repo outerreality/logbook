@@ -1,98 +1,145 @@
 package com.outerreality.logbookwidget;
 
 import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.provider.AlarmClock;
+import android.net.Uri;
+
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
 /**
- * Asks the phone's Clock app to set an alarm, without opening it. TEST VERSION (Dec 23): two buttons in the app find out
- * whether this phone allows it with the app open, and by itself with the phone locked ("Display Over Other Apps" is what
- * lets it run then). Whether the Clock really took it is read back from the phone's own "next alarm".
+ * Keeps the two alarms (Trip Start, Van Time; plus a short-lived test one) and hands them to Android. One Android alarm per
+ * slot, replaced each time, so nothing piles up. arm() can be called any time: it puts everything back the way the kept
+ * slots say (after a restart, an app update, a clock change, each download).
  */
 final class AlarmSetter {
     private AlarmSetter() {}
 
-    static final String ACTION_TEST = "com.outerreality.logbookwidget.ALARM_TEST";
-    static final long WAIT = 60000, AHEAD = 3 * 60000;          // locked test: asks 1 min after the tap, for 3 min after that
-    private static final String K_MODE = "alMode", K_DUE = "alDue", K_SENT = "alSent", K_FOR = "alFor", K_ERR = "alErr", K_OK = "alOk";
+    static final String TRIP = "trip", VAN = "van", TEST = "test";
+    static final String[] SLOTS = { TRIP, VAN, TEST };
+    static final String EXTRA = "slot", CHANNEL = "alarms", CHANNEL_MISSED = "missed";
 
-    /** Whole minutes only: an alarm has no seconds. */
-    static long minute(long ms) { return ms / 60000 * 60000; }
+    static String title(String slot) { return TRIP.equals(slot) ? "Trip Start" : VAN.equals(slot) ? "Van Time" : "Test Alarm"; }
 
-    /** Hands the alarm to the Clock app. "" = handed over (not yet known whether it was taken), else what went wrong. */
-    static String set(Context c, long at, String label) {
-        Calendar k = Calendar.getInstance();                       // the phone's own time zone, like the Clock app
-        k.setTimeInMillis(at);
-        Intent i = new Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, k.get(Calendar.HOUR_OF_DAY))
-            .putExtra(AlarmClock.EXTRA_MINUTES, k.get(Calendar.MINUTE))
-            .putExtra(AlarmClock.EXTRA_MESSAGE, label)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        try { c.startActivity(i); return ""; }
-        catch (Exception e) { return e.getClass().getSimpleName(); }
+    static synchronized AlarmLogic.Slot load(Context c, String slot) {
+        AlarmLogic.Slot s = new AlarmLogic.Slot();
+        try {
+            JSONObject j = new JSONObject(Api.prefs(c).getString("alarm_" + slot, "{}"));
+            s.id = j.optString("id"); s.sub = j.optString("sub");
+            s.at = j.optLong("at"); s.dep = j.optLong("dep"); s.snooze = j.optLong("snooze"); s.auto = j.optInt("auto");
+            s.off = j.optBoolean("off"); s.done = j.optBoolean("done");
+        } catch (Exception e) { /* nothing kept */ }
+        return s;
     }
 
-    /** Is the phone's next alarm the one asked for? */
-    static boolean taken(Context c, long at) {
+    static synchronized void save(Context c, String slot, AlarmLogic.Slot s) {
+        JSONObject j = new JSONObject();
+        try {
+            j.put("id", s.id).put("sub", s.sub).put("at", s.at).put("dep", s.dep).put("snooze", s.snooze).put("auto", s.auto)
+                .put("off", s.off).put("done", s.done);
+        } catch (Exception e) { return; }
+        Api.prefs(c).edit().putString("alarm_" + slot, j.toString()).commit();
+    }
+
+    /** Keeps it and sets it. */
+    static synchronized void set(Context c, String slot, AlarmLogic.Slot s) { save(c, slot, s); arm(c); }
+
+    private static PendingIntent fire(Context c, String slot) {
+        Intent i = new Intent(c, AlarmReceiver.class).setAction(AlarmReceiver.RING).setData(Uri.parse("alarm:" + slot))
+            .putExtra(EXTRA, slot).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        return PendingIntent.getBroadcast(c, 30, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static synchronized void arm(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        AlarmManager.AlarmClockInfo n = am == null ? null : am.getNextAlarmClock();
-        return n != null && minute(n.getTriggerTime()) == minute(at);
+        long now = System.currentTimeMillis();
+        for (String slot : SLOTS) {
+            if (slot.equals(Ringer.slot())) continue;                 // it's ringing right now
+            AlarmLogic.Slot s = load(c, slot);
+            long at = AlarmLogic.rings(s);
+            PendingIntent p = fire(c, slot);
+            if (at <= 0) { am.cancel(p); continue; }
+            if (at < now - AlarmLogic.LATE) {                          // the phone was off for it
+                am.cancel(p);
+                s.done = true; s.snooze = 0; save(c, slot, s);
+                missed(c, slot, s);
+                continue;
+            }
+            try {
+                if (at > now + AlarmLogic.FAR) {                       // days ahead: wakes a day before and sets it properly then
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at - AlarmLogic.FAR, p);
+                } else {
+                    PendingIntent show = PendingIntent.getActivity(c, 31, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(Math.max(at, now + 500), show), p);
+                }
+            } catch (SecurityException e) {                            // exact alarms switched off for the app: the closest Android allows
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(at, now + 500), p);
+            }
+        }
     }
 
-    static void testNow(Context c) {
-        clear(c, "open", 0);
-        send(c, "Test: App Open");
+    /** The trip part of the kept summary (called after each download, and once an alarm is over). */
+    static synchronized void fromData(Context c) {
+        try {
+            JSONObject o = new JSONObject(Api.prefs(c).getString(Api.K_DATA, "{}"));
+            if (!o.has("trip")) return;                                // the logbook didn't say
+            JSONObject t = o.optJSONObject("trip");
+            AlarmLogic.Slot n = null;
+            if (t != null) {
+                n = new AlarmLogic.Slot();
+                n.id = t.optString("id"); n.at = t.optLong("at"); n.dep = t.optLong("dep"); n.sub = t.optString("sub");
+            }
+            if (TRIP.equals(Ringer.slot())) return;
+            save(c, TRIP, AlarmLogic.trip(load(c, TRIP), n, System.currentTimeMillis()));
+        } catch (Exception e) { /* keeps what's set */ }
+        arm(c);
     }
 
-    static void testLocked(Context c) {
-        long due = System.currentTimeMillis() + WAIT;
-        clear(c, "locked", due);
-        AlarmManager am = c.getSystemService(AlarmManager.class);
-        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, PendingIntent.getBroadcast(c, 21,
-            new Intent(c, Ticker.class).setAction(ACTION_TEST).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    static synchronized void stop(Context c, String slot) {
+        AlarmLogic.Slot s = load(c, slot);
+        s.done = true; s.snooze = 0; s.auto = 0;
+        save(c, slot, s);
+        Ringer.end(c);
+        fromData(c);
+        arm(c);
     }
 
-    private static void clear(Context c, String mode, long due) {
-        Api.prefs(c).edit().putString(K_MODE, mode).putLong(K_DUE, due).putLong(K_SENT, 0).putLong(K_FOR, 0).putString(K_ERR, "").putBoolean(K_OK, false).commit();
+    static synchronized void snooze(Context c, String slot, boolean byItself) {
+        AlarmLogic.Slot s = load(c, slot);
+        s.auto = byItself ? s.auto + 1 : 0;
+        if (s.auto > 3) { missed(c, slot, s); stop(c, slot); return; }   // rang 10 minutes four times and nobody came
+        s.snooze = System.currentTimeMillis() + AlarmLogic.SNOOZE;
+        save(c, slot, s);
+        Ringer.end(c);
+        arm(c);
     }
 
-    /** From the button, or from the locked test's own timer. */
-    static void send(Context c, String label) {
-        long now = System.currentTimeMillis(), at = minute(now + AHEAD);
-        String err = set(c, at, label);
-        Api.prefs(c).edit().putLong(K_SENT, now).putLong(K_FOR, at).putString(K_ERR, err).commit();
+    static void channels(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel a = new NotificationChannel(CHANNEL, "Alarms", NotificationManager.IMPORTANCE_HIGH);
+        a.setSound(null, null);                                       // the alarm sound is played by the app itself
+        a.enableVibration(false);
+        a.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(a);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MISSED, "Missed Alarms", NotificationManager.IMPORTANCE_HIGH));
     }
 
-    /** Looks whether the Clock took it, and keeps the answer (the alarm is gone from "next" once it has rung). */
-    static void check(Context c) {
-        SharedPreferences p = Api.prefs(c);
-        long at = p.getLong(K_FOR, 0);
-        if (at != 0 && !p.getBoolean(K_OK, false) && taken(c, at)) p.edit().putBoolean(K_OK, true).commit();
+    private static void missed(Context c, String slot, AlarmLogic.Slot s) {
+        try {
+            channels(c);
+            c.getSystemService(NotificationManager.class).notify(50, new android.app.Notification.Builder(c, CHANNEL_MISSED)
+                .setSmallIcon(R.drawable.plane).setContentTitle("Missed Alarm: " + title(slot) + " " + hm(s.at)).setContentText(s.sub).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 31, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .build());
+        } catch (Exception e) { /* notifications off */ }
     }
 
-    /** The result line under the buttons; "" = nothing tried yet. */
-    static String result(Context c) {
-        SharedPreferences p = Api.prefs(c);
-        String mode = p.getString(K_MODE, "");
-        if (mode.isEmpty()) return "";
-        String name = mode.equals("open") ? "App Open" : "Phone Locked";
-        long sent = p.getLong(K_SENT, 0), due = p.getLong(K_DUE, 0), now = System.currentTimeMillis();
-        if (sent == 0) return name + (now < due + 30000 ? ": Lock The Phone Now, Alarm Due " + hm(minute(due + AHEAD)) : ": Didn\u2019t Run");
-        String err = p.getString(K_ERR, ""), at = hm(p.getLong(K_FOR, 0));
-        if (!err.isEmpty()) return name + ": Failed (" + err + ")";
-        if (p.getBoolean(K_OK, false)) return name + ": Alarm Set For " + at;
-        return name + (now < sent + 15000 ? ": Checking\u2026" : ": Asked For " + at + ", Not Confirmed");
-    }
-
-    private static String hm(long ms) { return new SimpleDateFormat("HH:mm", Locale.US).format(new Date(ms)); }
+    static String hm(long ms) { return new SimpleDateFormat("HH:mm", Locale.US).format(new Date(ms)); }
 }

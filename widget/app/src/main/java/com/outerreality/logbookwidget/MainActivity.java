@@ -29,7 +29,8 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private TextView status, statusHelp, updated, next;
-    private TextView alarmResult;
+    private TextView tripSub, tripAt, vanSub, vanAt;
+    private Button notes, test;
     private Button addWidget, background, refresh, overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -67,6 +68,41 @@ public class MainActivity extends Activity {
         next = Ui.text(this, "", 17, Ui.TEXT, false);
         card.addView(next);
 
+        // Dec 23: the only two alarms (tap Trip Start = off / on; the van's is set in the logbook app)
+        LinearLayout al = Ui.column(this);
+        al.setBackground(Ui.box(this, Ui.SURFACE, Ui.LINE, 12));
+        al.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 6));
+        LinearLayout.LayoutParams ap = Ui.fill();
+        ap.topMargin = Ui.dp(this, 10);
+        col.addView(al, ap);
+        al.addView(Ui.label(this, "Alarms"));
+        tripSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); tripAt = Ui.text(this, "", 21, Ui.TEXT, true);
+        vanSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); vanAt = Ui.text(this, "", 21, Ui.TEXT, true);
+        LinearLayout tripRow = alarmRow(AlarmSetter.TRIP, tripSub, tripAt);
+        al.addView(tripRow, Ui.fill());
+        View line = new View(this);
+        line.setBackgroundColor(Ui.LINE);
+        al.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
+        al.addView(alarmRow(AlarmSetter.VAN, vanSub, vanAt), Ui.fill());
+        tripRow.setOnClickListener(v -> {
+            AlarmLogic.Slot s = AlarmSetter.load(this, AlarmSetter.TRIP);
+            if (s.at <= System.currentTimeMillis() || s.done) return;
+            s.off = !s.off;
+            AlarmSetter.set(this, AlarmSetter.TRIP, s);
+            showAlarms();
+        });
+        notes = Ui.button(this, "Let Alarms Show On The Screen", false);
+        notes.setOnClickListener(v -> askNotes());
+        col.addView(notes, spaced());
+        test = Ui.button(this, "Test Alarm", false);
+        test.setOnClickListener(v -> {
+            long at = System.currentTimeMillis() + 60000;
+            AlarmSetter.set(this, AlarmSetter.TEST, AlarmLogic.van(at, "This Is Only A Test"));
+            test.setText("Rings In 1 Minute \u00B7 Turn The Screen Off");
+            ui.postDelayed(() -> test.setText("Test Alarm"), 60000);
+        });
+        col.addView(test, spaced());
+
         addWidget = Ui.button(this, "Add The Widget To Your Home Screen", true);
         addWidget.setOnClickListener(v -> pinWidget());
         col.addView(addWidget, spaced());
@@ -80,29 +116,12 @@ public class MainActivity extends Activity {
         background.setOnClickListener(v -> askBackground());
         col.addView(background, spaced());
 
-        overlay = Ui.button(this, "Let Gate Codes Open Over The Home Screen", false);
+        overlay = Ui.button(this, "Let Alarms And Gate Codes Open Over The Home Screen", false);
         overlay.setOnClickListener(v -> {
             try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }
         });
         col.addView(overlay, spaced());
-        // Dec 23: alarm test (will this phone's Clock take an alarm from here?)
-        LinearLayout test = Ui.column(this);
-        test.setBackground(Ui.box(this, Ui.SURFACE, Ui.LINE, 12));
-        test.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 14));
-        LinearLayout.LayoutParams tp = Ui.fill();
-        tp.topMargin = Ui.dp(this, 16);
-        col.addView(test, tp);
-        test.addView(Ui.label(this, "Alarm Test"));
-        Button now = Ui.button(this, "1. Test With App Open", false);
-        now.setOnClickListener(v -> { AlarmSetter.testNow(this); watchAlarm(); });
-        test.addView(now, spaced());
-        Button locked = Ui.button(this, "2. Test With Phone Locked", false);
-        locked.setOnClickListener(v -> { AlarmSetter.testLocked(this); watchAlarm(); });
-        test.addView(locked, spaced());
-        alarmResult = Ui.text(this, "", 15, Ui.TEXT, false);
-        alarmResult.setPadding(0, Ui.dp(this, 12), 0, 0);
-        test.addView(alarmResult);
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { /* not shown */ }
         TextView version = Ui.text(this, "Version " + ver, 13.5f, Ui.MUTED, false);
@@ -110,6 +129,44 @@ public class MainActivity extends Activity {
         col.addView(version);
         setContentView(sv);
         handleSetup(getIntent());
+    }
+
+    private LinearLayout alarmRow(String slot, TextView sub, TextView at) {
+        LinearLayout r = Ui.row(this), l = Ui.column(this);
+        r.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
+        l.addView(Ui.text(this, AlarmSetter.title(slot), 17, Ui.TEXT, true));
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        l.addView(sub);
+        r.addView(l, Ui.weight());
+        r.addView(at, Ui.wrap());
+        return r;
+    }
+
+    private void showAlarms() {
+        AlarmLogic.Slot t = AlarmSetter.load(this, AlarmSetter.TRIP), v = AlarmSetter.load(this, AlarmSetter.VAN);
+        showAlarm(t, tripSub, tripAt);
+        showAlarm(v, vanSub, vanAt);
+        boolean can = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
+        notes.setVisibility(can ? View.GONE : View.VISIBLE);
+    }
+
+    private void showAlarm(AlarmLogic.Slot s, TextView sub, TextView at) {
+        long now = System.currentTimeMillis(), r = s.off ? s.at : AlarmLogic.rings(s);
+        if (r <= now) { sub.setText("None Set"); at.setText("\u2014"); at.setTextColor(Ui.MUTED); return; }
+        sub.setText(s.sub + (s.off ? " \u00B7 Off" : s.snooze > 0 ? " \u00B7 Snoozed" : ""));
+        at.setText((isToday(r) ? new SimpleDateFormat("HH:mm", Locale.US) : new SimpleDateFormat(r - now < 6 * 86400000L ? "EEE HH:mm" : "MMM d HH:mm", Locale.US)).format(new Date(r)));
+        at.setTextColor(s.off ? Ui.MUTED : Ui.TEXT);
+    }
+
+    /** Android 13+: notifications are asked for once; after a no, only the phone's settings can turn them on. */
+    private void askNotes() {
+        SharedPreferences p = Api.prefs(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("askedNotes", false)) {
+            p.edit().putBoolean("askedNotes", true).apply();
+            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+        } else {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
     }
 
     private LinearLayout.LayoutParams spaced() {
@@ -128,28 +185,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        AlarmSetter.arm(this);
         FlightWidget.update(this);                              // the overlay permission may just have been given
         show();
-        watchAlarm();
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        ui.removeCallbacks(alarmTick);
-    }
-
-    private final Runnable alarmTick = this::watchAlarm;
-
-    /** Keeps the alarm test's result line current while this screen is open. */
-    private void watchAlarm() {
-        ui.removeCallbacks(alarmTick);
-        AlarmSetter.check(this);
-        String r = AlarmSetter.result(this);
-        alarmResult.setText(r);
-        alarmResult.setVisibility(r.isEmpty() ? View.GONE : View.VISIBLE);
-        alarmResult.setTextColor(r.contains("Alarm Set For") ? Ui.OK : r.contains("Failed") || r.contains("Not Confirmed") || r.contains("Run") ? Ui.WARN : Ui.TEXT);
-        if (!r.isEmpty()) ui.postDelayed(alarmTick, 1000);
     }
 
     /** logbookwidget://setup?w=KEY (from the setup page's Connect button). */
@@ -181,6 +219,7 @@ public class MainActivity extends Activity {
     }
 
     private void show() {
+        showAlarms();
         SharedPreferences p = Api.prefs(this);
         boolean connected = Api.connected(this);
         if (connected) {

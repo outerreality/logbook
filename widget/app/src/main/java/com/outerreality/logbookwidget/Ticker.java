@@ -11,16 +11,8 @@ public class Ticker extends BroadcastReceiver {
         String a = i.getAction() == null ? "" : i.getAction();
         if (FlightWidget.ACTION_PANEL.equals(a)) { GateOverlay.show(c, i.getStringExtra(GatePanel.EXTRA_ID), i.getSourceBounds()); return; }
         if (FlightWidget.ACTION_SWAP.equals(a)) { Api.swap(c); FlightWidget.update(c); return; }
-        if (AlarmSetter.ACTION_TEST.equals(a)) {                    // the locked alarm test: ask the Clock, then see whether it took it
-            final PendingResult r = goAsync();
-            AlarmSetter.send(c, "Test: Phone Locked");
-            new Thread(() -> {
-                for (int n = 0; n < 8; n++) { try { Thread.sleep(1000); } catch (InterruptedException e) { break; } AlarmSetter.check(c); }
-                r.finish();
-            }).start();
-            return;
-        }
         FlightWidget.update(c);
+        AlarmSetter.arm(c);                                      // Dec 23: the alarms too (after a restart, an update, a clock change)
         if (!FlightWidget.ACTION_TICK.equals(a)) FetchJob.schedule(c, 0);
     }
 }

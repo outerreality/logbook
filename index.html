@@ -201,6 +201,19 @@
   #infoPanel .hgc svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: color .2s; }
   #infoPanel .hgc .hgv { display: block; max-width: 72px; font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #infoPanel .hgc.ed { width: 130px; }
+  /* Dec 23: the van on the Transport row (tap: the van time drops down); once set, a clock with its alarm time beside it */
+  #infoPanel .trr { position: relative; } #infoPanel .trr .ival { padding-right: 46px; } #infoPanel .trr.set .ival { padding-right: 104px; }
+  #infoPanel .vg { position: absolute; right: -10px; top: 5px; display: flex; align-items: flex-start; gap: 0; }
+  #infoPanel .vg .hgc { width: 56px; height: auto; min-height: 44px; padding-top: 4px; justify-content: flex-start; line-height: 1; }
+  #infoPanel .vg .hgc.vact { color: var(--primary); opacity: 1; }
+  #infoPanel .vg .hgc .ampm { font-size: 9px; margin-left: 1px; }
+  #infoPanel .irow.vanr { margin: 0 -12px; padding: 0 12px; align-items: center; position: relative; border-top: 0; min-height: 46px; }
+  #infoPanel .irow.vanr[hidden] { display: none; }
+  #infoPanel .irow.vanr::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: var(--line); }
+  #infoPanel .irow.vanr:last-child { margin-bottom: -4px; border-radius: 0 0 13px 13px; }
+  #infoPanel .irow.vanr:focus-within { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--primary); }
+  #infoPanel .vanr input { width: 100%; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; font: inherit; color: var(--text); font-variant-numeric: tabular-nums; caret-color: var(--primary); }
+  #infoPanel .vanr input::placeholder { color: var(--muted); opacity: .55; } #infoPanel .vanr input.bad { color: var(--warn); }
   #infoPanel .hgc .hgin { width: 120px; margin: 0; font: inherit; font-size: 13px; line-height: 16px; padding: 2px 6px; text-align: center; background: var(--bg); border: 1px solid var(--primary); border-radius: 6px; color: var(--text); }
   #infoPanel .hgc.copied svg { color: var(--ok); }
   .gnd.gam { color: var(--warn); } .gnd.grd { color: var(--danger); } .gnd { font-weight: 600; }
@@ -4020,6 +4033,8 @@
       if (tr && l && tr.dataset.leg === l.key) { capInfoLater = true; return; }
       ae.blur();                                       // another flight: the note saves, then the new one draws
     }
+    if (vanTyping() && l && vanRowEl.dataset.leg === l.key) { vanLater = true; return; }   // typing a van time: same (Dec 23)
+    vanLater = false;
     capInfoLater = false;
     infoPanel.innerHTML = '';
     infoPanel.classList.toggle('valuesFirst', INFO_VALUES_FIRST);
@@ -4068,7 +4083,7 @@
     if (!past) likelyRwyRow(l);
     var stay = l.endMs + 2 * 86400000 > Date.now();     // Dec 19: Hotel / Transport / Layover stay until 2 days after block in (you're at the hotel then)
     var tOut = stay ? info.transportOut : null;            // the van back to the airport, on the first flight after a layover
-    if (tOut) infoRow('Transport', [tOut.transport || ''].concat(tOut.transportPhone ? [phoneLink(tOut.transportPhone)] : []));
+    if (tOut) { infoRow('Transport', [tOut.transport || ''].concat(tOut.transportPhone ? [phoneLink(tOut.transportPhone)] : [])); vanMount(l, infoPanel.lastChild); }
     var v = stay ? info.layover : null;                    // Dec 15: no Hotel / Transport / Layover on flights that have happened
     if (v) {
       if (v.hotel || v.hotelPhone) {
@@ -4084,6 +4099,120 @@
     }
   }
 
+
+  // ---------- Van time + its alarm (Dec 23) ----------
+  // On the flight out of the hotel: tap the van, type the time (0515), and it folds up with the clock (the alarm, one hour
+  // before) beside the van. Tap the clock to change only the alarm; a new van time sets it back to an hour before. Tap the
+  // van twice with nothing typed = cancel. The alarm itself lives in the Logbook Widget app: it's handed over by a link
+  // (works offline; needs a tap or Done, so nothing is sent on a timer). Times are the hotel's local time: the last one
+  // before the departure, so the date is always right. One van alarm at a time: a new one takes over from any other.
+  var VAN_KEY = 'logbookVan', VAN_BEFORE = 60, vanRowEl = null, vanLater = false;
+  var VAN_CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.8M4.6 3.9 2.4 6.1M19.4 3.9l2.2 2.2"/></svg>';
+  var VAN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 17H3.3a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2h11.2c.7 0 1.3.3 1.7.9l3.9 5.2c.3.3.4.8.4 1.2V16a1 1 0 0 1-1 1h-1M8.8 17h6.4M2.3 11.8h18.4M9 6v5.8M15 6v5.8"/><circle cx="6.5" cy="17.2" r="2.1"/><circle cx="17.5" cy="17.2" r="2.1"/></svg>';
+  function vanAll() { try { return JSON.parse(localStorage.getItem(VAN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function vanStore(all) {
+    Object.keys(all).forEach(function (k) { if (!(all[k].vm > Date.now() - 3 * 86400000)) delete all[k]; });
+    try { localStorage.setItem(VAN_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function vanTyping() { return !!vanRowEl && vanRowEl.contains(document.activeElement); }
+  function vanDepMs(l) { return Date.parse(l.date + 'T' + l.out + ':00Z'); }
+  function vanLocalMin(l, ms) {                              // minutes after midnight at the departure airport
+    var a = AIRPORTS[l.from], d = new Date(ms);
+    try {
+      var p = new Intl.DateTimeFormat('en-US', { timeZone: a.tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(d), g = function (t) { return +p.filter(function (x) { return x.type === t; })[0].value; };
+      return g('hour') * 60 + g('minute');
+    } catch (e) { return d.getHours() * 60 + d.getMinutes(); }
+  }
+  function vanMs(l, hhmm) {                                  // '0515' -> the last 05:15 before the departure; 0 = not within 14 hours of it
+    var dep = vanDepMs(l), m = +hhmm.slice(0, 2) * 60 + +hhmm.slice(2), back = ((vanLocalMin(l, dep) - m) % 1440 + 1440) % 1440;
+    return !dep || back > 14 * 60 ? 0 : dep - back * 60000;
+  }
+  function vanRead(d) {                                      // digits typed -> 'HHMM' or '' ('515' = 05:15)
+    var t = d.length === 3 ? '0' + d : d;
+    return t.length === 4 && +t.slice(0, 2) < 24 && +t.slice(2) < 60 ? t : '';
+  }
+  function vanLess(hhmm, min) { var m = ((+hhmm.slice(0, 2) * 60 + +hhmm.slice(2) - min) % 1440 + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ('0' + m % 60).slice(-2); }
+  function vanSend(q) {                                      // to the widget app; it says "Van Alarm Set For 04:15" itself
+    var u = 'intent://van?' + q + '#Intent;scheme=logbookwidget;package=com.outerreality.logbookwidget;S.browser_fallback_url=' + encodeURIComponent('https://outerreality.github.io/logbook/widget.html') + ';end';
+    if (window.__vanSent) { window.__vanSent.push(u); return; }   // (test bench)
+    location.href = u;
+  }
+  function vanGlyphs(l) {
+    var e = vanAll()[l.key], b = function (f, svg, on, t) { return '<button type="button" class="hgc ' + (on ? 'on' : 'off') + '" data-vg="' + f + '" aria-label="' + (f === 'v' ? 'Van Time' : 'Van Alarm') + '">' + svg + (t ? '<span class="hgv">' + clock(t) + '</span>' : '') + '</button>'; };
+    return (e && e.a ? b('a', VAN_CLOCK, true, e.a) : '') + b('v', VAN_SVG, !!e, e && e.v);
+  }
+  function vanMount(l, row) {
+    var vg = document.createElement('div'), dr = document.createElement('div'), mode = '', d = '', idle = 0, inp, shown = '';
+    vg.className = 'vg'; row.classList.add('trr'); row.appendChild(vg);
+    dr.className = 'irow vanr'; dr.hidden = true; dr.dataset.leg = l.key;
+    dr.innerHTML = '<div class="ilab"></div><div class="ival"><input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off"></div>';
+    infoPanel.appendChild(dr); vanRowEl = dr; inp = dr.querySelector('input');
+    var draw = function () {
+      vg.innerHTML = vanGlyphs(l); row.classList.toggle('set', !!vg.querySelector('[data-vg="a"]'));
+      if (mode) { var g = vg.querySelector('[data-vg="' + mode + '"]'); if (g) g.classList.add('vact'); }
+    };
+    var wait = function () { clearTimeout(idle); if (!d) idle = setTimeout(function () { inp.blur(); }, 3500); };   // opened by accident
+    var start = function (m) {
+      mode = m; d = shown = ''; inp.value = ''; inp.classList.remove('bad');
+      var e = vanAll()[l.key], t = e && e[m], lab = m === 'v' ? 'Van Time' : 'Alarm Time';
+      dr.firstChild.textContent = lab; inp.setAttribute('aria-label', lab); inp.placeholder = t ? t.slice(0, 2) + ':' + t.slice(2) : '00:00';
+      draw(); wait();
+    };
+    var shut = function () {
+      mode = ''; clearTimeout(idle); draw();
+      foldAnim(dr, false, function (o) { dr.hidden = !o; }, function () { if (vanLater) renderInfo(sched.legs[sched.i]); }, { closeMs: 230 });
+    };
+    var take = function () {                                 // what was typed, if it makes sense
+      var t = vanRead(d), all = vanAll(), e = all[l.key], ms = t ? vanMs(l, t) : 0;
+      if (!ms) return;
+      if (mode === 'v') {
+        var a = vanLess(t, VAN_BEFORE), am = ms - VAN_BEFORE * 60000;
+        Object.keys(all).forEach(function (k) { if (k !== l.key && all[k].am > Date.now()) { all[k].a = ''; all[k].am = 0; } });   // (one van alarm at a time)
+        if (am > Date.now()) { all[l.key] = { v: t, vm: ms, a: a, am: am }; vanSend('at=' + am + '&a=' + a + '&v=' + t + '&f=' + encodeURIComponent(l.flt || '')); }
+        else { all[l.key] = { v: t, vm: ms, a: '', am: 0 }; if (e && e.am > Date.now()) vanSend('off=1'); }   // too late for an alarm: just the van time
+      } else if (e) {
+        if (ms <= Date.now()) return;
+        e.a = t; e.am = ms;
+        vanSend('at=' + ms + '&a=' + t + '&v=' + e.v + '&f=' + encodeURIComponent(l.flt || ''));
+      }
+      vanStore(all);
+    };
+    vg.addEventListener('mousedown', function (e) { if (vanTyping()) e.preventDefault(); });   // (a tap on a glyph doesn't close the row first)
+    vg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-vg]');
+      e.stopPropagation();
+      if (!b) return;
+      var m = b.dataset.vg;
+      if (!mode) {
+        start(m);
+        foldAnim(dr, true, function (o) { dr.hidden = !o; });
+        dr.hidden = false; inp.focus({ preventScroll: true });
+        setTimeout(function () { if (mode) dr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 380);
+        return;
+      }
+      if (m !== mode) { if (d) take(); start(m); return; }   // from the van to its clock, or back
+      if (!d && m === 'v') {                                 // the van twice, nothing typed = cancel
+        var all = vanAll(), had = all[l.key];
+        if (had) { delete all[l.key]; vanStore(all); if (had.am > Date.now()) vanSend('off=1'); }
+      }
+      inp.blur();
+    });
+    ['input', 'change', 'click'].forEach(function (ev) { dr.addEventListener(ev, function (e) { e.stopPropagation(); }); });   // (not a change to the flight form)
+    inp.addEventListener('input', function () {
+      var v = inp.value;
+      if (v.indexOf(shown) === 0) d += v.slice(shown.length).replace(/\D/g, '');
+      else if (v.length < shown.length) d = v ? d.slice(0, -1) : '';
+      else d = v.replace(/\D/g, '');
+      d = d.slice(0, 4);
+      shown = inp.value = d.length < 3 ? d : d.slice(0, 2) + ':' + d.slice(2); inp.setSelectionRange(shown.length, shown.length);
+      var t = vanRead(d), ms = t && d.length === 4 ? vanMs(l, t) : 1;
+      inp.classList.toggle('bad', d.length === 4 && (!t || !ms || (mode === 'a' && ms <= Date.now())));
+      wait();
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    inp.addEventListener('blur', function () { if (!mode) return; if (d) take(); shut(); });
+    draw();
+  }
 
   // Ground time (Dec 19): your next leg out of the airport you land at, when it's under 8 hours away (8 h or more is a layover).
   // Block in to the next block out, with the latest times. Amber 45-59 min, red under 45 (the Turn pill's limits).
