@@ -29,7 +29,8 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private TextView status, statusHelp, updated, next;
-    private TextView tripSub, tripAt, vanSub, vanAt;
+    private TextView tripSub, tripAt, vanSub, vanAt, testSub, testAt;
+    private LinearLayout testRow;
     private Button notes, test;
     private Button addWidget, background, refresh, overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -83,8 +84,15 @@ public class MainActivity extends Activity {
         View line = new View(this);
         line.setBackgroundColor(Ui.LINE);
         al.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
-        al.addView(alarmRow(AlarmSetter.VAN, vanSub, vanAt), Ui.fill());
+        LinearLayout vanRow = alarmRow(AlarmSetter.VAN, vanSub, vanAt);
+        al.addView(vanRow, Ui.fill());
+        testSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); testAt = Ui.text(this, "", 21, Ui.TEXT, true);
+        testRow = alarmRow(AlarmSetter.TEST, testSub, testAt);     // only while one is waiting or snoozed
+        al.addView(testRow, Ui.fill());
+        vanRow.setOnClickListener(v -> endSnooze(AlarmSetter.VAN));
+        testRow.setOnClickListener(v -> { AlarmSetter.stop(this, AlarmSetter.TEST); showAlarms(); });
         tripRow.setOnClickListener(v -> {
+            if (endSnooze(AlarmSetter.TRIP)) return;
             AlarmLogic.Slot s = AlarmSetter.load(this, AlarmSetter.TRIP);
             if (s.at <= System.currentTimeMillis() || s.done) return;
             s.off = !s.off;
@@ -98,6 +106,7 @@ public class MainActivity extends Activity {
         test.setOnClickListener(v -> {
             long at = System.currentTimeMillis() + 60000;
             AlarmSetter.set(this, AlarmSetter.TEST, AlarmLogic.van(at, "This Is Only A Test"));
+            showAlarms();
             test.setText("Rings In 1 Minute \u00B7 Turn The Screen Off");
             ui.postDelayed(() -> test.setText("Test Alarm"), 60000);
         });
@@ -142,10 +151,21 @@ public class MainActivity extends Activity {
         return r;
     }
 
+    /** A snoozed alarm: a tap turns it off for good. */
+    private boolean endSnooze(String slot) {
+        if (!AlarmSetter.snoozing(AlarmSetter.load(this, slot), System.currentTimeMillis())) return false;
+        AlarmSetter.stop(this, slot);
+        showAlarms();
+        return true;
+    }
+
     private void showAlarms() {
         AlarmLogic.Slot t = AlarmSetter.load(this, AlarmSetter.TRIP), v = AlarmSetter.load(this, AlarmSetter.VAN);
         showAlarm(t, tripSub, tripAt);
         showAlarm(v, vanSub, vanAt);
+        AlarmLogic.Slot x = AlarmSetter.load(this, AlarmSetter.TEST);
+        testRow.setVisibility(AlarmLogic.rings(x) > System.currentTimeMillis() ? View.VISIBLE : View.GONE);
+        showAlarm(x, testSub, testAt);
         boolean can = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
         notes.setVisibility(can ? View.GONE : View.VISIBLE);
     }
@@ -153,7 +173,7 @@ public class MainActivity extends Activity {
     private void showAlarm(AlarmLogic.Slot s, TextView sub, TextView at) {
         long now = System.currentTimeMillis(), r = s.off ? s.at : AlarmLogic.rings(s);
         if (r <= now) { sub.setText("None Set"); at.setText("\u2014"); at.setTextColor(Ui.MUTED); return; }
-        sub.setText(s.sub + (s.off ? " \u00B7 Off" : s.snooze > 0 ? " \u00B7 Snoozed" : ""));
+        sub.setText(s.sub + (s.off ? " \u00B7 Off" : s.snooze > now ? " \u00B7 Snoozed, Tap To Turn Off" : ""));
         at.setText((isToday(r) ? new SimpleDateFormat("HH:mm", Locale.US) : new SimpleDateFormat(r - now < 6 * 86400000L ? "EEE HH:mm" : "MMM d HH:mm", Locale.US)).format(new Date(r)));
         at.setTextColor(s.off ? Ui.MUTED : Ui.TEXT);
     }

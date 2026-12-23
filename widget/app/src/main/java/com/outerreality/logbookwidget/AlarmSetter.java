@@ -24,7 +24,7 @@ final class AlarmSetter {
 
     static final String TRIP = "trip", VAN = "van", TEST = "test";
     static final String[] SLOTS = { TRIP, VAN, TEST };
-    static final String EXTRA = "slot", CHANNEL = "alarms", CHANNEL_MISSED = "missed";
+    static final String EXTRA = "slot", CHANNEL = "alarms", CHANNEL_MISSED = "missed", CHANNEL_SNOOZED = "snoozed";
 
     static String title(String slot) { return TRIP.equals(slot) ? "Trip Start" : VAN.equals(slot) ? "Van Time" : "Test Alarm"; }
 
@@ -61,8 +61,10 @@ final class AlarmSetter {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         long now = System.currentTimeMillis();
         for (String slot : SLOTS) {
-            if (slot.equals(Ringer.slot())) continue;                 // it's ringing right now
             AlarmLogic.Slot s = load(c, slot);
+            boolean ringing = slot.equals(Ringer.slot());
+            snoozed(c, slot, s, !ringing && snoozing(s, now));
+            if (ringing) continue;                                    // it's ringing right now
             long at = AlarmLogic.rings(s);
             PendingIntent p = fire(c, slot);
             if (at <= 0) { am.cancel(p); continue; }
@@ -106,7 +108,7 @@ final class AlarmSetter {
         AlarmLogic.Slot s = load(c, slot);
         s.done = true; s.snooze = 0; s.auto = 0;
         save(c, slot, s);
-        Ringer.end(c);
+        if (Ringer.slot() == null || slot.equals(Ringer.slot())) Ringer.end(c);   // (turning off a snooze doesn't silence the other alarm)
         fromData(c);
         arm(c);
     }
@@ -121,6 +123,27 @@ final class AlarmSetter {
         arm(c);
     }
 
+    static boolean snoozing(AlarmLogic.Slot s, long now) { return s.snooze > now && AlarmLogic.rings(s) > 0; }
+
+    /** "Van Time · Snoozed Until 04:25" with Turn Off, silent, for as long as it's snoozed. Swiping it away changes nothing. */
+    private static void snoozed(Context c, String slot, AlarmLogic.Slot s, boolean on) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            int id = 60 + java.util.Arrays.asList(SLOTS).indexOf(slot);
+            if (!on) { nm.cancel(id); return; }
+            channels(c);
+            PendingIntent off = PendingIntent.getBroadcast(c, 34, new Intent(c, AlarmReceiver.class).setAction(AlarmReceiver.OFF)
+                .setData(Uri.parse("alarm:" + slot)).putExtra(EXTRA, slot).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(id, new android.app.Notification.Builder(c, CHANNEL_SNOOZED)
+                .setSmallIcon(R.drawable.plane).setContentTitle(title(slot) + " \u00B7 Snoozed Until " + hm(s.snooze)).setContentText(s.sub)
+                .setVisibility(android.app.Notification.VISIBILITY_PUBLIC).setCategory(android.app.Notification.CATEGORY_ALARM)
+                .setOnlyAlertOnce(true).setShowWhen(false).setTimeoutAfter(Math.max(1000, s.snooze - System.currentTimeMillis()))
+                .setContentIntent(PendingIntent.getActivity(c, 31, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .addAction(new android.app.Notification.Action.Builder(null, "Turn Off", off).build())
+                .build());
+        } catch (Exception e) { /* notifications off: the app's Alarms card still shows it */ }
+    }
+
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel a = new NotificationChannel(CHANNEL, "Alarms", NotificationManager.IMPORTANCE_HIGH);
@@ -128,6 +151,11 @@ final class AlarmSetter {
         a.enableVibration(false);
         a.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(a);
+        NotificationChannel z = new NotificationChannel(CHANNEL_SNOOZED, "Snoozed Alarms", NotificationManager.IMPORTANCE_DEFAULT);
+        z.setSound(null, null);                                       // silent, but still on the lock screen
+        z.enableVibration(false);
+        z.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(z);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL_MISSED, "Missed Alarms", NotificationManager.IMPORTANCE_HIGH));
     }
 
