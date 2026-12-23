@@ -79,6 +79,11 @@ public class MainActivity extends Activity {
         background.setOnClickListener(v -> askBackground());
         col.addView(background, spaced());
 
+        String ver = "";
+        try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { /* not shown */ }
+        TextView version = Ui.text(this, "Version " + ver, 13.5f, Ui.MUTED, false);
+        version.setPadding(0, Ui.dp(this, 16), 0, 0);
+        col.addView(version);
         setContentView(sv);
         handleSetup(getIntent());
     }

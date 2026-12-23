@@ -7,7 +7,10 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -38,12 +41,12 @@ public class FlightWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, FlightWidget.class));
         long now = System.currentTimeMillis();
         List<Logic.Leg> legs = Api.legs(c);
-        if (ids != null && ids.length > 0) m.updateAppWidget(ids, views(c, now));
+        if (ids != null && ids.length > 0) m.updateAppWidget(ids, views(c, now, width(c, m, ids[0])));
         scheduleRedraw(c, Logic.nextRedraw(legs, now, Api.prefs(c).getLong(Api.K_AT, 0)));
         FetchJob.ensure(c);
     }
 
-    static RemoteViews views(Context c, long now) {
+    static RemoteViews views(Context c, long now, float width) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         if (!Api.connected(c)) {
             v.setViewVisibility(R.id.content, View.GONE);
@@ -89,6 +92,12 @@ public class FlightWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.code, code.code.isEmpty() ? "\u2014" : code.code);
         v.setTextColor(R.id.code, code.code.isEmpty() ? MUTED : WHITE);
         v.setViewVisibility(R.id.altBox, it.arr ? View.GONE : View.VISIBLE);   // already landed: no altimeter
+        // the code is never cut off: when the line is too long, the "Code" label goes, then the altimeter, then the time
+        int drop = fit(c, width, gate, many, t, code.code, it.codeRow(), it.arr ? "" : s.alt.isEmpty() ? "\u2014" : s.alt, items.size() > 1);
+        if (drop >= 1) v.setViewVisibility(R.id.codeLabel, View.GONE); else v.setViewVisibility(R.id.codeLabel, View.VISIBLE);
+        if (drop >= 2) v.setViewVisibility(R.id.altBox, View.GONE);
+        if (drop >= 3) v.setViewVisibility(R.id.time, View.GONE);
+        v.setTextViewTextSize(R.id.code, TypedValue.COMPLEX_UNIT_SP, drop >= 4 ? 13 : 15);
         v.setTextViewText(R.id.alt, s.alt.isEmpty() ? "\u2014" : s.alt);
         v.setTextColor(R.id.alt, s.alt.isEmpty() ? MUTED : WHITE);
 
@@ -119,6 +128,40 @@ public class FlightWidget extends AppWidgetProvider {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
     }
+
+    /** The widget's own width on the Home Screen (px, inside its padding). */
+    private static float width(Context c, AppWidgetManager m, int id) {
+        int dp = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        return Ui.dp(c, (dp > 0 ? dp : 340) - 16);
+    }
+
+    /** How much of the second line has to go so it fits: 0 nothing, 1 the Code label, 2 the altimeter too, 3 the time too, 4 smaller code. */
+    private static int fit(Context c, float width, String gate, boolean many, String time, String code, boolean codeRow, String alt, boolean swap) {
+        float room = width - Ui.dp(c, 4) - (swap ? Ui.dp(c, 38) + text(c, "2/2", 12.5f, 0, false) : 0);
+        float g = gate.isEmpty() ? 0 : Math.max(Ui.dp(c, 22), text(c, gate, 13, 0, true) + Ui.dp(c, many ? 23 : 8));
+        g = (gate.isEmpty() ? 0 : Math.min(g, Ui.dp(c, 84))) + Ui.dp(c, 6);
+        float tm = time.isEmpty() ? 0 : text(c, time, 15, 0, true);
+        float cd = codeRow ? Ui.dp(c, 16) + text(c, code.isEmpty() ? "\u2014" : code, 15, 0.06f, true) : 0;
+        float cl = codeRow ? Ui.dp(c, 4) + text(c, "Code", 11, 0.05f, false) : 0;
+        float al = alt.isEmpty() ? 0 : Ui.dp(c, 20) + text(c, "Alt", 11, 0.05f, false) + text(c, alt, 15, 0, true);
+        if (g + tm + cd + cl + al <= room) return 0;
+        if (g + tm + cd + al <= room) return 1;
+        if (g + tm + cd <= room) return 2;
+        return g + cd <= room ? 3 : 4;
+    }
+
+    private static float text(Context c, String s, float sp, float spacing, boolean bold) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, c.getResources().getDisplayMetrics()));
+        p.setLetterSpacing(spacing);
+        p.setFontFeatureSettings("tnum");
+        return p.measureText(s);
+    }
+
+    /** The widget was resized: fit the line again. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) { update(c); }
 
     static PendingIntent activity(Context c, int req, Intent i) {
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

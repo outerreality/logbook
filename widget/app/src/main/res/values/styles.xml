@@ -24,6 +24,11 @@
         <item name="android:textColor">#8F98A6</item>
         <item name="android:letterSpacing">0.05</item>
     </style>
+    <!-- black, so nothing grey can flash behind while Android opens a screen -->
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#FF000000</item>
+        <item name="android:windowBackgroundFallback">@null</item>
+    </style>
     <!-- the gate panel: a see-through window over the Home Screen -->
     <style name="Panel" parent="@android:style/Theme.Translucent.NoTitleBar">
         <!-- Dec 22: Theme.Material's fallback background (#303030) filled the window behind the panel -->
