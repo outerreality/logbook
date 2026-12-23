@@ -1105,22 +1105,24 @@
   #atisPanel .wlab .wg { font-weight: 500; font-size: 12px; }
   #atisPanel .wsub { font: 500 11.5px Inter, system-ui, sans-serif; fill: #98A1B0; }
   #atisPanel .rcclab { font: 700 13px Inter, system-ui, sans-serif; }
-  /* runway diagram (Dec 21): two tight rows of runways I can tap, the north button, the drawing */
-  #atisPanel .rmcard { padding: 7px 0 4px; }
-  #atisPanel .rmh { display: flex; align-items: flex-start; gap: 8px; padding: 0 8px 0 16px; }
-  #atisPanel .rml { flex: 1; min-width: 0; }
-  #atisPanel .rm1, #atisPanel .rm2 { display: flex; flex-wrap: wrap; align-items: center; color: var(--muted); }
-  #atisPanel .rm1 { font-size: 15px; min-height: 30px; } #atisPanel .rm2 { font-size: 14px; min-height: 26px; }
-  #atisPanel .rm2:not(:has(button)):not(:has(.rmnote)):not(:has(.rmx b)) { display: none; }
-  #atisPanel .rm1 > span, #atisPanel .rm2 > span:first-child { margin-right: 4px; }
-  #atisPanel .rmr { width: auto; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; font-weight: 600; transition: opacity .45s; }
-  #atisPanel .rm1 .rmr { height: 30px; font-size: 18px; } #atisPanel .rm2 .rmr { height: 26px; font-size: 14.5px; }
-  #atisPanel .rmr span { display: inline-block; line-height: 1.2; border-bottom: 2px solid transparent; }
-  #atisPanel .rmr.sel span { border-bottom-color: currentColor; }
-  #atisPanel .rmx:not(:empty) { margin-left: 6px; } #atisPanel .rm2 > .rmx:first-child { margin-left: 0; }
+  /* runway diagram (Dec 21). Dec 22: the runways I tap are one grid with thin dividers, like the NOTAMs runway picker: a row for
+     each job, north in its own cell on the right; the picked one fills with a see-through version of its own colour */
+  #atisPanel .rmcard { padding: 0 0 4px; overflow: hidden; }
+  #atisPanel .rmpk { display: grid; grid-template-columns: 86px 1fr 46px; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  #atisPanel .rm1, #atisPanel .rm2 { display: contents; }
+  #atisPanel .rmlb { display: flex; align-items: center; grid-column: 1; padding: 0 4px 0 16px; font-size: 13.5px; line-height: 1.25; font-weight: 500; color: var(--muted); background: var(--surface); }
+  #atisPanel .rmcs { display: flex; flex-wrap: wrap; gap: 1px; grid-column: 2; background: var(--line); }
+  #atisPanel .rmr { flex: 1 0 44px; width: auto; min-width: 0; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--surface); font-size: 16px; font-weight: 600;
+                    font-variant-numeric: tabular-nums; transition: background-color .3s; }
+  #atisPanel .rmr span { display: inline-block; opacity: var(--o, 1); transition: opacity .45s; }
+  #atisPanel .rmr.sel { background: color-mix(in srgb, currentColor 22%, var(--surface)); }
+  #atisPanel .rmn { grid-column: 3; grid-row: 1 / -1; width: auto; height: auto; min-height: 44px; margin: 0; padding: 0; display: grid; place-items: center; background: var(--surface); border: 0; border-radius: 0; }
+  #atisPanel .rmpk:has(.rm2) .rmn { grid-row: 1 / span 2; }
+  #atisPanel .rmpk button.pressed:not(:disabled) { transform: none; } #atisPanel .rmpk button.pressed:not(:disabled) > * { transform: scale(.955); }
+  #atisPanel .rmn svg { width: 26px; height: 26px; } #atisPanel .rmn path { fill: #98A1B0; } #atisPanel .rmn text { font: 600 8px Inter, system-ui, sans-serif; fill: #E8EBF0; }
+  #atisPanel .rmft { padding: 0 16px 6px; font-size: 13.5px; line-height: 20px; color: var(--muted); } #atisPanel .rmft:not(:has(.rmnote)):not(:has(b)) { display: none; }
+  #atisPanel .rmnote + .rmx:not(:empty)::before { content: ' \00B7 '; }
   #atisPanel .rmx b { color: #F0625F; font-weight: 600; }
-  #atisPanel .rmn { flex: none; width: 40px; height: 40px; margin: 0; padding: 0; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
-  #atisPanel .rmn svg { width: 24px; height: 24px; } #atisPanel .rmn path { fill: #98A1B0; } #atisPanel .rmn text { font: 600 8px Inter, system-ui, sans-serif; fill: #E8EBF0; }
   #atisPanel .rmsvg { display: block; width: 100%; height: auto; fill: none; }
   #atisPanel .rmt { font: 500 12px Inter, system-ui, sans-serif; } #atisPanel .rmt.on { font-weight: 700; }
   #atisPanel .arcc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
@@ -7409,10 +7411,10 @@
     if (!map || !mine.length) { rmCur = null; return ''; }
     var btn = function (land) { return function (n) { return '<button type="button" class="rmr" data-rm="' + vEsc(n) + '" data-side="' + (land ? 'l' : 'd') + '" style="color:' + (land ? RM_G : RM_V) + '"><span>' + vEsc(n) + '</span></button>'; }; };
     rmCur = m;
-    return '<div class="arwy rmcard"><div class="rmh"><div class="rml"><div class="rm1"><span>' + (m.label || (m.landing ? 'Landing' : 'Departing')) + '</span>' + mine.map(btn(m.landing)).join('') + '</div>' +
-           '<div class="rm2">' + (oth.length ? '<span>' + (m.landing ? 'Departing' : 'Landing') + '</span>' + oth.map(btn(!m.landing)).join('') : '') +
-           (m.note ? '<span class="rmnote">' + m.note + '</span>' : '') + '<span class="rmx"></span></div></div>' +
+    var row = function (c, t, list, land) { return '<div class="' + c + '"><span class="rmlb">' + t + '</span><div class="rmcs">' + list.map(btn(land)).join('') + '</div></div>'; };
+    return '<div class="arwy rmcard"><div class="rmpk">' + row('rm1', m.label || (m.landing ? 'Landing' : 'Departing'), mine, m.landing) + (oth.length ? row('rm2', m.landing ? 'Departing' : 'Landing', oth, !m.landing) : '') +
            '<button type="button" class="rmn" data-rm="" aria-label="North Up"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g><path d="M0-3 4 9 0 6-4 9Z"/><text y="-5" text-anchor="middle">N</text></g></svg></button></div>' +
+           '<div class="rmft">' + (m.note ? '<span class="rmnote">' + m.note + '</span>' : '') + '<span class="rmx"></span></div>' +
            '<svg class="rmsvg" role="img" aria-label="' + vEsc(m.id) + ' Runways"></svg></div>';
   }
   // Runway pairs closed at some point in my window at this airport (same window as the NOTAMs page): {'10R': true, '28L': true}
@@ -7570,7 +7572,7 @@
       o.rsel = { n: n, side: side };
       btns.forEach(function (b) {
         var bn = b.getAttribute('data-rm'), bs = b.getAttribute('data-side'), mineSel = bn === n && bs === side;
-        b.style.opacity = !n || (bs === side && v.f.indexOf(bn) >= 0) ? 1 : .42;
+        b.style.setProperty('--o', !n || (bs === side && v.f.indexOf(bn) >= 0) ? 1 : .42);
         b.classList.toggle('sel', mineSel); b.setAttribute('aria-pressed', mineSel ? 'true' : 'false');
       });
       if (m.onSel) m.onSel(n);
