@@ -1,8 +1,12 @@
 package com.outerreality.logbookwidget;
 
+import java.util.Iterator;
+import java.util.List;
+
 /**
  * The rules for the two alarms (Trip Start and Van Time). No Android parts, so it can be tested alone.
- * Each alarm is one slot that gets rewritten; there is never a second copy.
+ * Each alarm is one slot that gets rewritten; there is never a second copy. Behind the Van Time slot is a list with every
+ * van alarm entered ahead (one per flight); the slot always holds the next one to ring.
  */
 public final class AlarmLogic {
     private AlarmLogic() {}
@@ -18,14 +22,14 @@ public final class AlarmLogic {
 
     /** One alarm. at = when it rings (0 = none); snooze = when it rings again (0 = not snoozed). */
     public static final class Slot {
-        public String id = "", sub = "";
+        public String id = "", sub = "", tz = "";   // tz: the hotel's time zone, to show the time in (van only)
         public long at, dep, snooze;
         public int auto;                       // times it snoozed by itself because nobody touched it
         public boolean off, done;              // switched off by hand; rung and stopped
 
         public Slot copy() {
             Slot s = new Slot();
-            s.id = id; s.sub = sub; s.at = at; s.dep = dep; s.snooze = snooze; s.auto = auto; s.off = off; s.done = done;
+            s.id = id; s.sub = sub; s.tz = tz; s.at = at; s.dep = dep; s.snooze = snooze; s.auto = auto; s.off = off; s.done = done;
             return s;
         }
     }
@@ -89,6 +93,45 @@ public final class AlarmLogic {
         return s;
     }
 
-    /** A van alarm has to be ahead, and within two weeks (it comes from a link). */
-    public static boolean vanOk(long at, long now) { return at > now && at < now + 14 * 24 * HOUR; }
+    /** A van alarm has to be ahead, and within 90 days (it comes from a link). */
+    public static boolean vanOk(long at, long now) { return at > now && at < now + 90 * FAR; }
+
+    /** Is this list entry flight id's alarm? "van" = one set before each flight had its own: known by its flight number and day. */
+    static boolean vanIs(Slot s, String id, String flt, long at) {
+        if (s.id.equals(id)) return true;
+        return s.id.equals("van") && !flt.isEmpty() && s.sub.endsWith(" \u00B7 " + flt) && Math.abs(s.at - at) < 20 * HOUR;
+    }
+
+    /** Takes flight id's alarm off the list. True if there was one. */
+    public static boolean vanDrop(List<Slot> list, String id, String flt, long at) {
+        boolean had = false;
+        for (Iterator<Slot> i = list.iterator(); i.hasNext(); ) if (vanIs(i.next(), id, flt, at)) { i.remove(); had = true; }
+        return had;
+    }
+
+    /** Puts an alarm on the list, in place of the one its flight had. Kept in ringing order. */
+    public static void vanPut(List<Slot> list, Slot n, String flt) {
+        vanDrop(list, n.id, flt, n.at);
+        list.add(n);
+        list.sort((x, y) -> Long.compare(x.at, y.at));
+    }
+
+    /**
+     * What the Van Time slot should hold: the one ringing or snoozed now stays until it's stopped, else the earliest on the
+     * list that's on. Takes off the list what has rung, and what's too late to ring (those the phone was off for go in missed).
+     */
+    public static Slot vanPick(Slot cur, List<Slot> list, long now, List<Slot> missed) {
+        if (cur == null) cur = new Slot();
+        boolean live = cur.at > 0 && cur.at <= now && pending(cur, now);
+        for (Iterator<Slot> i = list.iterator(); i.hasNext(); ) {
+            Slot s = i.next();
+            boolean same = s.id.equals(cur.id) && s.at == cur.at;
+            if (same && live) continue;
+            if (same && cur.done && cur.at <= now) { i.remove(); continue; }
+            if (s.at < now - LATE) { i.remove(); if (!s.off) missed.add(s); }
+        }
+        if (live) return cur;
+        for (Slot s : list) if (!s.off) return s.copy();                // (sorted: the earliest)
+        return new Slot();
+    }
 }

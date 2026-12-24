@@ -86,6 +86,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="logbookwidget" android:host="van" />
+                <data android:scheme="logbookwidget" android:host="vans" />
                 <data android:scheme="logbookwidget" android:host="trip" />
             </intent-filter>
         </activity>

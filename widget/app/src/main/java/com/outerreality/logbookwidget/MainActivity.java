@@ -29,8 +29,8 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private TextView status, statusHelp, updated, next;
-    private TextView tripSub, tripAt, vanSub, vanAt, testSub, testAt;
-    private LinearLayout testRow;
+    private TextView tripSub, tripAt, testSub, testAt;
+    private LinearLayout testRow, vanRows;
     private Button notes, test;
     private Button addWidget, background, refresh, overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         next = Ui.text(this, "", 17, Ui.TEXT, false);
         card.addView(next);
 
-        // Dec 23: the only two alarms (tap Trip Start = off / on; the van's is set in the logbook app)
+        // Dec 23: the alarms: Trip Start, then every van time entered in the logbook app (tap one = off / on)
         LinearLayout al = Ui.column(this);
         al.setBackground(Ui.box(this, Ui.SURFACE, Ui.LINE, 12));
         al.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 6));
@@ -78,18 +78,13 @@ public class MainActivity extends Activity {
         col.addView(al, ap);
         al.addView(Ui.label(this, "Alarms"));
         tripSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); tripAt = Ui.text(this, "", 21, Ui.TEXT, true);
-        vanSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); vanAt = Ui.text(this, "", 21, Ui.TEXT, true);
         LinearLayout tripRow = alarmRow(AlarmSetter.TRIP, tripSub, tripAt);
         al.addView(tripRow, Ui.fill());
-        View line = new View(this);
-        line.setBackgroundColor(Ui.LINE);
-        al.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
-        LinearLayout vanRow = alarmRow(AlarmSetter.VAN, vanSub, vanAt);
-        al.addView(vanRow, Ui.fill());
+        vanRows = Ui.column(this);
+        al.addView(vanRows, Ui.fill());
         testSub = Ui.text(this, "", 13.5f, Ui.MUTED, false); testAt = Ui.text(this, "", 21, Ui.TEXT, true);
         testRow = alarmRow(AlarmSetter.TEST, testSub, testAt);     // only while one is waiting or snoozed
         al.addView(testRow, Ui.fill());
-        vanRow.setOnClickListener(v -> endSnooze(AlarmSetter.VAN));
         testRow.setOnClickListener(v -> { AlarmSetter.stop(this, AlarmSetter.TEST); showAlarms(); });
         tripRow.setOnClickListener(v -> {
             if (endSnooze(AlarmSetter.TRIP)) return;
@@ -151,6 +146,32 @@ public class MainActivity extends Activity {
         return r;
     }
 
+    /** One row per van alarm, the next one first; a single "None Set" row when there are none. */
+    private void showVans() {
+        vanRows.removeAllViews();
+        AlarmLogic.Slot cur = AlarmSetter.load(this, AlarmSetter.VAN);
+        boolean live = AlarmSetter.snoozing(cur, System.currentTimeMillis());
+        java.util.ArrayList<AlarmLogic.Slot> rows = new java.util.ArrayList<>();
+        if (live) rows.add(cur);
+        for (AlarmLogic.Slot s : AlarmSetter.vans(this)) if (!(live && s.id.equals(cur.id) && s.at == cur.at)) rows.add(s);
+        if (rows.isEmpty()) rows.add(new AlarmLogic.Slot());
+        for (AlarmLogic.Slot s : rows) {
+            View line = new View(this);
+            line.setBackgroundColor(Ui.LINE);
+            vanRows.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
+            TextView sub = Ui.text(this, "", 13.5f, Ui.MUTED, false), at = Ui.text(this, "", 21, Ui.TEXT, true);
+            LinearLayout r = alarmRow(AlarmSetter.VAN, sub, at);
+            showAlarm(s, sub, at);
+            r.setOnClickListener(v -> {
+                if (s.snooze > 0) { endSnooze(AlarmSetter.VAN); return; }
+                if (s.at <= System.currentTimeMillis()) return;
+                AlarmSetter.vanToggle(this, s.id);
+                showAlarms();
+            });
+            vanRows.addView(r, Ui.fill());
+        }
+    }
+
     /** A snoozed alarm: a tap turns it off for good. */
     private boolean endSnooze(String slot) {
         if (!AlarmSetter.snoozing(AlarmSetter.load(this, slot), System.currentTimeMillis())) return false;
@@ -160,9 +181,9 @@ public class MainActivity extends Activity {
     }
 
     private void showAlarms() {
-        AlarmLogic.Slot t = AlarmSetter.load(this, AlarmSetter.TRIP), v = AlarmSetter.load(this, AlarmSetter.VAN);
+        AlarmLogic.Slot t = AlarmSetter.load(this, AlarmSetter.TRIP);
         showAlarm(t, tripSub, tripAt);
-        showAlarm(v, vanSub, vanAt);
+        showVans();
         AlarmLogic.Slot x = AlarmSetter.load(this, AlarmSetter.TEST);
         testRow.setVisibility(AlarmLogic.rings(x) > System.currentTimeMillis() ? View.VISIBLE : View.GONE);
         showAlarm(x, testSub, testAt);
@@ -174,7 +195,8 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis(), r = s.off ? s.at : AlarmLogic.rings(s);
         if (r <= now) { sub.setText("None Set"); at.setText("\u2014"); at.setTextColor(Ui.MUTED); return; }
         sub.setText(s.sub + (s.off ? " \u00B7 Off" : s.snooze > now ? " \u00B7 Snoozed, Tap To Turn Off" : ""));
-        at.setText((isToday(r) ? new SimpleDateFormat("HH:mm", Locale.US) : new SimpleDateFormat(r - now < 6 * 86400000L ? "EEE HH:mm" : "MMM d HH:mm", Locale.US)).format(new Date(r)));
+        boolean today = AlarmSetter.format(s, "yyyyMMdd", r).equals(AlarmSetter.format(s, "yyyyMMdd", now));   // (a van's: in the hotel's time)
+        at.setText(AlarmSetter.format(s, today ? "HH:mm" : r - now < 6 * 86400000L ? "EEE HH:mm" : "MMM d HH:mm", r));
         at.setTextColor(s.off ? Ui.MUTED : Ui.TEXT);
     }
 

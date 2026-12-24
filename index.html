@@ -4111,7 +4111,9 @@
   // before) beside the van. Tap the clock to change only the alarm; a new van time sets it back to an hour before. Tap the
   // van twice with nothing typed = cancel. The alarm itself lives in the Logbook Widget app: it's handed over by a link
   // (works offline; needs a tap or Done, so nothing is sent on a timer). Times are the hotel's local time: the last one
-  // before the departure, so the date is always right. One van alarm at a time: a new one takes over from any other.
+  // before the departure, so the date is always right. Every flight keeps its own van alarm,
+  // so several can be entered ahead; they ring one after the other. (Link host 'vans': a widget app too old to keep
+  // several doesn't know it and opens the download page instead of quietly replacing the last one.)
   var VAN_KEY = 'logbookVan', VAN_BEFORE = 60, vanLater = false;
   var VAN_CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.8M4.6 3.9 2.4 6.1M19.4 3.9l2.2 2.2"/></svg>';
   var VAN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 17H3.3a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2h11.2c.7 0 1.3.3 1.7.9l3.9 5.2c.3.3.4.8.4 1.2V16a1 1 0 0 1-1 1h-1M8.8 17h6.4M2.3 11.8h18.4M9 6v5.8M15 6v5.8"/><circle cx="6.5" cy="17.2" r="2.1"/><circle cx="17.5" cy="17.2" r="2.1"/></svg>';
@@ -4142,6 +4144,10 @@
     var u = 'intent://' + (host || 'van') + '?' + q + '#Intent;scheme=logbookwidget;package=com.outerreality.logbookwidget;S.browser_fallback_url=' + encodeURIComponent('https://outerreality.github.io/logbook/widget.html') + ';end';
     if (window.__vanSent) { window.__vanSent.push(u); return; }   // (test bench)
     location.href = u;
+  }
+  function vanHand(l, e, off) {                              // this flight's van alarm: set it, or take it off
+    vanSend('id=' + encodeURIComponent(l.key) + '&at=' + e.am + '&a=' + e.a + '&v=' + e.v + '&f=' + encodeURIComponent(l.flt || '') +
+      '&z=' + encodeURIComponent((AIRPORTS[l.from] || {}).tz || '') + (off ? '&off=1' : ''), 'vans');
   }
   function vanGlyphs(l) {
     var e = vanAll()[l.key], b = function (f, svg, on, t) { return '<button type="button" class="hgc ' + (on ? 'on' : 'off') + '" data-vg="' + f + '" aria-label="' + (f === 'v' ? 'Van Time' : 'Van Alarm') + '">' + svg + (t ? '<span class="hgv">' + clock(t) + '</span>' : '') + '</button>'; };
@@ -4198,13 +4204,12 @@
       if (T) { if (ms > Date.now() && ms < T.dep) tripAlSet(l, T, { b: Math.round((T.dep - ms) / 60000) }); return; }
       if (mode === 'v') {
         var a = vanLess(t, VAN_BEFORE), am = ms - VAN_BEFORE * 60000;
-        Object.keys(all).forEach(function (k) { if (k !== l.key && all[k].am > Date.now()) { all[k].a = ''; all[k].am = 0; } });   // (one van alarm at a time)
-        if (am > Date.now()) { all[l.key] = { v: t, vm: ms, a: a, am: am }; vanSend('at=' + am + '&a=' + a + '&v=' + t + '&f=' + encodeURIComponent(l.flt || '')); }
-        else { all[l.key] = { v: t, vm: ms, a: '', am: 0 }; if (e && e.am > Date.now()) vanSend('off=1'); }   // too late for an alarm: just the van time
+        if (am > Date.now()) { all[l.key] = { v: t, vm: ms, a: a, am: am }; vanHand(l, all[l.key]); }
+        else { all[l.key] = { v: t, vm: ms, a: '', am: 0 }; if (e && e.am > Date.now()) vanHand(l, e, true); }   // too late for an alarm: just the van time
       } else if (e) {
         if (ms <= Date.now()) return;
         e.a = t; e.am = ms;
-        vanSend('at=' + ms + '&a=' + t + '&v=' + e.v + '&f=' + encodeURIComponent(l.flt || ''));
+        vanHand(l, e);
       }
       vanStore(all);
     };
@@ -4228,7 +4233,7 @@
       }
       if (!d && m === 'v') {                                 // the van twice, nothing typed = cancel
         var all = vanAll(), had = all[l.key];
-        if (had) { delete all[l.key]; vanStore(all); if (had.am > Date.now()) vanSend('off=1'); }
+        if (had) { delete all[l.key]; vanStore(all); if (had.am > Date.now()) vanHand(l, had, true); }
       }
       inp.blur();
     });

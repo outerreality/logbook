@@ -8,10 +8,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -29,23 +32,88 @@ final class AlarmSetter {
     static String title(String slot) { return TRIP.equals(slot) ? "Trip Start" : VAN.equals(slot) ? "Van Time" : "Test Alarm"; }
 
     static synchronized AlarmLogic.Slot load(Context c, String slot) {
+        try { return from(new JSONObject(Api.prefs(c).getString("alarm_" + slot, "{}"))); }
+        catch (Exception e) { return new AlarmLogic.Slot(); }          // nothing kept
+    }
+
+    private static AlarmLogic.Slot from(JSONObject j) {
         AlarmLogic.Slot s = new AlarmLogic.Slot();
-        try {
-            JSONObject j = new JSONObject(Api.prefs(c).getString("alarm_" + slot, "{}"));
-            s.id = j.optString("id"); s.sub = j.optString("sub");
-            s.at = j.optLong("at"); s.dep = j.optLong("dep"); s.snooze = j.optLong("snooze"); s.auto = j.optInt("auto");
-            s.off = j.optBoolean("off"); s.done = j.optBoolean("done");
-        } catch (Exception e) { /* nothing kept */ }
+        s.id = j.optString("id"); s.sub = j.optString("sub"); s.tz = j.optString("tz");
+        s.at = j.optLong("at"); s.dep = j.optLong("dep"); s.snooze = j.optLong("snooze"); s.auto = j.optInt("auto");
+        s.off = j.optBoolean("off"); s.done = j.optBoolean("done");
         return s;
     }
 
+    private static JSONObject json(AlarmLogic.Slot s) throws org.json.JSONException {
+        return new JSONObject().put("id", s.id).put("sub", s.sub).put("tz", s.tz).put("at", s.at).put("dep", s.dep)
+            .put("snooze", s.snooze).put("auto", s.auto).put("off", s.off).put("done", s.done);
+    }
+
     static synchronized void save(Context c, String slot, AlarmLogic.Slot s) {
-        JSONObject j = new JSONObject();
+        try { Api.prefs(c).edit().putString("alarm_" + slot, json(s).toString()).commit(); } catch (Exception e) { /* kept as it was */ }
+    }
+
+    /** Every van alarm still to ring, the next one first. */
+    static synchronized List<AlarmLogic.Slot> vans(Context c) {
+        List<AlarmLogic.Slot> l = new ArrayList<>();
+        String kept = Api.prefs(c).getString("van_list", null);
+        if (kept == null) {                                            // the one alarm from before there was a list
+            AlarmLogic.Slot s = load(c, VAN);
+            if (s.at > 0 && !s.done) { AlarmLogic.Slot k = s.copy(); k.snooze = 0; k.auto = 0; l.add(k); }
+            return l;
+        }
         try {
-            j.put("id", s.id).put("sub", s.sub).put("at", s.at).put("dep", s.dep).put("snooze", s.snooze).put("auto", s.auto)
-                .put("off", s.off).put("done", s.done);
-        } catch (Exception e) { return; }
-        Api.prefs(c).edit().putString("alarm_" + slot, j.toString()).commit();
+            JSONArray a = new JSONArray(kept);
+            for (int i = 0; i < a.length(); i++) l.add(from(a.getJSONObject(i)));
+        } catch (Exception e) { /* what could be read */ }
+        return l;
+    }
+
+    private static void saveVans(Context c, List<AlarmLogic.Slot> l) {
+        JSONArray a = new JSONArray();
+        try { for (AlarmLogic.Slot s : l) a.put(json(s)); } catch (Exception e) { return; }
+        Api.prefs(c).edit().putString("van_list", a.toString()).commit();
+    }
+
+    /** One flight's van alarm, new or changed. The other flights keep theirs. */
+    static synchronized void vanSet(Context c, AlarmLogic.Slot n, String flt) {
+        List<AlarmLogic.Slot> l = vans(c);
+        AlarmLogic.vanPut(l, n, flt);
+        saveVans(c, l);
+        vanFree(c, n.id, flt, n.at);
+        arm(c);
+    }
+
+    /** Canceled in the logbook app. */
+    static synchronized void vanCancel(Context c, String id, String flt, long at) {
+        List<AlarmLogic.Slot> l = vans(c);
+        AlarmLogic.vanDrop(l, id, flt, at);
+        saveVans(c, l);
+        vanFree(c, id, flt, at);
+        arm(c);
+    }
+
+    /** Off / on from the widget app: the time stays. */
+    static synchronized void vanToggle(Context c, String id) {
+        List<AlarmLogic.Slot> l = vans(c);
+        for (AlarmLogic.Slot s : l) if (s.id.equals(id) && s.at > System.currentTimeMillis()) s.off = !s.off;
+        saveVans(c, l);
+        arm(c);
+    }
+
+    /** This flight's alarm may be the snoozed one: that ends with the change. (Ringing right now: Snooze or Stop first.) */
+    private static void vanFree(Context c, String id, String flt, long at) {
+        if (!VAN.equals(Ringer.slot()) && AlarmLogic.vanIs(load(c, VAN), id, flt, at)) save(c, VAN, new AlarmLogic.Slot());
+    }
+
+    /** Puts the next van alarm in the slot (not while one is ringing). */
+    private static void vanNext(Context c, long now) {
+        if (VAN.equals(Ringer.slot())) return;
+        List<AlarmLogic.Slot> l = vans(c), missed = new ArrayList<>();
+        AlarmLogic.Slot n = AlarmLogic.vanPick(load(c, VAN), l, now, missed);
+        saveVans(c, l);
+        save(c, VAN, n);
+        for (AlarmLogic.Slot s : missed) missed(c, VAN, s);
     }
 
     /** Keeps it and sets it. */
@@ -60,6 +128,7 @@ final class AlarmSetter {
     static synchronized void arm(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         long now = System.currentTimeMillis();
+        vanNext(c, now);
         for (String slot : SLOTS) {
             AlarmLogic.Slot s = load(c, slot);
             boolean ringing = slot.equals(Ringer.slot());
@@ -199,10 +268,19 @@ final class AlarmSetter {
         try {
             channels(c);
             c.getSystemService(NotificationManager.class).notify(50, new android.app.Notification.Builder(c, CHANNEL_MISSED)
-                .setSmallIcon(R.drawable.plane).setContentTitle("Missed Alarm: " + title(slot) + " " + hm(s.at)).setContentText(s.sub).setAutoCancel(true)
+                .setSmallIcon(R.drawable.plane).setContentTitle("Missed Alarm: " + title(slot) + " " + AlarmSetter.hm(s)).setContentText(s.sub).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 31, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .build());
         } catch (Exception e) { /* notifications off */ }
+    }
+
+    /** The alarm's own time, in the hotel's time zone when it's known. */
+    static String hm(AlarmLogic.Slot s) { return format(s, "HH:mm", s.at); }
+
+    static String format(AlarmLogic.Slot s, String pattern, long ms) {
+        SimpleDateFormat f = new SimpleDateFormat(pattern, Locale.US);
+        if (!s.tz.isEmpty()) f.setTimeZone(java.util.TimeZone.getTimeZone(s.tz));
+        return f.format(new Date(ms));
     }
 
     static String hm(long ms) { return new SimpleDateFormat("HH:mm", Locale.US).format(new Date(ms)); }
