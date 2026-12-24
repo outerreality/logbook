@@ -4282,7 +4282,7 @@
       d = d.slice(0, 4);
       shown = inp.value = d.length < 3 ? d : d.slice(0, 2) + ':' + d.slice(2); inp.setSelectionRange(shown.length, shown.length);
       var t = vanRead(d), ms = t && d.length === 4 ? vanMs(l, t, T && T.dep) : 1;
-      inp.classList.toggle('bad', d.length === 4 && (!t || !ms || (mode !== 'v' && ms <= Date.now()) || (T && ms >= T.dep)));
+      inp.classList.toggle('bad', d.length === 4 && (!t || !ms || (mode !== 'v' && ms <= Date.now()) || !!(T && ms >= T.dep)));   // Dec 24: !! (an undefined here made toggle flip it: every good van time went amber)
       wait();
     });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
