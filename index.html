@@ -427,7 +427,7 @@
   #schedBar button:disabled { opacity: .25; }
   #schedBar.notLogged { border-left-color: var(--warn); }
   #schedBar.isUpcoming { border-left-color: color-mix(in srgb, var(--future) 70%, var(--line)); }
-  #schedBar.isLogged { border-left-color: var(--ok); }
+  #schedBar.isLogged, #schedBar.isLanded { border-left-color: var(--ok); }
   #schedBar.isCancelled { border-left-color: var(--danger); }
   .pill.isCancelled { color: var(--danger); background: var(--danger-bg); }
   #schedBar.isSkipped { border-left-color: var(--skip); }
@@ -438,7 +438,7 @@
   .pill { display: inline-flex; align-items: center; gap: 4px; font-size: .88em; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
   .pill .pclock { width: 1.1em; height: 1.1em; fill: currentColor; }   /* times not posted yet */
   .pill.notLogged { color: var(--warn); background: var(--warn-bg); }
-  .pill.isLogged { color: var(--ok); background: var(--ok-bg); }
+  .pill.isLogged, .pill.isLanded { color: var(--ok); background: var(--ok-bg); }
   .pill.isUpdate { color: var(--early); background: color-mix(in srgb, var(--early) 15%, transparent); }   /* logged, but the times changed */
   .pill.isSkipped { color: var(--skip); background: var(--skip-bg); }
   .pill.isUpcoming { color: var(--future); background: color-mix(in srgb, var(--future) 15%, transparent); }
@@ -1800,14 +1800,15 @@
   }
   // The bar's top line: flight, date and the status tag (with its clock and pencil). Returns the status class.
   function renderLegTop(l) {
-    var upcoming = !l.logged && !l.skipped && l.endMs > Date.now();   // today's flight before it lands, and later ones
-    var status = l.logged ? 'isLogged' : (l.skipped ? 'isSkipped' : (l.cx ? 'isCancelled' : (upcoming ? 'isUpcoming' : 'notLogged')));
+    var upcoming = !l.logged && !l.skipped && (isAuto(l) ? landMs(l) : l.endMs) > Date.now();   // today's flight before it lands, and later ones
+    var landed = isLanded(l);                            // Dec 24: green, waiting to log itself
+    var status = l.logged ? 'isLogged' : (l.skipped ? 'isSkipped' : (l.cx ? 'isCancelled' : (upcoming ? 'isUpcoming' : landed ? 'isLanded' : 'notLogged')));
     legTop.innerHTML = '<span id="legFlt"></span><span id="legDate"></span><span class="pill ' + status + '"></span>';
     legTop.children[0].textContent = l.flt;
     legTop.children[1].textContent = prettyDate(l.ldate);
-    legTop.children[2].textContent = l.logged ? (l.timesUpdated ? 'Update' : 'Logged') : (l.skipped ? 'Skipped' : (l.cx ? 'Cancelled' : (upcoming ? 'Upcoming' : 'Not Logged')));
+    legTop.children[2].textContent = l.logged ? (l.timesUpdated ? 'Update' : 'Logged') : (l.skipped ? 'Skipped' : (l.cx ? 'Cancelled' : (upcoming ? 'Upcoming' : landed ? 'Landed' : 'Not Logged')));
     if (l.logged && l.timesUpdated) legTop.children[2].className = 'pill isUpdate';   // the edge stays green: it's still logged
-    var waiting = !l.logged && !l.skipped && !l.cx && !upcoming && !l.posted;   // landed, block times not posted yet
+    var waiting = !l.logged && !l.skipped && !l.cx && !upcoming && !landed && !l.posted;   // landed, block times not posted yet
     if (l.cx) {}
     else if (upcoming) {   // Dec 20: a hollow "Upcoming" tag like the dashboard's; the next flight's countdown sits after the route
       legTop.children[2].className = 'pill up';
@@ -4677,7 +4678,7 @@
       var prev = byKey[l.key];
       if (prev && prev.info && l.info && prev.info.wx) l.info.wx = prev.info.wx;
     });
-    sched.legs = [NEW_FLIGHT].concat(res.legs); sched.note = res.message || '';
+    sched.legs = [NEW_FLIGHT].concat(res.legs); sched.note = res.message || ''; schedReadAt = Date.now();
     pruneLoggedCache();
     var idx = -1;
     sched.legs.forEach(function (l, k) { if (l.key === old.key) idx = k; });
@@ -5028,11 +5029,21 @@
     var d = new Date();
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
+  // Dec 24: a flight that logs itself goes from magenta straight to green: "Landed" until it's in the logbook, then "Logged".
+  // Amber (Not Logged) is left for the ones that need me: not logged 3.5 h after arrival (the server logs even unposted times
+  // at 3 h), judged only on a schedule read since then, or undone / deleted (never logs itself again).
+  var LANDED_MAX_MS = 210 * 60000, schedReadAt = 0;      // schedReadAt: the last schedule from the server (0 = only the saved copy so far)
+  function landMs(l) { return l.endMs + Math.max(0, shiftMin(l, 1)) * 60000; }   // later when FlightAware has it late
+  function isLanded(l) {
+    if (!l || l.logged || l.skipped || l.cx || !isAuto(l) || landMs(l) > Date.now()) return false;
+    return schedReadAt < Math.max(l.endMs, l.sArr || 0) + LANDED_MAX_MS;
+  }
   function legStatus(l) {
     if (l.logged) return l.timesUpdated ? { c: 'lg', p: 'isUpdate', t: 'Update' } : { c: 'lg', p: 'isLogged', t: 'Logged' };   // Update: new times to take in
     if (l.skipped) return { c: 'sk', p: 'isSkipped', t: 'Skipped' };
     if (l.cx) return { c: 'cx', p: 'isCancelled', t: 'Cancelled' };   // FlightAware says it's cancelled
-    if (l.endMs > Date.now()) return { c: 'fut', p: 'up', t: 'Upcoming' };
+    if ((isAuto(l) ? landMs(l) : l.endMs) > Date.now()) return { c: 'fut', p: 'up', t: 'Upcoming' };
+    if (isLanded(l)) return { c: 'lg', p: 'isLanded', t: 'Landed' };
     return { c: 'nl', p: 'notLogged', t: 'Not Logged' };
   }
   // The next flight: the earliest scheduled flight that hasn't landed yet (including one in the air).
@@ -5072,18 +5083,24 @@
     if (view === 'full') {                                   // the flight card's countdown tag (Dec 14)
       var pl = legTitle.querySelector('#legNx .nx'), cur = sched.legs[sched.i];
       if (pl && cur) {
-        if (sched.i !== nextFlightIndex() || !(cur.endMs > Date.now())) renderLegTop(cur);
+        if (sched.i !== nextFlightIndex() || !(cur.endMs > Date.now())) schedBar.className = renderLegTop(cur);
         else if (pl.textContent !== nextCountdown(cur)) { pl.textContent = nextCountdown(cur); fitTitle(); }
       }
       return;
     }
     if (view !== 'list' && view !== 'calendar') return;
+    if (view === 'list' && landSig() !== landDrawn) { renderList(); return; }   // Dec 24: one landed (a late one lands after the marker has moved on)
     var card = document.querySelector('.mc.nextUp');
     if (!card || +card.dataset.k !== nextFlightIndex()) { if (view === 'list') renderList(); else renderCal(); return; }
     var nx = card.querySelector('.nx'), l = sched.legs[+card.dataset.k];
     if (nx && l) nx.textContent = nextCountdown(l);
     if (view === 'list') refreshDashNext();
   }, 30000);
+  var landDrawn = '';                                  // which recent flights had landed when the dashboard was drawn
+  function landSig() {
+    var now = Date.now();
+    return sched.legs.map(function (l, k) { return !l.manual && !l.logged && l.endMs <= now && now - l.endMs < 86400000 ? k + legStatus(l).c : ''; }).join('');
+  }
   var cardShift = '';                                 // the next flight's late / early minutes its dashboard card was drawn with
   function cardHtml(l, k) {
     var st = legStatus(l), bt = barTimes(l);
@@ -6314,13 +6331,14 @@
     return '<div class="lay">' + MOON_SVG + '<span>' + vEsc(p.to) + ' Layover \u00B7 ' + Math.floor(m / 60) + 'h ' + ('0' + (m % 60)).slice(-2) + 'm</span></div>';
   }
   function tripSumHtml(g, next) {
-    var mins = 0, sts = g.ks.map(function (k) {
+    var mins = 0, landed = false, sts = g.ks.map(function (k) {
       var l = sched.legs[k];
       if (isFlyingLeg(l)) mins += Math.max(0, Math.round((l.endMs - legDepMs(l)) / 60000));
-      return legStatus(l).c;
+      var s = legStatus(l); if (s.p === 'isLanded') landed = true;
+      return s.c;
     });
     var st = sts.indexOf('nl') !== -1 ? { c: 'nl', p: 'notLogged', t: 'Not Logged' }
-      : sts.every(function (c) { return c === 'lg' || c === 'sk' || c === 'cx'; }) ? { c: 'lg', p: 'isLogged', t: 'Logged' }
+      : sts.every(function (c) { return c === 'lg' || c === 'sk' || c === 'cx'; }) ? { c: 'lg', p: landed ? 'isLanded' : 'isLogged', t: landed ? 'Landed' : 'Logged' }
       : sts.indexOf('lg') !== -1 ? { c: 'fut', p: 'up', t: 'In Progress' } : { c: 'fut', p: 'up', t: 'Upcoming' };
     var d = tripDays(g), n = g.ks.length;
     return '<button type="button" class="mc ' + st.c + (next ? ' nextTrip' : '') + '" data-trip="' + vEsc(g.key) + '"><span class="r"><span class="rt">Trip ' + vEsc(g.t) + '</span>' +
@@ -6461,6 +6479,7 @@
   function renderList() {
     if (typeof applyFaToLegs === 'function') applyFaToLegs();
     if (typeof askInbound === 'function') setTimeout(function () { askInbound(false); }, 0);
+    landDrawn = landSig();
     var h = [];
     h.push('<div class="dash' + (dashEdit >= 0 ? ' edit' : '') + '">' + dashHtml() + '</div>');
     // Dec 22 (4): only flights still not logged a full day after they arrived; before that they normally log themselves.
@@ -7230,7 +7249,7 @@
         }
         lastRefresh = Date.now();
         var gotIt = performance.now();
-        if (!sched.legs.length) showSchedule(res.legs, res.message);
+        if (!sched.legs.length) { schedReadAt = Date.now(); showSchedule(res.legs, res.message); }
         else if (!navLocked()) mergeSchedule(res, fromSaved);
         else lastRefresh = 0;                            // editing a flight: the next refresh after it brings this in
         fromSaved = false;
