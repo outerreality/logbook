@@ -25,18 +25,20 @@ public final class AlarmLogic {
         public String id = "", sub = "", tz = "";   // tz: the hotel's time zone, to show the time in (van only)
         public long at, dep, snooze;
         public int auto;                       // times it snoozed by itself because nobody touched it
+        public long miss;                      // van: first download without its flight (0 = it's there)
+        public boolean gone;                   // van: its flight is off the schedule; comes back if the flight does
         public boolean off, done;              // switched off by hand; rung and stopped
 
         public Slot copy() {
             Slot s = new Slot();
-            s.id = id; s.sub = sub; s.tz = tz; s.at = at; s.dep = dep; s.snooze = snooze; s.auto = auto; s.off = off; s.done = done;
+            s.id = id; s.sub = sub; s.tz = tz; s.at = at; s.dep = dep; s.snooze = snooze; s.auto = auto; s.off = off; s.done = done; s.miss = miss; s.gone = gone;
             return s;
         }
     }
 
     /** When it should ring next; 0 = it shouldn't. */
     public static long rings(Slot s) {
-        if (s == null || s.at <= 0 || s.off || s.done) return 0;
+        if (s == null || s.at <= 0 || s.off || s.done || s.gone) return 0;
         return s.snooze > 0 ? s.snooze : s.at;
     }
 
@@ -116,6 +118,28 @@ public final class AlarmLogic {
         list.sort((x, y) -> Long.compare(x.at, y.at));
     }
 
+    /** Missing on two downloads at least this far apart = really gone. */
+    public static final long SURE = 45 * MIN;
+
+    /**
+     * After a download: is each van's flight still on the schedule? from / dep: every flight's airport and departure. Any
+     * flight out of the van's airport from 12 hours before the alarm to 18 after it counts (a changed flight number or time still
+     * needs the van). Within 12 hours of ringing nothing is taken off; alarms from until on (a month with no flights) aren't judged.
+     */
+    public static void vanGone(List<Slot> list, List<String> from, List<Long> dep, long until, long now) {
+        for (Slot s : list) {
+            String[] k = s.id.split("\\|");                             // flight | date | from | to
+            if (k.length != 4 || k[2].length() != 4) continue;
+            boolean there = false;
+            for (int i = 0; i < from.size() && !there; i++)
+                there = from.get(i).equals(k[2]) && dep.get(i) >= s.at - 12 * HOUR && dep.get(i) <= s.at + 18 * HOUR;
+            if (there) { s.miss = 0; s.gone = false; continue; }
+            if (s.at - now <= HOLD || s.at >= until) continue;
+            if (s.miss == 0) s.miss = now;
+            else if (now - s.miss >= SURE) s.gone = true;
+        }
+    }
+
     /**
      * What the Van Time slot should hold: the one ringing or snoozed now stays until it's stopped, else the earliest on the
      * list that's on. Takes off the list what has rung, and what's too late to ring (those the phone was off for go in missed).
@@ -128,10 +152,10 @@ public final class AlarmLogic {
             boolean same = s.id.equals(cur.id) && s.at == cur.at;
             if (same && live) continue;
             if (same && cur.done && cur.at <= now) { i.remove(); continue; }
-            if (s.at < now - LATE) { i.remove(); if (!s.off) missed.add(s); }
+            if (s.at < now - LATE) { i.remove(); if (!s.off && !s.gone) missed.add(s); }
         }
         if (live) return cur;
-        for (Slot s : list) if (!s.off) return s.copy();                // (sorted: the earliest)
+        for (Slot s : list) if (!s.off && !s.gone) return s.copy();                // (sorted: the earliest)
         return new Slot();
     }
 }

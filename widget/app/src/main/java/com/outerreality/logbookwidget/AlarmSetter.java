@@ -40,13 +40,13 @@ final class AlarmSetter {
         AlarmLogic.Slot s = new AlarmLogic.Slot();
         s.id = j.optString("id"); s.sub = j.optString("sub"); s.tz = j.optString("tz");
         s.at = j.optLong("at"); s.dep = j.optLong("dep"); s.snooze = j.optLong("snooze"); s.auto = j.optInt("auto");
-        s.off = j.optBoolean("off"); s.done = j.optBoolean("done");
+        s.off = j.optBoolean("off"); s.done = j.optBoolean("done"); s.miss = j.optLong("miss"); s.gone = j.optBoolean("gone");
         return s;
     }
 
     private static JSONObject json(AlarmLogic.Slot s) throws org.json.JSONException {
         return new JSONObject().put("id", s.id).put("sub", s.sub).put("tz", s.tz).put("at", s.at).put("dep", s.dep)
-            .put("snooze", s.snooze).put("auto", s.auto).put("off", s.off).put("done", s.done);
+            .put("snooze", s.snooze).put("auto", s.auto).put("off", s.off).put("done", s.done).put("miss", s.miss).put("gone", s.gone);
     }
 
     static synchronized void save(Context c, String slot, AlarmLogic.Slot s) {
@@ -106,6 +106,21 @@ final class AlarmSetter {
         if (!VAN.equals(Ringer.slot()) && AlarmLogic.vanIs(load(c, VAN), id, flt, at)) save(c, VAN, new AlarmLogic.Slot());
     }
 
+    /** Van alarms whose flight is off the schedule go quiet (AlarmLogic.vanGone). Nothing said about flights = nothing changes. */
+    private static void vanCheck(Context c, JSONObject flights) {
+        if (flights == null || flights.optJSONArray("deps") == null) return;
+        try {
+            JSONArray a = flights.optJSONArray("deps");
+            List<String> from = new ArrayList<>();
+            List<Long> dep = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); from.add(o.optString("f")); dep.add(o.optLong("d")); }
+            if (from.isEmpty()) return;
+            List<AlarmLogic.Slot> l = vans(c);
+            AlarmLogic.vanGone(l, from, dep, flights.optLong("until"), System.currentTimeMillis());
+            saveVans(c, l);
+        } catch (Exception e) { /* keeps what's set */ }
+    }
+
     /** Puts the next van alarm in the slot (not while one is ringing). */
     private static void vanNext(Context c, long now) {
         if (VAN.equals(Ringer.slot())) return;
@@ -157,10 +172,14 @@ final class AlarmSetter {
     }
 
     /** The trip part of the kept summary (called after each download, and once an alarm is over). */
-    static synchronized void fromData(Context c) {
+    static synchronized void fromData(Context c) { fromData(c, false); }
+
+    /** fresh = just downloaded (only then are the van alarms' flights checked). */
+    static synchronized void fromData(Context c, boolean fresh) {
         try {
             JSONObject o = new JSONObject(Api.prefs(c).getString(Api.K_DATA, "{}"));
-            if (!o.has("trip")) return;                                // the logbook didn't say
+            if (fresh) vanCheck(c, o.optJSONObject("flights"));
+            if (!o.has("trip")) { arm(c); return; }                    // the logbook didn't say
             JSONObject t = o.optJSONObject("trip");
             AlarmLogic.Slot n = null;
             if (t != null) {
@@ -169,7 +188,7 @@ final class AlarmSetter {
                 JSONObject m = customs(c).optJSONObject(n.id);         // my own time for this trip: the same gap before the departure
                 if (m != null && m.optInt("b") > 0) n.at = n.dep - m.optInt("b") * AlarmLogic.MIN;
             }
-            if (TRIP.equals(Ringer.slot())) return;
+            if (TRIP.equals(Ringer.slot())) { arm(c); return; }
             AlarmLogic.Slot k = AlarmLogic.trip(load(c, TRIP), n, System.currentTimeMillis());
             if (n != null && n.id.equals(k.id)) { JSONObject m = customs(c).optJSONObject(n.id); k.off = m != null && m.optBoolean("off"); }
             save(c, TRIP, k);

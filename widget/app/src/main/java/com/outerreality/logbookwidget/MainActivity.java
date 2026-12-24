@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         boolean live = AlarmSetter.snoozing(cur, System.currentTimeMillis());
         java.util.ArrayList<AlarmLogic.Slot> rows = new java.util.ArrayList<>();
         if (live) rows.add(cur);
-        for (AlarmLogic.Slot s : AlarmSetter.vans(this)) if (!(live && s.id.equals(cur.id) && s.at == cur.at)) rows.add(s);
+        for (AlarmLogic.Slot s : AlarmSetter.vans(this)) if (!s.gone && !(live && s.id.equals(cur.id) && s.at == cur.at)) rows.add(s);
         if (rows.isEmpty()) rows.add(new AlarmLogic.Slot());
         for (AlarmLogic.Slot s : rows) {
             View line = new View(this);
