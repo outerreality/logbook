@@ -165,7 +165,7 @@
   #logPanel .logItem .go { margin-left: auto; width: 18px; height: 18px; fill: var(--muted); transform: rotate(-90deg); }
   #logPanel .logItem.here { color: var(--primary); }
   #logPanel .none { color: var(--muted); padding: 11px 0; font-size: 14px; }
-  #infoPanel { margin-top: 8px !important; }
+  #infoPanel { margin-top: 10px !important; }   /* Dec 24: 10 px, like the other gaps on the card */
   /* Flight Info: a read-only list for the flight on the bar */
   #infoPanel { display: none; margin: 4px 0 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
   #infoPanel.show { display: block; }
@@ -411,7 +411,7 @@
   @keyframes tapOutFill { from { filter: brightness(1.45); } to { filter: none; } }
   @keyframes tapOutDip { from { transform: scale(.955); } to { transform: none; } }
   /* More: a short list of actions in a card (each keeps its colour), the credits under it */
-  #more .moreList { margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  #more .moreList { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   #more .moreList.empty { display: none; }
   #more .moreList button.act { margin: -1px 0 0; min-height: 51px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
                                background: var(--c-bg, transparent); font-size: 15.5px; }
