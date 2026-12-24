@@ -249,7 +249,8 @@
   #infoPanel .isub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
   #infoPanel a { color: var(--primary); text-decoration: none; font-weight: 500; }
   #infoPanel a.iphone { display: flex; align-items: center; gap: 5px; width: fit-content; margin-top: 3px; padding: 2px 0; }   /* phone number on its own line */
-  #infoPanel a.imap { color: var(--link2); display: inline-flex; align-items: center; gap: 4px; }   /* hotel: opens Google Maps */
+  #infoPanel a.imap { color: var(--link2); display: flex; align-items: flex-start; gap: 5px; width: fit-content; max-width: 100%; }   /* hotel: opens Google Maps; the pin lines up with the phone glyph, on the name's first line */
+  #infoPanel a.imap .iic { margin-top: calc((1lh - 14px) / 2); }
   #infoPanel .iic { flex: none; width: 14px; height: 14px; fill: currentColor; }
   #infoPanel .none { color: var(--muted); padding: 9px 0; }
   #infoPanel .gline { display: flex; align-items: baseline; gap: 6px; }
@@ -3517,7 +3518,7 @@
     a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name + (where ? ', ' + where : ''));
     a.target = '_blank'; a.rel = 'noopener'; a.className = 'imap';
     a.textContent = name;
-    a.insertAdjacentHTML('beforeend', PIN_SVG);
+    a.insertAdjacentHTML('afterbegin', PIN_SVG);     // Dec 24: in front, in line with the phone glyph under it
     return a;
   }
   function infoRow(label, parts, sub) {
