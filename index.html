@@ -834,6 +834,10 @@
   .trip .tshut .mc.fut { --sa: color-mix(in srgb, var(--future) 7%, var(--surface)); }
   .trip .tshut .mc.lg { --sa: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
   .trip .tshut .mc.nl { --sa: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
+  /* Dec 24: the trip I'm on, or the next one: the next flight card's solid magenta edge and glow, brighter stripes (its status pill is unchanged) */
+  .trip .tshut .mc.nextTrip { --sb: color-mix(in srgb, var(--future) 12%, var(--surface));
+    border-color: color-mix(in srgb, var(--future) 22%, var(--line)); border-left-color: var(--future);
+    box-shadow: 0 0 18px -4px color-mix(in srgb, var(--future) 60%, transparent); }
   .lay { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   .lay svg { width: 13px; height: 13px; fill: var(--muted); opacity: .8; }
   .lay + .dayh { margin-top: 9px; }
@@ -6244,6 +6248,16 @@
     var last = sched.legs[g.ks[g.ks.length - 1]];
     return last.endMs <= Date.now() && g.ks.every(function (k) { var l = sched.legs[k]; return l.logged || l.skipped || l.cx; });
   }
+  // Dec 24: the trip I'm on (until its last leg lands, deadheads included), else the next one: the marked folded card
+  function nextTripKey(groups) {
+    var now = Date.now(), best = null;
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], l = sched.legs[k];
+      if (l.skipped || l.cx || l.endMs <= now) return;
+      if (!best || l.endMs < best.ms) best = { ms: l.endMs, key: g.key };
+    });
+    return best ? best.key : '';
+  }
   function tripShut(g) { return Object.prototype.hasOwnProperty.call(tripFold, g.key) ? !!tripFold[g.key] : tripDone(g); }
   function tripRange(g) {                               // 'Dec 11 – 12', 'Dec 30 – Jan 2', 'Dec 11'
     var a = sched.legs[g.ks[0]].ldate, b = sched.legs[g.ks[g.ks.length - 1]].ldate;
@@ -6266,7 +6280,7 @@
     var m = layoverMin(p, l);
     return '<div class="lay">' + MOON_SVG + '<span>' + vEsc(p.to) + ' Layover \u00B7 ' + Math.floor(m / 60) + 'h ' + ('0' + (m % 60)).slice(-2) + 'm</span></div>';
   }
-  function tripSumHtml(g) {
+  function tripSumHtml(g, next) {
     var mins = 0, sts = g.ks.map(function (k) {
       var l = sched.legs[k];
       if (isFlyingLeg(l)) mins += Math.max(0, Math.round((l.endMs - legDepMs(l)) / 60000));
@@ -6276,7 +6290,7 @@
       : sts.every(function (c) { return c === 'lg' || c === 'sk' || c === 'cx'; }) ? { c: 'lg', p: 'isLogged', t: 'Logged' }
       : sts.indexOf('lg') !== -1 ? { c: 'fut', p: 'up', t: 'In Progress' } : { c: 'fut', p: 'up', t: 'Upcoming' };
     var d = tripDays(g), n = g.ks.length;
-    return '<button type="button" class="mc ' + st.c + '" data-trip="' + vEsc(g.key) + '"><span class="r"><span class="rt">Trip ' + vEsc(g.t) + '</span>' +
+    return '<button type="button" class="mc ' + st.c + (next ? ' nextTrip' : '') + '" data-trip="' + vEsc(g.key) + '"><span class="r"><span class="rt">Trip ' + vEsc(g.t) + '</span>' +
       '<span class="tm">' + tripRange(g) + ' \u00B7 ' + d + (d === 1 ? ' Day' : ' Days') + ' \u00B7 ' + n + (n === 1 ? ' Leg' : ' Legs') + '</span></span>' +
       '<span class="side"><span class="fl">' + fmtDur(mins) + '</span><span class="pill ' + st.p + '">' + st.t + '</span></span></button>';
   }
@@ -6423,7 +6437,7 @@
     h.push('<div class="vrow"><button type="button" data-act="nextflt">' + V_ICONS.nxt + '<span>Next Flight</span></button>' +
            '<button type="button" data-act="calendar">' + V_ICONS.cal + '<span>Calendar</span></button></div>');
     // newest first: upcoming flights at the top, scrolling down goes back in time. Dec 15: grouped by trip (tripGroups).
-    var now = Date.now(), lastDay = '', nowDone = false, groups = tripGroups();
+    var now = Date.now(), lastDay = '', nowDone = false, groups = tripGroups(), nextTrip = nextTripKey(groups);
     var nowCheck = function (endMs) {
       if (!nowDone && endMs <= now) { h.push('<div class="nowline">Today \u00B7 ' + weekdayDate(todayYmd()) + '</div>'); nowDone = true; lastDay = ''; }
     };
@@ -6444,7 +6458,7 @@
       if (g) {
         var gi = g.ks.indexOf(k), p = gi > 0 ? sched.legs[g.ks[gi - 1]] : null;
         if (p && p.ldate !== l.ldate) h.push(layoverHtml(p, l));
-        if (gi === 0) { h.push('</div></div><div class="tshut">' + tripSumHtml(g) + '</div></div>'); lastDay = ''; }
+        if (gi === 0) { h.push('</div></div><div class="tshut">' + tripSumHtml(g, g.key === nextTrip) + '</div></div>'); lastDay = ''; }
       }
     }
     if (!nowDone) h.push('<div class="nowline">Today \u00B7 ' + weekdayDate(todayYmd()) + '</div>');
