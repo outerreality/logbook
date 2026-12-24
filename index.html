@@ -267,10 +267,10 @@
   #infoPanel .tafh:first-child { margin-top: 0; }
   #infoPanel .tafh b { color: var(--text); font-weight: 600; font-size: 13.5px; }
   #infoPanel .fcat, #legTitle .fcat { position: relative; top: -1px; font-size: 11px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 999px; line-height: 15px; }
-  #infoPanel .fcat.vfr, #legTitle .fcat.vfr { color: #63C774; background: rgba(99, 199, 116, .15); }
-  #infoPanel .fcat.mvfr, #legTitle .fcat.mvfr { color: #6CB6FF; background: rgba(108, 182, 255, .15); }
-  #infoPanel .fcat.ifr, #legTitle .fcat.ifr { color: #FF6B6B; background: rgba(255, 107, 107, .15); }
-  #infoPanel .fcat.lifr, #legTitle .fcat.lifr { color: #E06BD0; background: rgba(224, 107, 208, .16); }
+  #infoPanel .fcat.vfr, #legTitle .fcat.vfr, #atisPanel .fcat.vfr { color: #63C774; background: rgba(99, 199, 116, .15); }
+  #infoPanel .fcat.mvfr, #legTitle .fcat.mvfr, #atisPanel .fcat.mvfr { color: #6CB6FF; background: rgba(108, 182, 255, .15); }
+  #infoPanel .fcat.ifr, #legTitle .fcat.ifr, #atisPanel .fcat.ifr { color: #FF6B6B; background: rgba(255, 107, 107, .15); }
+  #infoPanel .fcat.lifr, #legTitle .fcat.lifr, #atisPanel .fcat.lifr { color: #E06BD0; background: rgba(224, 107, 208, .16); }
   #infoPanel .fcat.tempo { box-shadow: inset 0 0 0 .75px var(--warn); }   /* a TEMPO/PROB at that time is worse */
   /* folded: only the group(s) for your time, without the FM; open (.full): the whole TAF, your group's FM back */
   #infoPanel .tafrow:not(.full) .tfold, #infoPanel .tafrow:not(.full) .tlab { display: none; }
@@ -1096,7 +1096,6 @@
                      font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity .2s ease-out; }
   /* opening: Departure / Arrival and the pill fade in once the code has moved; closing: they fade out right away, with the glide */
   #schedBar.atisMode #legTitle .ap.atisSel .aRole { opacity: 1; transition: opacity .25s .15s; }
-  #legTitle .aRole .fcat { font-size: 10px; padding: 0 5px; line-height: 14px; top: 0; animation: fadeIn .3s; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   #atisPanel .aletter.metar { font-size: 15px; background: var(--line-strong); color: var(--text); }
   #schedBar.atisMode { border-left-color: var(--primary); transition: border-color .3s; }
@@ -1185,9 +1184,8 @@
   #atisPanel .aseg button { width: auto; height: auto; margin: 0; }
   #atisPanel .aseg .ic { width: 16px; height: 16px; fill: var(--muted); color: var(--muted); }
   #atisPanel .aseg button.on .ic { fill: var(--primary); color: var(--primary); }
-  #atisPanel .aseg .aLt { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  #atisPanel .aseg .aLt b { font-weight: 700; color: var(--text); }
-  #atisPanel .aseg .aLt.old, #atisPanel .aseg .aLt.old b { color: var(--warn); }
+  #atisPanel .aseg .ic.off, #atisPanel .aseg button.on .ic.off { fill: var(--warn); color: var(--warn); }   /* expired, and no signal for a new one */
+  #atisPanel .aseg .fcat { font-size: 11px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 999px; line-height: 15px; }
   #atisPanel .aseg .ncount { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 11.5px; line-height: 18px;
                              text-align: center; background: var(--warn); color: #101318; font-variant-numeric: tabular-nums; }
   #atisPanel .aseg .ncount[hidden] { display: none; }
@@ -7358,24 +7356,34 @@
     var ls = (c && c.list) || [];
     return ls.filter(function (x) { return x.type === (landing ? 'arr' : 'dep'); })[0] || ls.filter(function (x) { return x.type === 'combined'; })[0] || ls[0];
   }
-  // the strip shows which one you're reading: "D-ATIS  W 17:53Z"; amber once it's over 75 minutes old (they come out hourly),
-  // with the date from the day before
   function atisIssued(c, landing) {                        // when it was issued (ms), 0 = unknown
     var pk = atisPick(c, landing), p = pk ? parseAtis(pk.text) : c.metar ? parseAtis(c.metar.raw) : null;
     if (!p || !p.time) return 0;
     var d = new Date(c.at), ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +p.time.slice(0, 2), +p.time.slice(3, 5));
     return ms > c.at + 30 * 60000 ? ms - 86400000 : ms;   // (issued before midnight Z, fetched after)
   }
+  // Dec 24: the flight category sits beside D-ATIS (it was beside Departure / Arrival; the letter and time that were here are gone)
   function atisTag() {
     var o = atisOpen, c = o && atisCache[o.id];
     if (!c || !c.ok) return '';
-    var pk = atisPick(c, o.which === 1), p = pk ? parseAtis(pk.text) : c.metar ? parseAtis(c.metar.raw) : null;
-    if (!p || !p.time) return '';
-    var d = new Date(c.at), ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +p.time.slice(0, 2), +p.time.slice(3, 5));
-    if (ms > c.at + 30 * 60000) ms -= 86400000;           // (issued before midnight Z, fetched after)
-    var age = Date.now() - ms, day = age > 20 * 3600000 ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date(ms).getUTCMonth()] + ' ' + new Date(ms).getUTCDate() + ' ' : '';
-    return '<span class="aLt' + (age > 75 * 60000 ? ' old' : '') + '">' + (p.letter && pk ? '<b>' + p.letter + '</b> ' : '') + day + p.time + '</span>';
+    var pk = atisPick(c, o.which === 1), p = pk ? parseAtis(pk.text) : c.metar ? parseAtis(c.metar.raw) : null, cat = p ? atisCat(p) : '';
+    return cat ? '<span class="fcat ' + cat.toLowerCase() + '">' + cat + '</span>' : '';
   }
+  // Dec 24: the D-ATIS glyph turns yellow when the one shown has expired (issued over 75 minutes ago; they come out hourly) and
+  // a new one can't be had: airplane mode, or the server can't be reached. Checked again every 20 s while it's open.
+  var atisLost = false, ATIS_OLD_MS = 75 * 60000;
+  function atisOff() {
+    var o = atisOpen, c = o && atisCache[o.id];
+    if (!c || !c.ok || (navigator.onLine !== false && !atisLost)) return false;
+    return Date.now() - (atisIssued(c, o.which === 1) || c.at) > ATIS_OLD_MS;
+  }
+  setInterval(function () { if (atisOpen && !document.hidden) atisSignal(); }, 20000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && atisOpen) atisSignal(); });
+  function atisSignal() {
+    var ic = atisPanel.querySelector('.aseg button:first-child .ic');
+    if (ic) ic.classList.toggle('off', atisOff());
+  }
+  ['online', 'offline'].forEach(function (ev) { window.addEventListener(ev, function () { if (ev === 'online') atisLost = false; atisSignal(); }); });
   // --- reading the ATIS text
   function rwyList(s) { return (String(s || '').match(/\b(?:[0-3]?\d)[LCR]?\b/g) || []).filter(function (r) { var n = parseInt(r, 10); return n >= 1 && n <= 36; }); }
   function parseAtis(text) {
@@ -8109,14 +8117,13 @@
     });
     return out;
   }
-  // The airport code moves to the middle of the bar (scaled up), with Departure / Arrival and the category pill under it.
+  // The airport code moves to the middle of the bar (scaled up), with Departure / Arrival under it.
   function markAtisAp(ap) {
     var bar = byId('legInfo').getBoundingClientRect(), r = ap.getBoundingClientRect();
     ap.style.setProperty('--dx', (bar.left + bar.width / 2 - (r.left + r.width / 2)) + 'px');
     ap.classList.add('atisSel');
     var old = ap.querySelector('.aRole'); if (old) old.remove();
-    ap.insertAdjacentHTML('beforeend', '<span class="aRole">' + (atisOpen.which === 0 ? 'Departure' : 'Arrival') +
-      (atisOpen.cat ? '<span class="fcat ' + atisOpen.cat.toLowerCase() + '">' + atisOpen.cat + '</span>' : '') + '</span>');
+    ap.insertAdjacentHTML('beforeend', '<span class="aRole">' + (atisOpen.which === 0 ? 'Departure' : 'Arrival') + '</span>');
   }
   // The flight bar was redrawn while the D-ATIS is open (a refresh): put it straight back the way it was, with no
   // animation. A different flight on the bar closes the D-ATIS instead.
@@ -8166,9 +8173,12 @@
         var list = (res && res.atis && res.atis[id]) || [], metar = (res && res.metar && res.metar[id]) || null, k = atisCache[id];
         if (!res || !res.ok || (!list.length && !metar && k && k.ok && (k.list.length || k.metar))) { miss(); return; }
         atisCache[id] = { at: Date.now(), ok: true, list: list, metar: metar };
-        atisSave(); done();
+        atisLost = false; atisSave(); done(); atisSignal();
       })
-      .withFailureHandler(miss)
+      .withFailureHandler(function (err) {
+        if (/No Connection|Couldn.t Reach|Failed To Fetch|NetworkError|No Answer/i.test((err && err.message) || String(err || ''))) atisLost = true;
+        miss(); atisSignal();
+      })
       .getDatis([id]);
   }
   window.addEventListener('online', function () {          // signal's back with the D-ATIS open: get the current one
@@ -8216,11 +8226,6 @@
     if (o.slide) { var ac = atisPanel.firstChild; Promise.resolve().then(function () { unfoldBelow(ac, ac.querySelector('.aseg')); }); }   // Dec 20: unfold, not a side slide
     o.slide = '';
     updateNotamBtn();
-    var role = legTitle.querySelector('.ap.atisSel .aRole'), cat = atisCat(parsed);       // the category beside Departure/Arrival
-    o.cat = cat;                                                                         // (kept, for redrawing the bar)
-    var had = role && role.querySelector('.fcat');
-    if (had && had.textContent !== cat) { had.remove(); had = null; }                    // changed with a fresh D-ATIS
-    if (role && !had) role.insertAdjacentHTML('beforeend', '<span class="fcat ' + cat.toLowerCase() + '">' + cat + '</span>');
   }
   // ---------- NOTAMs (from the D-ATIS view) ----------
   // The airport's NOTAMs, already sorted and rewritten by the script (Notams.gs). Only the ones in force during the
@@ -8597,7 +8602,7 @@
                  '<path d="M6 4.2 10 4.9v6.4l-4 .7zM11.6 5.2l3.6.6v4.9l-3.6.6zM16.8 6.1 20.5 6.7v2.9l-3.7.6z"/></svg>';
   function atisStripHtml(page, metar) {
     var nt = NOTAM_SVG.replace('<svg ', '<svg class="ic" ');
-    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + RADIO_SVG + '<span>' + (metar ? 'METAR' : 'D-ATIS') + '</span>' + atisTag() + '</button>' +
+    return '<div class="vrow aseg"><button type="button"' + (page === 'atis' ? ' class="on"' : ' data-nt="back"') + '>' + (atisOff() ? RADIO_SVG.replace('class="ic"', 'class="ic off"') : RADIO_SVG) + '<span>' + (metar ? 'METAR' : 'D-ATIS') + '</span>' + atisTag() + '</button>' +
            '<button type="button"' + (page === 'notams' ? ' class="on"' : ' data-nt="open"') + '>' + nt + '<span>NOTAMs</span><span class="ncount" hidden></span></button></div>';
   }
   function notamBarHtml() { return atisStripHtml('atis', false); }
