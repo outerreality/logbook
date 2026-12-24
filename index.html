@@ -842,6 +842,10 @@
   .lay svg { width: 13px; height: 13px; fill: var(--muted); opacity: .8; }
   .lay + .dayh { margin-top: 9px; }
   svg.trail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  /* Dec 24: the Next Flight / Calendar strip: the same 14 px above and below, whatever follows it (a label's own line height counts, so its margin is a bit less) */
+  .dash ~ .vrow { margin: 14px 0 0; }
+  .dash ~ .dlog { margin-top: 14px; }
+  .dash ~ .vrow + .trip .tripl, .dash ~ .vrow + .nowline, .dash ~ .vrow + .dayh { margin-top: 11px; }
   .trip.anim { overflow: hidden; transition: height .3s ease; }
   /* Dec 20 (afternoon): trip fold / unfold as a view transition (toggleTripVt): everything moves, nothing dims */
   /* Dec 20: the page's two copies add up (plus-lighter) instead of stacking half-faded over the dark backdrop, which
@@ -3969,8 +3973,10 @@
     if (!el || !el.closest) return null;
     var c = el.closest('#schedBar');
     if (c) return c.classList.contains('atisMode') || legTitle.className === 'msg' ? null : c;
+    c = el.closest('#listView .dash .dnx.open');           // Dec 24: the briefing (or the small next-flight card): everything from the line down, edge to edge
+    if (c) return c;
     c = el.closest('#listView .mc');
-    if (!c || c.dataset.trip !== undefined || c.dataset.k === undefined || c.closest('.dash')) return null;   // not folded trips / the briefing
+    if (!c || c.dataset.trip !== undefined || c.dataset.k === undefined || c.closest('.dash')) return null;   // not folded trips
     var b = el.closest('button'); return b && b !== c ? null : c;
   }
   var cancelTapFeedback = function () {};             // set by the tap feedback code at the bottom
@@ -3984,6 +3990,7 @@
     function cancel() { clearTimeout(timer); timer = null; }
     document.addEventListener('touchstart', function (e) {
       cancel(); tapT = false; moved = false;
+      if (fired) { fired = false; swallowClickUntil = 0; }   // Dec 24: the last lift was lost (the card was redrawn under the finger): this touch is a real tap
       if (e.touches.length !== 1 || dashEdit >= 0) return;
       var isIb = !!(e.target.closest && e.target.closest('.ibt'));   // inbound times: clock <-> time remaining (Dec 14)
       var card = isIb ? null : halfCard(e.target);
