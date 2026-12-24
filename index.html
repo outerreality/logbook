@@ -2879,6 +2879,33 @@
     var row = rowSettle.land === 'open' ? landRowEl : rowSettle.app === 'open' ? appRowEl : null;
     if (row && row.contains(e.target)) rowIdle();
   }, true);
+  // Dec 24: Night, Actual Instrument and Tail too, on flights that save by themselves (not in Edit This Flight or New Flight):
+  // 3.5 s after the last key or touch the box closes, which saves it like a tap elsewhere. Unfinished entries stay open:
+  // minutes over 59, part of a tail, or a filled-in tail guess before N and three digits are typed.
+  (function () {
+    var timer = null, was = '', boxes = [nightEl, form.elements.actual, tailEl];
+    function done(el) {
+      var v = String(el.value || '').toUpperCase().trim();
+      if (v === was) return true;                      // opened, nothing changed
+      if (el !== tailEl) return minutesOk(el.value);
+      if (v === '' || v === 'N') return true;
+      var a = el.selectionStart, b = el.selectionEnd;
+      if (a !== null && a < b && b === v.length) return /^N\d{3}/.test(v.slice(0, a));   // the rest was filled in from a known tail
+      return /^N[A-Z0-9]{5}$/.test(v) || TAILS.indexOf(v) !== -1;
+    }
+    function wait(el) {
+      clearTimeout(timer);
+      if (document.activeElement !== el || !rowState('box')) return;
+      timer = setTimeout(function () { if (document.activeElement === el && rowState('box') && done(el)) el.blur(); }, ROW_IDLE_MS);
+    }
+    boxes.forEach(function (el) {
+      el.addEventListener('focus', function () { was = String(el.value || '').toUpperCase().trim(); if (was === 'N') was = ''; wait(el); });
+      el.addEventListener('input', function () { wait(el); });
+      el.addEventListener('keydown', function () { wait(el); });
+      el.addEventListener('blur', function () { clearTimeout(timer); });
+      el.closest('.fr').addEventListener('pointerdown', function () { setTimeout(function () { wait(el); }, 0); });
+    });
+  })();
   // a tap anywhere else settles an open row back
   document.addEventListener('pointerdown', function (e) {
     if (!rowSettle.land && !rowSettle.app) return;
