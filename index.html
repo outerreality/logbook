@@ -6360,7 +6360,7 @@
     }
     var old = nameAll(t, shut), oldTop = old.first ? old.first.getBoundingClientRect().top : 0;
     var oldTops = old.rest.map(function (el) { return el.getBoundingClientRect().top; });
-    var neu = null, newTop = 0, newTops = [];
+    var neu = null, newTop = 0, newTops = [], glow0 = old.first ? getComputedStyle(old.first).boxShadow : 'none', glow1 = 'none';
     document.documentElement.classList.add('vtTrip');
     var vt;
     try {
@@ -6373,12 +6373,17 @@
         if (!shut) drawTripRail(t1);                     // the rail now, not after the ResizeObserver
         neu = nameAll(t1, !shut);
         newTop = neu.first ? neu.first.getBoundingClientRect().top : 0;
+        if (neu.first) glow1 = getComputedStyle(neu.first).boxShadow;
         newTops = neu.rest.map(function (el) { return el.getBoundingClientRect().top; });
       });
     } catch (e) { clear(); document.documentElement.classList.remove('vtTrip'); return false; }
     vtNow = tripVt = vt;
     var EASE = 'cubic-bezier(.2,.8,.2,1)', D = 300, ST = 35, de = document.documentElement, anims = [];
     vt.ready.then(function () {
+      // Dec 24: the card's glow lies outside the clipped pictures, so it's drawn on the moving box: fades in / out with the slide
+      if (glow0 !== 'none' || glow1 !== 'none') {
+        try { anims.push(de.animate({ boxShadow: [glow0, glow1], borderRadius: ['12px', '12px'] }, { duration: D, easing: 'ease-out', fill: 'both', pseudoElement: '::view-transition-group(tfirst)' })); } catch (e) {}
+      }
       var pieces = shut ? oldTops.map(function (y, i) { return { i: i, dy: newTop - y }; }) : newTops.map(function (y, i) { return { i: i, dy: newTop - y }; });
       // stagger by distance from the top card: the nearest moves first (unfolding) / last (folding)
       var order = pieces.slice().sort(function (a, b) { return Math.abs(a.dy) - Math.abs(b.dy); });
