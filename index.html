@@ -7445,6 +7445,8 @@
           mode = both ? 'B' : (isL ? 'L' : 'D'); last = mode; inList = false; continue;
         }
         if (RW.test(x)) { inList = true; continue; }
+        // Dec 25: a runway with its side but no RWY before it (KLAX at night: "RNP APCHS 6R, OPP DIRECTION TFC DEPG RY 25")
+        if (!inList && mode && /^([0-2]?\d|3[0-6])[LCR]$/.test(x) && !/^(TWY|TWYS|TAXIWAY|GATE|GATES|SPOT|RAMP|PAD)$/.test(w[k - 1] || '')) inList = true;
         if (inList) {
           var parts = x.split('/'), got = false;
           parts.forEach(function (pp) {
@@ -7459,6 +7461,9 @@
         }
       }
       if (pending.length && last) pending.forEach(function (r) { if (last !== 'D') addTo(a.land, r); if (last !== 'L') addTo(a.dep, r); });
+    });
+    ['land', 'dep'].forEach(function (k) {                 // "25" and "25R" together: keep 25R
+      a[k] = a[k].filter(function (r) { return /\D/.test(r) || !a[k].some(function (q) { return q !== r && parseInt(q, 10) === +r; }); });
     });
     // runway condition codes: "RWY 28L RWYCC 5/5/5" (touchdown / midpoint / rollout)
     a.rcc = {};
