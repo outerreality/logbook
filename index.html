@@ -644,6 +644,8 @@
   .bsec .bt .dlt { color: var(--warn); } .bsec .bt .dle { color: var(--early); }
   .bsec .bw { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bw b { color: var(--text); font-weight: 600; }
+  .bsec .bw .wwn { color: var(--warn); font-weight: 600; white-space: nowrap; } .bsec .bw .wwn.rd { color: var(--danger); }
+  .bsec .bw .wwn i { font-style: normal; font-size: 11px; }
   /* Dec 22: FAA delays (red = stop / closed, amber = big, white = small, dimmed = possible later) */
   .bsec .bfd { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 18px; }
   .bsec .bfd b { font-weight: 600; color: var(--text); } .bsec .bfd.rd b { color: var(--danger); } .bsec .bfd.am b { color: var(--warn); }
@@ -5530,6 +5532,43 @@
     p = p.filter(Boolean);
     return '<span class="bfd ' + x.lv + '"' + (big ? ' data-thr="1"' : '') + '><b>' + vEsc(x.nm) + '</b>' + (p.length ? ' \u00B7 ' + p.join(' \u00B7 ') : '') + '</span>';
   }
+  // ---- Wind limits (Jan 2, 2027; my manual): amber when the wind on my runway gets close, red past a limit. Gusts count as the wind.
+  // Tailwind 15, steady wind 50, gusts up to 20 over the steady wind. Crosswind by braking action 6 (dry) ... 1 (poor), as the D-ATIS numbers it.
+  // Takeoff on a dry runway: 40 (-700), 33 (-800 / -900ER), 34 (MAX). Landing Good: 40 (-700, MAX), 37 (-800 / -900ER); no Dry row.
+  var WL_TAIL = 15, WL_TAIL_AM = 10, WL_NEAR = 5;
+  function crossLimit(takeoff, rc, type) {
+    var t = String(type || ''), m700 = /^(737-?)?700$/.test(t), max = /MAX/i.test(t);
+    if (takeoff) return rc >= 6 ? (m700 ? 40 : max ? 34 : 33) : [13, 13, 15, 20, 22, 25][Math.max(0, rc)];
+    return rc >= 5 ? (m700 || max ? 40 : 37) : [15, 15, 17, 25, 35][Math.max(0, rc)];
+  }
+  function rwyHdg(id, n, mag) {                          // the runway's real heading, true or magnetic; its number when it's not on the map
+    var M = RWY_MAP[id] || [], h = null;
+    M.slice(1).forEach(function (q) {
+      [[q[0], 1, 2, 4, 5], [q[3], 4, 5, 1, 2]].forEach(function (e) {
+        if (e[0] === n) h = Math.atan2((q[e[4]] - q[e[2]]) * Math.cos(q[e[1]] * Math.PI / 180), q[e[3]] - q[e[1]]) * 180 / Math.PI;
+      });
+    });
+    return h === null ? (parseInt(n, 10) || 36) * 10 : h - (mag ? M[0] : 0);
+  }
+  function wxSurface(t) {                                // the runway when there's no braking action: snow or ice = Medium, rain = Good, else dry
+    t = ' ' + (t || '');
+    return /\s[+-]?(SH|TS|BL|DR)*(FZRA|FZDZ|SN|SG|PL|IC|RASN|SNRA)(?=[\s.]|$)/.test(t) ? 3 : /\s[+-]?(SH|TS)?(RA|DZ)(?=[\s.]|$|BR)/.test(t) ? 5 : 6;
+  }
+  // -> null or {lv: 'am' | 'rd', txt: 'Tailwind' | 'Crosswind' | 'Gusts' | 'Strong Wind'}
+  function windWarn(w, hdg, takeoff, rc, type) {
+    if (!w || !w.spd) return null;
+    var v = Math.max(w.spd, w.gust || 0), a = w.dir === null ? null : (w.dir - hdg) * Math.PI / 180, out = [];
+    if (w.spd > 50) out.push(['rd', 'Strong Wind']);
+    if (w.gust && w.gust - w.spd > 20) out.push(['rd', 'Gusts']);
+    if (a !== null) {
+      var tail = Math.round(-v * Math.cos(a)), x = Math.round(Math.abs(v * Math.sin(a))), lim = crossLimit(takeoff, rc, type);
+      if (tail >= WL_TAIL_AM) out.push([tail > WL_TAIL ? 'rd' : 'am', 'Tailwind']);
+      if (x > lim - WL_NEAR) out.push([x > lim ? 'rd' : 'am', 'Crosswind']);
+    }
+    if (!out.length) return null;
+    var lv = out.some(function (y) { return y[0] === 'rd'; }) ? 'rd' : 'am';
+    return { lv: lv, txt: out.filter(function (y) { return y[0] === lv; }).map(function (y) { return y[1]; }).join(', ') };
+  }
   function briefAp(l, which) {                         // {cat, catTxt, rwy, wind, notams, nCrit}
     var id = which === 0 ? l.from : l.to, ms = which === 0 ? (myDelay(l) ? ibData[l.key].my.eOut : legDepMs(l)) : l.endMs + shiftMin(l, 1) * 60000;   // weather at the time shown
     var out = { id: id, cat: null, rwy: '', wind: '', nCrit: null, nAll: 0, at: null };
@@ -5539,6 +5578,10 @@
     if (w) out.wind = (w.dir === null ? 'VRB' : ('00' + w.dir).slice(-3)) + '/' + ('0' + w.spd).slice(-2) + (w.gust ? 'G' + w.gust : '');
     var g = rwyGuess[l.key], gv = g && (which === 0 ? g.dep : g.land);
     if (gv && gv.text) out.rwy = (gv.src === 'ATIS' ? 'RWY ' : 'Likely ') + gv.text;
+    var r1 = gv && gv.text ? likelyRwyList(gv.text.split(' or ')[0])[0] : '';       // Jan 2: the wind against my limits, on the first runway shown
+    if (w && r1) {
+      out.warn = windWarn(w, rwyHdg(id, rmNames(id, [r1])[0] || r1, false), which === 0, wxSurface(at && at.main ? tafBody(at.main) : ''), (l.info || {}).type);
+    }
     var v = notamView({ which: which, id: id, l: l, rwys: gv && gv.src === 'ATIS' ? likelyRwyList(gv.text) : [] });   // Dec 22 (3): the D-ATIS runways too, so the last hour counts the same runways as the NOTAMs page
     if (v) { out.nCrit = notamCritCount(v); var nd = notamCache[id] && notamCache[id].data; out.nAll = nd ? (nd.items || []).length + (nd.hidden || []).length : 0; }
     return out;
@@ -6152,13 +6195,14 @@
       var a = briefAp(l, which), t = which === 0 ? bt.dep : bt.arr, ifr = a.cat !== null && a.cat >= 2, bw = briefWx(a.at);
       if (ifr) flags++;
       if (a.nCrit) flags++;
+      if (a.warn) flags++;
       if (bw.glyphs.some(function (g) { return g.c === 'TS' || g.c === 'FZRA'; })) flags++;
       var fd = faaItems(l, which);
       flags += fd.filter(function (x) { return x.lv === 'rd' || x.lv === 'am'; }).length;      // FAA: a stop, closure, program or big delay is a threat
       // Dec 19: the chip just says NOTAMs: amber = critical ones, green = some (none critical), grey = none at all
       var nt = a.nCrit === null ? '' : '<span class="tp ' + (a.nCrit ? 'am' : a.nAll ? 'ok' : 'nil') + '" data-brnt="' + which + '"' + (a.nCrit ? ' data-thr="1"' : '') + '>NOTAMs' + BRIEF_GO + '</span>';
       var wx = [a.cat !== null ? '<span class="fcat ' + FCATS[a.cat].toLowerCase() + '"' + (ifr ? ' data-thr="1"' : '') + '>' + FCATS[a.cat] + '</span>' : '', a.rwy ? '<b>' + vEsc(a.rwy) + '</b>' : '',
-                a.wind ? (a.rwy ? '\u00B7 ' : '') + 'Wind ' + vEsc(a.wind) : ''].filter(Boolean).join(' ');
+                a.wind ? (a.rwy ? '\u00B7 ' : '') + (a.warn ? '<span class="wwn ' + a.warn.lv + '" data-thr="1">Wind ' + vEsc(a.wind) + ' <i>(' + a.warn.txt + ')</i></span>' : 'Wind ' + vEsc(a.wind)) : ''].filter(Boolean).join(' ');
       return '<span class="bsec"><span class="bk">' + (which === 0 ? 'Departure' : 'Arrival') + ' \u00B7 ' + vEsc(a.id) + '</span>' +
         '<span class="bt">' + gateBox(l, which === 0 ? gi.gateOut : gi.gateIn) + liveTime(l, which, t) + '</span>' + fd.map(faaLine).join('') +
         (wx ? '<span class="bw">' + wx + '</span>' : '') + bw.lines.map(function (x) { return '<span class="bifr">' + x + '</span>'; }).join('') +
@@ -7864,6 +7908,10 @@
         out.push('<g opacity="' + (g.t.o < 1 ? .55 : 1) + '">' + txt(best[0], best[1] + 4.2, vEsc(g.t.r.n[g.j]), 'rmt' + (g.use ? ' on' : ''), g.t.r.x ? RM_X : g.use ? (g.t.r.l ? RM_G : RM_V) : RM_T) + '</g>');
       }
     }
+    function windLimitNear(x, v) {
+      var c = atisOpen && atisCache[atisOpen.id], pk = c && c.ok && atisPick(c, atisOpen.which === 1), rc = pk && parseAtis(pk.text).rcc[v.n], lim = crossLimit(v.side === 'd' || (v.side !== 'l' && atisOpen.which === 0), rc ? Math.min.apply(null, rc) : wxSurface(pk ? pk.text : ''), (atisOpen.l.info || {}).type);
+      return x > lim ? 'rd' : x > lim - WL_NEAR ? 'am' : '';
+    }
     function windNorth() {
       if (!wind) return [];
       if (!blow) return [txt(305, 58, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0') + txt(305, 74, wind.spd ? 'Variable' : 'Wind', 'wsub')];
@@ -7874,11 +7922,12 @@
       if (!v.w) return wind ? [txt(W - 12, 60, wind.spd ? kt(wind.spd, wind.gust) : 'Calm', 'wlab', '#E8EBF0', 'end') + txt(W - 12, 76, wind.spd ? 'Variable' : 'Wind', 'wsub', '', 'end')] : [];
       var out = [], t = L.filter(function (y) { return y.r.n.indexOf(v.n) >= 0; })[0], fx = t.r.n[0] === v.n ? t.b[0] : t.a[0], hx = Math.max(20, Math.min(fx, 250)), head = v.w.head > 0;
       if (v.w.head) {
-        var col = head ? '#6CB6FF' : '#F2B636';
+        var col = head ? '#6CB6FF' : Math.max(-v.w.head, v.g ? -v.g.head : 0) > WL_TAIL ? '#FF6B6B' : '#F2B636';
         out.push(arrow(hx, head ? 2 : 54, 52, head ? 0 : 180, col) + txt(hx + 12, 20, kt(v.w.head, v.g && v.g.head), 'wlab', col, 'start') + txt(hx + 12, 36, head ? 'Headwind' : 'Tailwind', 'wsub', '', 'start'));
       }
       var ex = v.rt ? W - 12 : 12, an = v.rt ? 'end' : 'start';
-      if (v.w.cross) out.push(arrow(ex, 150, 66, v.rt ? 90 : -90, '#C8CED8') + txt(ex, 139, kt(v.w.cross, v.g && v.g.cross), 'wlab', '#E8EBF0', an) + txt(ex, 172, 'Crosswind', 'wsub', '', an));
+      var xl = atisOpen ? windLimitNear(Math.max(Math.abs(v.w.cross), v.g ? Math.abs(v.g.cross) : 0), v) : '', xc = xl === 'rd' ? '#FF6B6B' : xl ? '#F2B636' : '';   // Jan 2: amber near my crosswind limit, red past it
+      if (v.w.cross) out.push(arrow(ex, 150, 66, v.rt ? 90 : -90, xc || '#C8CED8') + txt(ex, 139, kt(v.w.cross, v.g && v.g.cross), 'wlab', xc || '#E8EBF0', an) + txt(ex, 172, 'Crosswind', 'wsub', '', an));
       var g = wt - v.h, a = g * RM_Z;
       out.push(arrow((v.rt ? 310 : 40) + 20 * Math.sin(a), 60 - 20 * Math.cos(a), 40, g, '#5A6170'));
       return out;
@@ -8568,7 +8617,7 @@
       atisRwys = atisRwys.filter(notShort); likelyRwys = likelyRwys.filter(notShort);
     }
     var at = o.which === 0 ? legDepMs(o.l) : o.l.endMs, atisHour = at - now <= 3600000;
-    var auto = (atisHour && !o.rwysOld) || !likelyRwys.length ? 'atis' : 'likely';
+    var auto = (atisHour && !o.rwysOld && !(gv && gv.src === 'Hawaii')) || !likelyRwys.length ? 'atis' : 'likely';   // Jan 2: SFO to Hawaii keeps its own runway, whatever the D-ATIS departs
     if (auto === 'atis' && !atisRwys.length && likelyRwys.length) auto = 'likely';
     var src = pick === null ? auto : pick === 'datis' ? 'atis' : pick === 'likely' ? 'likely' : null;
     if (src === 'likely' && !likelyRwys.length) src = 'atis';
